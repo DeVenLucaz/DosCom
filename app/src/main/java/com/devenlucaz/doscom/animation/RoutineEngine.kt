@@ -6,9 +6,11 @@ import android.os.Looper
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
 import kotlin.random.Random
+import kotlinx.coroutines.*
 
 object RoutineEngine {
     private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     
     // Track the last activity for negative reinforcement on user interruption
     private var lastInputs: FloatArray? = null
@@ -49,7 +51,7 @@ object RoutineEngine {
         val targets = lastTargetOutputs ?: return false
         
         // 1. Punish the brain for this activity in the background
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+        scope.launch {
             BrainManager.brain.learn(inputs, targets, reward = -0.5f)
             BrainManager.brain.save(context)
         }
@@ -71,12 +73,12 @@ object RoutineEngine {
             return
         }
         
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+        scope.launch {
             val inputs = BrainInput.buildInputs(context)
             val decisions = BrainManager.brain.think(inputs)
             val confidence = BrainManager.brain.lastConfidence
             
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            withContext(Dispatchers.Main) {
                 val useBrain = confidence > 15f
                 
                 val category: Int
@@ -125,7 +127,7 @@ object RoutineEngine {
                 // Delayed positive reward — cancelled if user interrupts
                 handler.postDelayed({
                     if (lastInputs != null) {
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                        scope.launch {
                             BrainManager.brain.learn(inputs, targetOutputs, reward = 0.3f)
                             BrainManager.brain.save(context)
                         }
