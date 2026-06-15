@@ -10,6 +10,7 @@
 - **Hilt Injection**: Fixed a KAPT error (`@error.NonExistentClass`) in `CompanionOverlayService.kt` caused by a missing `javax.inject.Inject` import.
 - **Coroutine Context**: Resolved a `this` reference ambiguity inside `CompanionOverlayService`'s `updateForegroundNotification` coroutine block to prevent crashes when resolving the Service intent.
 - **Unresolved References**: Cleaned up residual usages of `prefs` and `prefsListener` in `CompanionOverlayService.kt` that were left behind during the DataStore migration, fixing 8+ compile-time errors.
+- **Flow Extension**: Added missing `import kotlinx.coroutines.flow.first` to `CompanionOverlayService.kt` to resolve Kotlin compilation errors involving `settingsRepo.someProperty.first()`.
 
 ## [3.4.1] - 2026-06-15
 ### Fixed

@@ -43,6 +43,7 @@ import com.devenlucaz.doscom.service.DosComAccessibilityService
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.content.SharedPreferences
