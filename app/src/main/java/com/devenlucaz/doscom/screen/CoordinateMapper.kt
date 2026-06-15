@@ -26,7 +26,7 @@ object CoordinateMapper {
     }
 
     /**
-     * Converts percentage-based coordinates (e.g., from Gemini Vision, range 0.0-1.0 or 0-100) 
+     * Converts percentage-based coordinates (e.g., from Local Vision Engine, range 0.0-1.0 or 0-100) 
      * into clamped pixel coordinates for the character overlay.
      */
     fun fromPercent(context: Context, xPercent: Float, yPercent: Float, characterSizePx: Int): Pair<Int, Int> {

@@ -1,7 +1,7 @@
 package com.devenlucaz.doscom.settings
 
 import android.content.Context
-import android.content.SharedPreferences
+
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -21,7 +21,7 @@ import com.devenlucaz.doscom.BuildConfig
 import com.devenlucaz.doscom.R
 import com.devenlucaz.doscom.mode.CompanionMode
 import com.devenlucaz.doscom.mode.ModeManager
-import com.devenlucaz.doscom.utils.ConfigManager
+
 import com.devenlucaz.doscom.brain.BrainManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

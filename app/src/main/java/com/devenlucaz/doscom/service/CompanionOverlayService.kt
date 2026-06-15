@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
-import android.content.SharedPreferences
+
 import com.devenlucaz.doscom.mode.ModeManager
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import dagger.hilt.android.AndroidEntryPoint

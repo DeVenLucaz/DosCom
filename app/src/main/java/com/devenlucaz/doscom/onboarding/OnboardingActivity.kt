@@ -29,7 +29,7 @@ import com.devenlucaz.doscom.mode.ModeManager
 import com.devenlucaz.doscom.service.DosComAccessibilityService
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.utils.BatteryOptimizationHelper
-import com.devenlucaz.doscom.utils.ConfigManager
+
 import java.time.LocalDate
 import javax.inject.Inject
 import com.devenlucaz.doscom.data.SettingsRepository
