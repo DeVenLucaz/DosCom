@@ -710,7 +710,6 @@ class CompanionOverlayService : Service() {
         try { if (::appContextWatcher.isInitialized) appContextWatcher.stop() } catch (e: Exception) { e.printStackTrace() }
         try { if (::timeReactionEngine.isInitialized) timeReactionEngine.stop() } catch (e: Exception) { e.printStackTrace() }
         try { stopIdleBehaviors() } catch (e: Exception) { e.printStackTrace() }
-        try { if (::prefs.isInitialized) prefs.unregisterOnSharedPreferenceChangeListener(prefsListener) } catch (e: Exception) { e.printStackTrace() }
         try { serviceScope.cancel() } catch (e: Exception) { e.printStackTrace() }
         try {
             if (::overlayView.isInitialized) {
@@ -903,8 +902,10 @@ class CompanionOverlayService : Service() {
                         }, 1500)
                         
                         handler.postDelayed({
-                            if (prefs.getInt("ghost_mode", 0) == 1) { 
-                                updateGhostMode(1)
+                            serviceScope.launch {
+                                if (settingsRepo.ghostMode.first() == 1) { 
+                                    withContext(Dispatchers.Main) { updateGhostMode(1) }
+                                }
                             }
                         }, 10000)
                     }
@@ -953,20 +954,11 @@ class CompanionOverlayService : Service() {
     }
 
     private fun startIdleBehaviors() {
-        prefs = getSharedPreferences("doscom_prefs", Context.MODE_PRIVATE)
-        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
-        // trigger initial load
-        prefsListener.onSharedPreferenceChanged(prefs, "mascot_scale")
-        prefsListener.onSharedPreferenceChanged(prefs, "anim_speed")
-        prefsListener.onSharedPreferenceChanged(prefs, "sleep_timer")
-        prefsListener.onSharedPreferenceChanged(prefs, "ghost_mode")
-
         idleEngine.start()
         wanderEngine.start()
     }
 
     private fun stopIdleBehaviors() {
-        if (::prefs.isInitialized) prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         idleEngine.stop()
         wanderEngine.stop()
     }
