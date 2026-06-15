@@ -43,7 +43,7 @@ class LIFCore(val nIn: Int, val nHid: Int) {
 
 class DosCombrain {
     // Topologies
-    val inputSize = 16
+    val inputSize = 17
     val subSize = 24
     val leftSize = 48
     val rightSize = 48
@@ -204,7 +204,7 @@ class DosCombrain {
     fun save(context: Context) {
         try {
             val json = JSONObject()
-            json.put("version", 3)
+            json.put("version", 4)
 
             // Save all 4 cores
             saveWeights(json, "sub_wIn", subCore.weightsIn)
@@ -231,7 +231,7 @@ class DosCombrain {
         if (!file.exists()) return false
         return try {
             val json = JSONObject(file.readText())
-            if (!json.has("version") || json.getInt("version") != 3) return false
+            if (!json.has("version") || json.getInt("version") != 4) return false
 
             loadWeights(json, "sub_wIn", subCore.weightsIn)
             loadWeights(json, "sub_rec", subCore.recurrent)

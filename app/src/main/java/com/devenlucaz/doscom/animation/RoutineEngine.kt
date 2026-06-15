@@ -48,9 +48,11 @@ object RoutineEngine {
         val inputs = lastInputs ?: return false
         val targets = lastTargetOutputs ?: return false
         
-        // 1. Punish the brain for this activity
-        BrainManager.brain.learn(inputs, targets, reward = -0.5f)
-        BrainManager.brain.save(context)
+        // 1. Punish the brain for this activity in the background
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            BrainManager.brain.learn(inputs, targets, reward = -0.5f)
+            BrainManager.brain.save(context)
+        }
         lastInputs = null
         lastTargetOutputs = null
         
@@ -69,66 +71,72 @@ object RoutineEngine {
             return
         }
         
-        val inputs = BrainInput.buildInputs(context)
-        val decisions = BrainManager.brain.think(inputs)
-        val confidence = BrainManager.brain.lastConfidence
-        
-        val useBrain = confidence > 15f
-        
-        val category: Int
-        if (useBrain) {
-            val roll = Random.nextFloat()
-            category = when {
-                roll < 0.5f -> 0  // 50% chill
-                roll < 0.8f -> 1  // 30% work
-                else -> 2         // 20% magic
-            }
-        } else {
-            category = Random.nextInt(3)
-        }
-        
-        var animId: Int
-        var chosenAnimation: String
-        var clusterId: Int
-        
-        when (category) {
-            0 -> {
-                animId = if (useBrain) decisions[0] else Random.nextInt(6)
-                chosenAnimation = chillAnimations[animId.coerceIn(0, 5)]
-                clusterId = 0
-            }
-            1 -> {
-                animId = if (useBrain) (decisions[1] - 6) else Random.nextInt(5)
-                chosenAnimation = workAnimations[animId.coerceIn(0, 4)]
-                clusterId = 1
-            }
-            else -> {
-                animId = if (useBrain) (decisions[2] - 11) else Random.nextInt(4)
-                chosenAnimation = magicAnimations[animId.coerceIn(0, 3)]
-                clusterId = 2
-            }
-        }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            val inputs = BrainInput.buildInputs(context)
+            val decisions = BrainManager.brain.think(inputs)
+            val confidence = BrainManager.brain.lastConfidence
+            
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                val useBrain = confidence > 15f
+                
+                val category: Int
+                if (useBrain) {
+                    val roll = kotlin.random.Random.nextFloat()
+                    category = when {
+                        roll < 0.5f -> 0  // 50% chill
+                        roll < 0.8f -> 1  // 30% work
+                        else -> 2         // 20% magic
+                    }
+                } else {
+                    category = kotlin.random.Random.nextInt(3)
+                }
+                
+                var animId: Int
+                var chosenAnimation: String
+                var clusterId: Int
+                
+                when (category) {
+                    0 -> {
+                        animId = if (useBrain) decisions[0] else kotlin.random.Random.nextInt(6)
+                        chosenAnimation = chillAnimations[animId.coerceIn(0, 5)]
+                        clusterId = 0
+                    }
+                    1 -> {
+                        animId = if (useBrain) (decisions[1] - 6) else kotlin.random.Random.nextInt(5)
+                        chosenAnimation = workAnimations[animId.coerceIn(0, 4)]
+                        clusterId = 1
+                    }
+                    else -> {
+                        animId = if (useBrain) (decisions[2] - 11) else kotlin.random.Random.nextInt(4)
+                        chosenAnimation = magicAnimations[animId.coerceIn(0, 3)]
+                        clusterId = 2
+                    }
+                }
 
-        // Store for potential negative reinforcement
-        val targetOutputs = intArrayOf(
-            if (clusterId == 0) animId else 0,
-            if (clusterId == 1) animId + 6 else 6,
-            if (clusterId == 2) animId + 11 else 11
-        )
-        lastInputs = inputs.clone()
-        lastTargetOutputs = targetOutputs.clone()
+                // Store for potential negative reinforcement
+                val targetOutputs = intArrayOf(
+                    if (clusterId == 0) animId else 0,
+                    if (clusterId == 1) animId + 6 else 6,
+                    if (clusterId == 2) animId + 11 else 11
+                )
+                lastInputs = inputs.clone()
+                lastTargetOutputs = targetOutputs.clone()
 
-        // Delayed positive reward — cancelled if user interrupts
-        handler.postDelayed({
-            if (lastInputs != null) {
-                BrainManager.brain.learn(inputs, targetOutputs, reward = 0.3f)
-                BrainManager.brain.save(context)
-                lastInputs = null
-                lastTargetOutputs = null
+                // Delayed positive reward — cancelled if user interrupts
+                handler.postDelayed({
+                    if (lastInputs != null) {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                            BrainManager.brain.learn(inputs, targetOutputs, reward = 0.3f)
+                            BrainManager.brain.save(context)
+                        }
+                        lastInputs = null
+                        lastTargetOutputs = null
+                    }
+                }, 8000)
+                
+                executeActivity(chosenAnimation, wanderEngine, idleEngine)
             }
-        }, 8000)
-        
-        executeActivity(chosenAnimation, wanderEngine, idleEngine)
+        }
     }
 
     // ---------- Helper: set animation with proper loop/once mode ----------

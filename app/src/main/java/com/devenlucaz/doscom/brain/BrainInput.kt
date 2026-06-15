@@ -10,9 +10,10 @@ object BrainInput {
     // Live data pushed by other systems
     var lastInteractionTimeMs: Long = System.currentTimeMillis()
     var lastDragVelocity: Float = 0f
+    var lastVisualTextDetected: Boolean = false
 
     fun buildInputs(context: Context): FloatArray {
-        val inputs = FloatArray(16)
+        val inputs = FloatArray(17)
         
         // 0: battery level (0.0 to 1.0)
         val batteryStatus: Intent? = IntentFilter(Intent.ACTION_BATTERY_CHANGED).let { ifilter ->
@@ -76,6 +77,9 @@ object BrainInput {
         
         // 15: Last Drag Velocity (0..1, normalized from pixels/sec)
         inputs[15] = (lastDragVelocity / 2000f).coerceIn(0f, 1f)
+
+        // 16: Local ML Vision Output (Was text found on screen recently?)
+        inputs[16] = if (lastVisualTextDetected) 1.0f else 0.0f
 
         return inputs
     }

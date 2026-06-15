@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.3.0] - 2026-06-15
+### Changed
+- **The Hybrid Brain Optimization (Phase 3)**: Optimized the Spiking Neural Network (SNN) and fully integrated it with local sensory data.
+- **Asynchronous Thinking**: The SNN's core operations (`think()`, `learn()`, `save()`) have all been moved off the main thread to dedicated background coroutines (`Dispatchers.Default`). DosCom can now perform massive brain calculations without dropping a single UI animation frame.
+- **Sensory Wiring**: Reconfigured `BrainInput.kt` to expand the neural inputs to 17. The new 17th input specifically maps to the local visual output (`LocalVisionEngine`), allowing DosCom's SNN to directly "feel" and react to what it sees on the screen.
+
 ## [3.2.0] - 2026-06-15
 ### Changed
 - **Local AI Perception (Phase 2)**: Removed the cloud-based `GeminiVisionClient`. DosCom now operates completely offline!
