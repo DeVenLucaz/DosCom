@@ -58,10 +58,7 @@ class MainActivity : AppCompatActivity() {
         val stopBtn = Button(this).apply {
             text = "Stop DosCom"
             setOnClickListener {
-                val stopIntent = Intent(this@MainActivity, CompanionOverlayService::class.java).apply {
-                    action = "ACTION_STOP"
-                }
-                startService(stopIntent)
+                ServiceManager.stopOverlayService(this@MainActivity)
                 finish()
             }
         }

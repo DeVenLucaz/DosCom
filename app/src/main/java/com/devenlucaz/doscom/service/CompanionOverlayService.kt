@@ -685,7 +685,11 @@ class CompanionOverlayService : Service() {
         builder.addAction(0, "Stop", stopPendingIntent)
 
         val notification = builder.build()
-        startForeground(1, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(1, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(1, notification)
+        }
     }
 
     override fun onDestroy() {

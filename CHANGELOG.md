@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.5] - 2026-06-15
+### Fixed
+- **MediaProjection Crash on Android 14**: Added `android:foregroundServiceType="mediaProjection"` to `CompanionOverlayService` and correctly passed the service type parameter to `startForeground()` to prevent a `SecurityException` when attempting to take a screenshot on Android 14+.
+- **Screen Capture Coroutine Hang**: Wrapped the screen capture `suspendCancellableCoroutine` in `ScreenshotHelper.kt` with a 5-second `withTimeoutOrNull` to prevent memory leaks and infinite suspension if the `ImageReader` fails to produce a frame.
+- **Service Launch Crash**: Replaced an unsafe `startService` call in `MainActivity.kt` with the centralized `ServiceManager.stopOverlayService()` to prevent `IllegalStateException` on Android 8+ when the app is backgrounded.
+- **Silent Vision API Failures**: Updated `GeminiVisionClient.kt` to explicitly log an error when the API key is missing before returning null, making it easier to debug when the AI vision is unresponsive.
+
 ## [3.0.4] - 2026-06-14
 ### Changed
 - **Mascot Scale Adjusted**: Recalculated the `mascot_scale` curve to make the robot significantly smaller overall. Position 7 (the default) now corresponds visually to the old position 1. 

@@ -40,7 +40,11 @@ object GeminiVisionClient {
     }
 
     suspend fun analyze(screenshot: Bitmap, query: String): VisionResponse? = withContext(Dispatchers.IO) {
-        val key = apiKey ?: return@withContext null
+        val key = apiKey
+        if (key == null) {
+            Log.e(TAG, "Cannot analyze screen: API key is not configured")
+            return@withContext null
+        }
         try {
             val base64Image = bitmapToBase64(screenshot)
 
