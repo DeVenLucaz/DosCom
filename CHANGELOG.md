@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.1.0] - 2026-06-15
+### Added
+- **Modern App Architecture (Phase 1 Start)**: Added Dagger Hilt for Dependency Injection and Jetpack DataStore for reactive state management.
+- **Settings Repository**: Created a centralized `SettingsRepository` to manage all user preferences using Kotlin `Flow` and `DataStore`, replacing the old synchronous `SharedPreferences`.
+
 ## [3.0.5] - 2026-06-15
 ### Fixed
 - **MediaProjection Crash on Android 14**: Added `android:foregroundServiceType="mediaProjection"` to `CompanionOverlayService` and correctly passed the service type parameter to `startForeground()` to prevent a `SecurityException` when attempting to take a screenshot on Android 14+.
