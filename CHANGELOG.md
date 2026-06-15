@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.5.0] - 2026-06-15
+### Changed
+- **DataStore Migration**: Partially migrated `SharedPreferences` to the new Jetpack `DataStore` `SettingsRepository`. 
+- Successfully migrated `SettingsActivity.kt`, `CompanionOverlayService.kt`, and `OnboardingActivity.kt` to use injected coroutine flows instead of synchronous pref listeners.
+- **Pending Migration**: The following files are still pending migration to DataStore and require a separate strategy: `BirthdaySystem.kt`, `HomeCornerSystem.kt`, `EmotionalMemory.kt`, `ModeManager.kt`, `TouchModeManager.kt`, `DosComAccessibilityService.kt`, and `DosComApplication.kt`.
+
 ## [3.4.1] - 2026-06-15
 ### Fixed
 - **Dependency Injection**: Completed the pending Phase 1 DI integration by annotating all core components (`MainActivity`, `SettingsActivity`, `OnboardingActivity`, and `CompanionOverlayService`) with `@AndroidEntryPoint`, successfully wiring the Dagger Hilt framework to the Android lifecycle.

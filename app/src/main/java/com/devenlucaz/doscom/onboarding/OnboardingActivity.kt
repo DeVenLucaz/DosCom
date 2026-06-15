@@ -31,10 +31,15 @@ import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.utils.BatteryOptimizationHelper
 import com.devenlucaz.doscom.utils.ConfigManager
 import java.time.LocalDate
+import javax.inject.Inject
+import com.devenlucaz.doscom.data.SettingsRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class OnboardingActivity : AppCompatActivity() {
+    @Inject lateinit var settingsRepo: SettingsRepository
 
     private var currentStep = 1
     private val AUDIO_PERMISSION_REQUEST = 1002
@@ -569,7 +574,7 @@ class OnboardingActivity : AppCompatActivity() {
             }
             setOnClickListener {
                 val prefs = getSharedPreferences("doscom_prefs", Context.MODE_PRIVATE)
-                prefs.edit().putBoolean("onboarding_complete", true).apply()
+                lifecycleScope.launch { settingsRepo.setOnboardingComplete(true) }
                 if (!prefs.contains("install_date")) {
                     prefs.edit().putString("install_date", LocalDate.now().toString()).apply()
                 }

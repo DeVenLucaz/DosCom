@@ -32,6 +32,10 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import javax.inject.Inject
+import com.devenlucaz.doscom.data.SettingsRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -41,6 +45,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var cardAwake: LinearLayout
     private lateinit var cardAware: LinearLayout
     private lateinit var prefs: SharedPreferences
+
+    @Inject lateinit var settingsRepo: SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,12 +95,14 @@ class SettingsActivity : AppCompatActivity() {
         val seekMascotSize = findViewById<SeekBar>(R.id.seekMascotSize)
         val seekAnimSpeed = findViewById<SeekBar>(R.id.seekAnimSpeed)
 
-        seekMascotSize.progress = prefs.getInt("mascot_scale", 7)
-        seekAnimSpeed.progress = prefs.getInt("anim_speed", 2)
+        lifecycleScope.launch {
+            seekMascotSize.progress = settingsRepo.mascotScale.first()
+            seekAnimSpeed.progress = settingsRepo.animSpeed.first()
+        }
 
         seekMascotSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                prefs.edit().putInt("mascot_scale", progress).apply()
+                if (fromUser) lifecycleScope.launch { settingsRepo.setMascotScale(progress) }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -102,7 +110,7 @@ class SettingsActivity : AppCompatActivity() {
 
         seekAnimSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                prefs.edit().putInt("anim_speed", progress).apply()
+                if (fromUser) lifecycleScope.launch { settingsRepo.setAnimSpeed(progress) }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -124,7 +132,7 @@ class SettingsActivity : AppCompatActivity() {
 
         spinnerSleepTimer.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                prefs.edit().putInt("sleep_timer", position).apply()
+                lifecycleScope.launch { settingsRepo.setSleepTimer(position) }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
@@ -133,13 +141,15 @@ class SettingsActivity : AppCompatActivity() {
 
         spinnerGhostMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                prefs.edit().putInt("ghost_mode", position).apply()
+                lifecycleScope.launch { settingsRepo.setGhostMode(position) }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        spinnerSleepTimer.setSelection(prefs.getInt("sleep_timer", 0))
-        spinnerGhostMode.setSelection(prefs.getInt("ghost_mode", 0))
+        lifecycleScope.launch {
+            spinnerSleepTimer.setSelection(settingsRepo.sleepTimer.first())
+            spinnerGhostMode.setSelection(settingsRepo.ghostMode.first())
+        }
 
         // Personality Section
         val spinnerMonth = findViewById<Spinner>(R.id.spinnerBirthMonth)
