@@ -4,26 +4,32 @@ import android.content.Context
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.datastore.preferences.core.edit
+import com.devenlucaz.doscom.data.dataStore
+import com.devenlucaz.doscom.data.SettingsRepository
 
 enum class BirthdayPhase { MIDNIGHT_UNLOCK, MORNING, AFTERNOON, EVENING }
 
 object BirthdaySystem {
-    private const val PREFS_NAME = "doscom_birthday_prefs"
-
     fun getUserBirthday(context: Context): Pair<Int, Int>? {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val month = prefs.getInt("birthday_month", -1)
-        val day = prefs.getInt("birthday_day", -1)
+        val month = runBlocking { context.dataStore.data.first()[SettingsRepository.BIRTHDAY_MONTH] ?: -1 }
+        val day = runBlocking { context.dataStore.data.first()[SettingsRepository.BIRTHDAY_DAY] ?: -1 }
         if (month == -1 || day == -1) return null
         return Pair(month, day)
     }
 
     fun getInstallDate(context: Context): LocalDate {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val dateStr = prefs.getString("install_date", null)
+        val dateStr = runBlocking { context.dataStore.data.first()[SettingsRepository.INSTALL_DATE] }
         if (dateStr == null) {
             val now = LocalDate.now()
-            prefs.edit().putString("install_date", now.format(DateTimeFormatter.ISO_LOCAL_DATE)).apply()
+            GlobalScope.launch(Dispatchers.IO) {
+                context.dataStore.edit { it[SettingsRepository.INSTALL_DATE] = now.format(DateTimeFormatter.ISO_LOCAL_DATE) }
+            }
             return now
         }
         return LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE)

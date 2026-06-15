@@ -26,6 +26,8 @@ import com.devenlucaz.doscom.brain.BrainManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.devenlucaz.doscom.data.dataStore
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -44,15 +46,11 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var cardAlive: LinearLayout
     private lateinit var cardAwake: LinearLayout
     private lateinit var cardAware: LinearLayout
-    private lateinit var prefs: SharedPreferences
-
     @Inject lateinit var settingsRepo: SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-
-        prefs = getSharedPreferences("doscom_prefs", Context.MODE_PRIVATE)
 
         // Ensure BrainManager is initialized in case we started from launcher
         BrainManager.init(this)
@@ -171,27 +169,32 @@ class SettingsActivity : AppCompatActivity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val m = spinnerMonth.selectedItemPosition
                 val d = spinnerDay.selectedItemPosition
-                prefs.edit().putInt("birth_month", m).putInt("birth_day", d).apply()
-                val bdayPrefs = getSharedPreferences("doscom_birthday_prefs", Context.MODE_PRIVATE)
-                bdayPrefs.edit().putInt("birthday_month", m).putInt("birthday_day", d + 1).apply()
+                lifecycleScope.launch {
+                    this@SettingsActivity.dataStore.edit {
+                        it[SettingsRepository.BIRTHDAY_MONTH] = m
+                        it[SettingsRepository.BIRTHDAY_DAY] = d
+                    }
+                }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
         spinnerMonth.onItemSelectedListener = itemSelectedListener
         spinnerDay.onItemSelectedListener = itemSelectedListener
 
-        val savedMonth = prefs.getInt("birth_month", 0)
-        val savedDay = prefs.getInt("birth_day", 0)
-        spinnerMonth.setSelection(savedMonth)
-        spinnerDay.setSelection(savedDay)
+        lifecycleScope.launch {
+            val savedMonth = this@SettingsActivity.dataStore.data.first()[SettingsRepository.BIRTHDAY_MONTH] ?: 0
+            val savedDay = this@SettingsActivity.dataStore.data.first()[SettingsRepository.BIRTHDAY_DAY] ?: 0
+            spinnerMonth.setSelection(savedMonth)
+            spinnerDay.setSelection(savedDay)
 
-        val installDateStr = prefs.getString("install_date", null)
-        if (installDateStr == null) {
-            val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-            prefs.edit().putString("install_date", dateStr).apply()
-            tvInstallDate.text = "DosCom has been with you since $dateStr"
-        } else {
-            tvInstallDate.text = "DosCom has been with you since $installDateStr"
+            val installDateStr = this@SettingsActivity.dataStore.data.first()[SettingsRepository.INSTALL_DATE]
+            if (installDateStr == null) {
+                val dateStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+                this@SettingsActivity.dataStore.edit { it[SettingsRepository.INSTALL_DATE] = dateStr }
+                tvInstallDate.text = "DosCom has been with you since $dateStr"
+            } else {
+                tvInstallDate.text = "DosCom has been with you since $installDateStr"
+            }
         }
 
         btnResetBrain.setOnClickListener {
@@ -204,44 +207,6 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
-        }
-
-        // API Section
-        val etApiKey = findViewById<EditText>(R.id.etApiKey)
-        val btnSaveApiKey = findViewById<Button>(R.id.btnSaveApiKey)
-
-        etApiKey.setText(ConfigManager.loadApiKey(this) ?: "")
-
-        btnSaveApiKey.setOnClickListener {
-            val key = etApiKey.text.toString()
-            ConfigManager.saveApiKey(this, key)
-            Toast.makeText(this, "Validating API Key...", Toast.LENGTH_SHORT).show()
-
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key")
-                    val conn = url.openConnection() as HttpURLConnection
-                    conn.requestMethod = "POST"
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.doOutput = true
-
-                    val body = """{"contents":[{"parts":[{"text":"hello"}]}]}"""
-                    conn.outputStream.write(body.toByteArray())
-
-                    val responseCode = conn.responseCode
-                    withContext(Dispatchers.Main) {
-                        if (responseCode == 200) {
-                            Toast.makeText(this@SettingsActivity, "Key works!", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(this@SettingsActivity, "Invalid key", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(this@SettingsActivity, "Invalid key", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
         }
 
         // About Section

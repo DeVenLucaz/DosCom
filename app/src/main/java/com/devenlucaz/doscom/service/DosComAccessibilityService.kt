@@ -3,6 +3,10 @@ package com.devenlucaz.doscom.service
 import android.accessibilityservice.AccessibilityService
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import com.devenlucaz.doscom.data.dataStore
+import com.devenlucaz.doscom.data.SettingsRepository
 
 class DosComAccessibilityService : AccessibilityService() {
 
@@ -26,8 +30,9 @@ class DosComAccessibilityService : AccessibilityService() {
         if (event == null) return
         val currentMode = com.devenlucaz.doscom.mode.ModeManager.getMode(this)
         
-        val prefs = getSharedPreferences("doscom_prefs", android.content.Context.MODE_PRIVATE)
-        val passiveObservation = prefs.getBoolean("passive_observation", true)
+        val passiveObservation = runBlocking { 
+            this@DosComAccessibilityService.dataStore.data.first()[SettingsRepository.PASSIVE_OBSERVATION] ?: true 
+        }
         
         if (currentMode == com.devenlucaz.doscom.mode.CompanionMode.AWARE && passiveObservation) {
             val pkg = event.packageName?.toString() ?: ""

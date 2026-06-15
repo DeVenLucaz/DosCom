@@ -26,6 +26,12 @@ class SettingsRepository @Inject constructor(
         val PASSIVE_OBSERVATION = booleanPreferencesKey("passive_observation")
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val COMPANION_MODE = stringPreferencesKey("companion_mode")
+        val BIRTHDAY_MONTH = intPreferencesKey("birthday_month")
+        val BIRTHDAY_DAY = intPreferencesKey("birthday_day")
+        val INSTALL_DATE = stringPreferencesKey("install_date")
+        val HOME_CORNER_X = intPreferencesKey("home_corner_x")
+        val HOME_CORNER_Y = intPreferencesKey("home_corner_y")
+        val EMOTION_MEMORY = stringPreferencesKey("emotion_memory")
     }
 
     val mascotScale: Flow<Int> = dataStore.data.map { it[MASCOT_SCALE] ?: 7 }

@@ -2,13 +2,19 @@ package com.devenlucaz.doscom.mode
 
 import android.content.Context
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.datastore.preferences.core.edit
+import com.devenlucaz.doscom.data.dataStore
+import com.devenlucaz.doscom.data.SettingsRepository
+
 object ModeManager {
-    private const val PREFS_NAME = "doscom_prefs"
-    private const val KEY_MODE = "companion_mode"
 
     fun getMode(context: Context): CompanionMode {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val modeString = prefs.getString(KEY_MODE, CompanionMode.ALIVE.name)
+        val modeString = runBlocking { context.dataStore.data.first()[SettingsRepository.COMPANION_MODE] ?: CompanionMode.ALIVE.name }
         return try {
             CompanionMode.valueOf(modeString ?: CompanionMode.ALIVE.name)
         } catch (e: IllegalArgumentException) {
@@ -17,8 +23,9 @@ object ModeManager {
     }
 
     fun setMode(context: Context, mode: CompanionMode) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_MODE, mode.name).apply()
+        GlobalScope.launch(Dispatchers.IO) {
+            context.dataStore.edit { it[SettingsRepository.COMPANION_MODE] = mode.name }
+        }
     }
 
     fun cycleMode(context: Context): CompanionMode {

@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.6.0] - 2026-06-15
+### Changed
+- **Complete DataStore Migration**: Finalized the `SharedPreferences` to `DataStore` migration across the entire app. The core systems (`BirthdaySystem`, `HomeCornerSystem`, `EmotionalMemory`, `ModeManager`, `TouchModeManager`, `DosComAccessibilityService`, and `DosComApplication`) are now fully utilizing the new `SettingsRepository` and `DataStore` flows. Legacy `SharedPreferences` files and synchronous preferences calls have been fully eradicated.
+- **Removed Gemini Backend UI**: Fully removed all legacy configuration and UI elements pertaining to the Google Gemini Vision API (`ConfigManager`, `activity_settings.xml`, and onboarding steps). The app's UX now accurately reflects its fully-offline capabilities, emphasizing the local AI brain and `LocalVisionEngine` integration.
+
 ## [3.5.0] - 2026-06-15
 ### Changed
 - **DataStore Migration**: Partially migrated `SharedPreferences` to the new Jetpack `DataStore` `SettingsRepository`. 

@@ -2,15 +2,24 @@ package com.devenlucaz.doscom.systems
 
 import android.content.Context
 import android.graphics.PointF
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import com.devenlucaz.doscom.data.dataStore
 
 object HomeCornerSystem {
     private var homeCorner: PointF? = null
     
     fun recordIdlePosition(context: Context, x: Int, y: Int) {
-        val prefs = context.getSharedPreferences("doscom_prefs", Context.MODE_PRIVATE)
-        val key = "pos_${x / 100}_${y / 100}"
-        val count = prefs.getInt(key, 0)
-        prefs.edit().putInt(key, count + 1).apply()
+        val prefKey = intPreferencesKey("pos_${x / 100}_${y / 100}")
+        val count = runBlocking { context.dataStore.data.first()[prefKey] ?: 0 }
+        GlobalScope.launch(Dispatchers.IO) {
+            context.dataStore.edit { it[prefKey] = count + 1 }
+        }
         
         if (count > 50) {
             homeCorner = PointF(x.toFloat(), y.toFloat())

@@ -95,7 +95,7 @@ object ScreenReader {
             }
         }
 
-        // Layer 2: Fallback to Gemini Vision API
+        // Layer 2: Fallback to Local Vision API
         if (screenshot != null) {
             val visionResult = LocalVisionEngine.analyze(screenshot, query)
             if (visionResult != null && visionResult.found) {
@@ -110,7 +110,7 @@ object ScreenReader {
                     width = 0,
                     height = 0,
                     explanation = visionResult.explanation,
-                    source = "GeminiVision"
+                    source = "LocalVision"
                 )
             }
         }

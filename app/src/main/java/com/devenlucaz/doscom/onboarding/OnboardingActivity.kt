@@ -34,7 +34,11 @@ import java.time.LocalDate
 import javax.inject.Inject
 import com.devenlucaz.doscom.data.SettingsRepository
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.devenlucaz.doscom.data.dataStore
+import androidx.datastore.preferences.core.edit
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -183,7 +187,7 @@ class OnboardingActivity : AppCompatActivity() {
 
         val modes = listOf(
             Triple(CompanionMode.ALIVE, "🐾 ALIVE", "A living digital pet."),
-            Triple(CompanionMode.AWAKE, "💬 AWAKE", "A pet that talks via Gemini."),
+            Triple(CompanionMode.AWAKE, "💬 AWAKE", "A pet that talks natively."),
             Triple(CompanionMode.AWARE, "🧠 AWARE", "A pet that sees your screen.")
         )
 
@@ -266,47 +270,23 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun buildStep4(layout: LinearLayout, dp: (Int) -> Int) {
         val title = TextView(this).apply {
-            text = "API Key"
+            text = "Local Brain"
             textSize = 28f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, dp(16))
         }
         val sub1 = TextView(this).apply {
-            text = "I think better with a brain."
+            text = "I think completely offline."
             setTextColor(Color.LTGRAY)
             textSize = 16f
             setPadding(0, 0, 0, dp(8))
         }
-        val sub2 = TextView(this).apply {
-            text = "Get a free key at ai.google.dev"
-            setTextColor(Color.parseColor("#00B4FF"))
-            textSize = 14f
-            setPadding(0, 0, 0, dp(24))
-        }
         layout.addView(title)
         layout.addView(sub1)
-        layout.addView(sub2)
-
-        val input = EditText(this).apply {
-            hint = "Gemini API Key"
-            setHintTextColor(Color.GRAY)
-            setTextColor(Color.WHITE)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1A1A2E"))
-                cornerRadius = dp(8).toFloat()
-            }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(24) }
-        }
-        layout.addView(input)
 
         val btn = Button(this).apply {
-            text = "Save"
+            text = "Next"
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#6200EE"))
@@ -315,24 +295,12 @@ class OnboardingActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
+            ).apply { topMargin = dp(24) }
             setOnClickListener {
-                val key = input.text.toString().trim()
-                if (key.isNotEmpty()) {
-                    ConfigManager.saveApiKey(this@OnboardingActivity, key)
-                }
                 nextStep()
             }
         }
         layout.addView(btn)
-
-        val skip = Button(this).apply {
-            text = "Skip"
-            setTextColor(Color.LTGRAY)
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { nextStep() }
-        }
-        layout.addView(skip)
     }
 
     private fun buildStep5(layout: LinearLayout, dp: (Int) -> Int) {
@@ -573,10 +541,11 @@ class OnboardingActivity : AppCompatActivity() {
                 cornerRadius = dp(12).toFloat()
             }
             setOnClickListener {
-                val prefs = getSharedPreferences("doscom_prefs", Context.MODE_PRIVATE)
-                lifecycleScope.launch { settingsRepo.setOnboardingComplete(true) }
-                if (!prefs.contains("install_date")) {
-                    prefs.edit().putString("install_date", LocalDate.now().toString()).apply()
+                lifecycleScope.launch { 
+                    settingsRepo.setOnboardingComplete(true)
+                    if (this@OnboardingActivity.dataStore.data.first()[SettingsRepository.INSTALL_DATE] == null) {
+                        this@OnboardingActivity.dataStore.edit { it[SettingsRepository.INSTALL_DATE] = java.time.LocalDate.now().toString() }
+                    }
                 }
                 ServiceManager.startOverlayService(this@OnboardingActivity)
                 finish()

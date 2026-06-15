@@ -1,27 +1,33 @@
 package com.devenlucaz.doscom.personality
 
 import android.content.Context
-import android.content.SharedPreferences
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import com.devenlucaz.doscom.data.dataStore
 
 object EmotionalMemory {
-    private const val PREFS_NAME = "doscom_emotion_prefs"
-    private const val KEY_SENTIMENT = "sentiment_score"
-    private const val KEY_LAST_TICK = "last_decay_tick"
+    private val KEY_SENTIMENT = floatPreferencesKey("sentiment_score")
+    private val KEY_LAST_TICK = longPreferencesKey("last_decay_tick")
 
     private var currentSentiment: Float = 0.0f
     private var initialized = false
 
     private fun initIfNeeded(context: Context) {
         if (!initialized) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            currentSentiment = prefs.getFloat(KEY_SENTIMENT, 0.0f)
-            applyDailyDecay(prefs)
+            currentSentiment = runBlocking { context.dataStore.data.first()[KEY_SENTIMENT] ?: 0.0f }
+            applyDailyDecay(context)
             initialized = true
         }
     }
 
-    private fun applyDailyDecay(prefs: SharedPreferences) {
-        val lastTick = prefs.getLong(KEY_LAST_TICK, 0L)
+    private fun applyDailyDecay(context: Context) {
+        val lastTick = runBlocking { context.dataStore.data.first()[KEY_LAST_TICK] ?: 0L }
         val now = System.currentTimeMillis()
         val oneDayMs = 24 * 60 * 60 * 1000L
         
@@ -33,10 +39,12 @@ object EmotionalMemory {
             if (Math.abs(currentSentiment) < 0.01f) {
                 currentSentiment = if (currentSentiment > 0) 0.01f else -0.01f
             }
-            prefs.edit()
-                .putFloat(KEY_SENTIMENT, currentSentiment)
-                .putLong(KEY_LAST_TICK, now)
-                .apply()
+            GlobalScope.launch(Dispatchers.IO) {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_SENTIMENT] = currentSentiment
+                    prefs[KEY_LAST_TICK] = now
+                }
+            }
         }
     }
 
@@ -64,7 +72,8 @@ object EmotionalMemory {
     }
 
     private fun save(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putFloat(KEY_SENTIMENT, currentSentiment).apply()
+        GlobalScope.launch(Dispatchers.IO) {
+            context.dataStore.edit { it[KEY_SENTIMENT] = currentSentiment }
+        }
     }
 }
