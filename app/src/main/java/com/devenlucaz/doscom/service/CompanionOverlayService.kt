@@ -49,6 +49,7 @@ import android.content.SharedPreferences
 import com.devenlucaz.doscom.mode.ModeManager
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class CompanionOverlayService : Service() {
@@ -677,11 +678,11 @@ class CompanionOverlayService : Service() {
             }
 
         // Stop Action
-        val stopIntent = Intent(this, CompanionOverlayService::class.java).apply {
+        val stopIntent = Intent(this@CompanionOverlayService, CompanionOverlayService::class.java).apply {
             action = "ACTION_STOP"
         }
         val stopPendingIntent = PendingIntent.getService(
-            this, 2, stopIntent,
+            this@CompanionOverlayService, 2, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         builder.addAction(0, "Stop", stopPendingIntent)

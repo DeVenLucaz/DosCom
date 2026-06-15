@@ -6,6 +6,10 @@
 - Successfully migrated `SettingsActivity.kt`, `CompanionOverlayService.kt`, and `OnboardingActivity.kt` to use injected coroutine flows instead of synchronous pref listeners.
 - **Pending Migration**: The following files are still pending migration to DataStore and require a separate strategy: `BirthdaySystem.kt`, `HomeCornerSystem.kt`, `EmotionalMemory.kt`, `ModeManager.kt`, `TouchModeManager.kt`, `DosComAccessibilityService.kt`, and `DosComApplication.kt`.
 
+### Fixed
+- **Hilt Injection**: Fixed a KAPT error (`@error.NonExistentClass`) in `CompanionOverlayService.kt` caused by a missing `javax.inject.Inject` import.
+- **Coroutine Context**: Resolved a `this` reference ambiguity inside `CompanionOverlayService`'s `updateForegroundNotification` coroutine block to prevent crashes when resolving the Service intent.
+
 ## [3.4.1] - 2026-06-15
 ### Fixed
 - **Dependency Injection**: Completed the pending Phase 1 DI integration by annotating all core components (`MainActivity`, `SettingsActivity`, `OnboardingActivity`, and `CompanionOverlayService`) with `@AndroidEntryPoint`, successfully wiring the Dagger Hilt framework to the Android lifecycle.
