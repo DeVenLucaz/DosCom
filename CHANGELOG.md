@@ -5,6 +5,8 @@
 - **Local AI Perception (Phase 2)**: Removed the cloud-based `GeminiVisionClient`. DosCom now operates completely offline!
 - **Local Vision**: Implemented `LocalVisionEngine` using Google ML Kit Text Recognition. DosCom can now read the screen and find text without needing an API key or internet connection.
 - **Local Speech**: Implemented `LocalSpeechEngine` with toddler-like offline conversational responses, replacing the slow and expensive cloud LLM calls.
+### Fixed
+- **ML Kit Compilation Error**: Added `kotlinx-coroutines-play-services` dependency to fix missing `Task.await()` extension function required by the local vision engine.
 
 ## [3.1.0] - 2026-06-15
 ### Added
