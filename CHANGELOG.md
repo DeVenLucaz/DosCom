@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.4.0] - 2026-06-15
+### Changed
+- **Final Polish & Launch (Phase 4)**: Removed all obsolete cloud-dependency logic from the application.
+- **Deep Link Cleanup**: Removed the hardcoded onboarding redirection in `MainActivity.kt` and deleted `GeminiIntentBridge.kt`, fully purging the old Gemini deep linking logic.
+- **Service Stability**: Hardened `CompanionOverlayService.kt` by wrapping `startForeground` in a protective `try-catch` block to prevent `ForegroundServiceStartNotAllowedException` crashes on Android 12+ devices.
+
 ## [3.3.0] - 2026-06-15
 ### Changed
 - **The Hybrid Brain Optimization (Phase 3)**: Optimized the Spiking Neural Network (SNN) and fully integrated it with local sensory data.

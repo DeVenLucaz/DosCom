@@ -18,14 +18,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        val prefs = getSharedPreferences("doscom_prefs", Context.MODE_PRIVATE)
-        val onboardingComplete = prefs.getBoolean("onboarding_complete", false)
 
-        if (!onboardingComplete) {
-            startActivity(Intent(this, OnboardingActivity::class.java))
-            finish()
-            return
-        }
 
         try {
             ServiceManager.startOverlayService(this)
