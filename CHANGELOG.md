@@ -4,6 +4,7 @@
 ### Changed
 - **DataStore Migration**: Partially migrated `SharedPreferences` to the new Jetpack `DataStore` `SettingsRepository`. 
 - Successfully migrated `SettingsActivity.kt`, `CompanionOverlayService.kt`, and `OnboardingActivity.kt` to use injected coroutine flows instead of synchronous pref listeners.
+- **Onboarding Redirection**: Reintroduced the onboarding check in `MainActivity.kt` utilizing the newly injected `SettingsRepository` DataStore flow. Users will be seamlessly redirected to the `OnboardingActivity` on first launch before the overlay service is started, guaranteeing `SYSTEM_ALERT_WINDOW` permissions are requested.
 - **Pending Migration**: The following files are still pending migration to DataStore and require a separate strategy: `BirthdaySystem.kt`, `HomeCornerSystem.kt`, `EmotionalMemory.kt`, `ModeManager.kt`, `TouchModeManager.kt`, `DosComAccessibilityService.kt`, and `DosComApplication.kt`.
 
 ### Fixed
