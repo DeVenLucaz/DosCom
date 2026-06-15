@@ -31,7 +31,9 @@ import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.utils.BatteryOptimizationHelper
 import com.devenlucaz.doscom.utils.ConfigManager
 import java.time.LocalDate
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class OnboardingActivity : AppCompatActivity() {
 
     private var currentStep = 1

@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.4.1] - 2026-06-15
+### Fixed
+- **Dependency Injection**: Completed the pending Phase 1 DI integration by annotating all core components (`MainActivity`, `SettingsActivity`, `OnboardingActivity`, and `CompanionOverlayService`) with `@AndroidEntryPoint`, successfully wiring the Dagger Hilt framework to the Android lifecycle.
+
 ## [3.4.0] - 2026-06-15
 ### Changed
 - **Final Polish & Launch (Phase 4)**: Removed all obsolete cloud-dependency logic from the application.

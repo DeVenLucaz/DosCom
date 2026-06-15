@@ -12,7 +12,9 @@ import com.devenlucaz.doscom.onboarding.OnboardingActivity
 import com.devenlucaz.doscom.service.CompanionOverlayService
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.settings.SettingsActivity
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {

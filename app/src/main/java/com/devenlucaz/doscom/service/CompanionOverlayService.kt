@@ -48,7 +48,9 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import com.devenlucaz.doscom.mode.ModeManager
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class CompanionOverlayService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
