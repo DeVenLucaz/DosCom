@@ -64,4 +64,7 @@ dependencies {
     // Activity / ViewModel KTX
     implementation("androidx.activity:activity-ktx:1.8.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
+
+    // Local AI
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
 }

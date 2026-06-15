@@ -22,7 +22,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.devenlucaz.doscom.api.GeminiVisionClient
+
 import com.devenlucaz.doscom.character.CompanionRenderer
 import com.devenlucaz.doscom.mode.CompanionMode
 import com.devenlucaz.doscom.mode.ModeManager
@@ -313,7 +313,6 @@ class OnboardingActivity : AppCompatActivity() {
                 val key = input.text.toString().trim()
                 if (key.isNotEmpty()) {
                     ConfigManager.saveApiKey(this@OnboardingActivity, key)
-                    GeminiVisionClient.configure(key)
                 }
                 nextStep()
             }

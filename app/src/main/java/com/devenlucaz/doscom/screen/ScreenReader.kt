@@ -3,7 +3,7 @@ package com.devenlucaz.doscom.screen
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
-import com.devenlucaz.doscom.api.GeminiVisionClient
+import com.devenlucaz.doscom.ai.LocalVisionEngine
 
 import android.accessibilityservice.AccessibilityService
 import android.util.Log
@@ -96,8 +96,8 @@ object ScreenReader {
         }
 
         // Layer 2: Fallback to Gemini Vision API
-        if (screenshot != null && GeminiVisionClient.isConfigured()) {
-            val visionResult = GeminiVisionClient.analyze(screenshot, query)
+        if (screenshot != null) {
+            val visionResult = LocalVisionEngine.analyze(screenshot, query)
             if (visionResult != null && visionResult.found) {
                 val normX = if (visionResult.xPercent > 1f) visionResult.xPercent / 100f else visionResult.xPercent
                 val normY = if (visionResult.yPercent > 1f) visionResult.yPercent / 100f else visionResult.yPercent

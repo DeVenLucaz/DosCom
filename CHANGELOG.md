@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.2.0] - 2026-06-15
+### Changed
+- **Local AI Perception (Phase 2)**: Removed the cloud-based `GeminiVisionClient`. DosCom now operates completely offline!
+- **Local Vision**: Implemented `LocalVisionEngine` using Google ML Kit Text Recognition. DosCom can now read the screen and find text without needing an API key or internet connection.
+- **Local Speech**: Implemented `LocalSpeechEngine` with toddler-like offline conversational responses, replacing the slow and expensive cloud LLM calls.
+
 ## [3.1.0] - 2026-06-15
 ### Added
 - **Modern App Architecture (Phase 1 Start)**: Added Dagger Hilt for Dependency Injection and Jetpack DataStore for reactive state management.

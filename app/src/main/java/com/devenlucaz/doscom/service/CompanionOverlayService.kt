@@ -1109,11 +1109,10 @@ class CompanionOverlayService : Service() {
             }
 
             serviceScope.launch {
-                val response = com.devenlucaz.doscom.api.GeminiVisionClient.speak(
+                val response = com.devenlucaz.doscom.ai.LocalSpeechEngine.speak(
                     trigger = query,
                     screenContext = screenCtx,
                     history = conversationHistory,
-                    apiKey = com.devenlucaz.doscom.utils.ConfigManager.loadApiKey(this@CompanionOverlayService) ?: "",
                     mood = com.devenlucaz.doscom.personality.MoodEngine.currentMood,
                     appName = "Unknown",
                     sessionMinutes = getSessionMinutes(),
