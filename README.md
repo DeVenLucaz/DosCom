@@ -1,6 +1,7 @@
-# DosCom
+# DosCom > *STILL IN PROGRESS/DEVELOPMENT.*
 
-> *"DosCom is not an assistant pretending to be alive.*
+
+> *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps."*
 
 DosCom is a free Android companion that lives on your screen as a floating overlay. It is not a chatbot with a face. It is a creature first — curious, playful, emotionally present — that happens to occasionally be useful.
