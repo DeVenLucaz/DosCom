@@ -3,13 +3,16 @@ package com.devenlucaz.doscom.animation
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.DosCombrain
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.brain.PersonalityType
 import com.devenlucaz.doscom.character.PropType
 import com.devenlucaz.doscom.systems.Discovery
+import com.devenlucaz.doscom.systems.HomeCornerSystem
 import com.devenlucaz.doscom.systems.ToyBoxSystem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,10 +28,14 @@ object RoutineEngine {
     @Volatile private var isActivityRunning = false
     @Volatile private var pendingRewardInputs: FloatArray? = null
     @Volatile private var pendingRewardOutputs: IntArray? = null
+    @Volatile private var pendingToyIdx: Int = -1
     @Volatile private var lastExecutedInputs: FloatArray? = null
     @Volatile private var lastExecutedOutputs: IntArray? = null
+    @Volatile private var lastExecutedToyIdx: Int = -1
+    @Volatile var lastActivityStartedMs: Long = 0L
+        private set
 
-    // Animation clusters mapped to brain outputs 0-14
+    // Animation clusters mapped to brain outputs 0-14 (+ 15..20 toys, 21 HomeNap)
     private val chillAnimations = listOf(
         "Sit_Floor_Down", // 0
         "Lie_Down",       // 1
@@ -57,12 +64,23 @@ object RoutineEngine {
         val appContext = context.applicationContext
         val cachedInputs = lastExecutedInputs?.clone()
         val cachedOutputs = lastExecutedOutputs?.clone()
+        val toyIdx = lastExecutedToyIdx
+        val category = BrainInput.lastAppCategory
         scope.launch {
             BrainManager.init(appContext)
             val inputs = cachedInputs ?: BrainInput.buildInputs(appContext)
-            val targets = cachedOutputs ?: BrainManager.brain.think(inputs)
+            val targets = cachedOutputs ?: run {
+                val d = BrainManager.brain.think(inputs)
+                val cat = d[4].coerceIn(0, 4)
+                val chosenOut = when (cat) {
+                    DosCombrain.CAT_HOME_NAP -> 21
+                    else -> d[cat]
+                }
+                intArrayOf(chosenOut)
+            }
             BrainManager.brain.learn(inputs, targets, reward = reward)
             BrainManager.brain.save(appContext)
+            AppPreferenceMemory.recordOutcome(appContext, category, toyIdx, reward)
         }
     }
 
@@ -86,15 +104,19 @@ object RoutineEngine {
 
         val inputs = pendingRewardInputs
         val targets = pendingRewardOutputs
+        val toyIdx = pendingToyIdx
         pendingRewardInputs = null
         pendingRewardOutputs = null
+        pendingToyIdx = -1
 
         if (inputs != null && targets != null) {
             val appContext = context.applicationContext
+            val activeCategory = BrainInput.lastAppCategory
             scope.launch {
                 BrainManager.init(appContext)
                 BrainManager.brain.learn(inputs, targets, reward = -0.5f)
                 BrainManager.brain.save(appContext)
+                AppPreferenceMemory.recordOutcome(appContext, activeCategory, toyIdx, -0.5f)
             }
         }
 
@@ -114,6 +136,7 @@ object RoutineEngine {
         isActivityRunning = false
         pendingRewardInputs = null
         pendingRewardOutputs = null
+        pendingToyIdx = -1
         ToyBoxSystem.cancelAll()
         handler.removeCallbacksAndMessages(null)
     }
@@ -122,12 +145,13 @@ object RoutineEngine {
         context: Context,
         wanderEngine: WanderEngine,
         idleEngine: IdleAnimationEngine,
+        exploreBounds: Pair<Int, Int>? = null,
         onDiscoveryFound: ((Discovery) -> Unit)? = null
     ) {
         handler.removeCallbacksAndMessages(null)
         if (idleEngine.isSleeping) {
             isActivityRunning = false
-            handler.postDelayed({ chooseNextActivity(context, wanderEngine, idleEngine, onDiscoveryFound) }, 30000)
+            handler.postDelayed({ chooseNextActivity(context, wanderEngine, idleEngine, exploreBounds, onDiscoveryFound) }, 30000)
             return
         }
 
@@ -138,20 +162,77 @@ object RoutineEngine {
             val inputs = BrainInput.buildInputs(appContext)
             val decisions = BrainManager.brain.think(inputs)
             val confidence = BrainManager.brain.lastConfidence
+            val learnedSteps = BrainManager.brain.totalLearnSteps
 
             withContext(Dispatchers.Main) {
                 if (idleEngine.isSleeping) return@withContext
 
+                val isQuietApp = AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)
                 val dominant = PersonalityGrowth.getDominantType()
-                val toyChance = if (dominant == PersonalityType.PLAYFUL || dominant == PersonalityType.EXPLORER) 0.30f else 0.22f
-                if (Random.nextFloat() < toyChance) {
+                val useBrain = confidence > 6f || learnedSteps >= 3
+                val brainCategory = decisions[4]
+
+                // Decide cluster using learned Brain (80% exploit, 20% explore) + Quiet-App protection
+                val category: Int = when {
+                    isQuietApp -> {
+                        if (HomeCornerSystem.getHomeCorner() != null && Random.nextFloat() < 0.45f) {
+                            DosCombrain.CAT_HOME_NAP
+                        } else if (Random.nextFloat() < 0.25f) {
+                            DosCombrain.CAT_TOY
+                        } else {
+                            DosCombrain.CAT_CHILL
+                        }
+                    }
+                    useBrain && Random.nextFloat() < 0.80f -> brainCategory
+                    else -> {
+                        val toyBias = if (dominant == PersonalityType.PLAYFUL || dominant == PersonalityType.EXPLORER) 0.30f else 0.22f
+                        val roll = Random.nextFloat()
+                        when {
+                            HomeCornerSystem.getHomeCorner() != null && roll < 0.12f -> DosCombrain.CAT_HOME_NAP
+                            roll < 0.12f + toyBias -> DosCombrain.CAT_TOY
+                            roll < 0.56f -> DosCombrain.CAT_CHILL
+                            roll < 0.82f -> DosCombrain.CAT_WORK
+                            else -> DosCombrain.CAT_MAGIC
+                        }
+                    }
+                }
+
+                lastActivityStartedMs = System.currentTimeMillis()
+                val activeCatAtStart = BrainInput.lastAppCategory
+
+                if (category == DosCombrain.CAT_HOME_NAP) {
+                    val home = HomeCornerSystem.getHomeCorner()
+                    val targetOut = intArrayOf(21)
+                    registerPendingReward(appContext, inputs, targetOut, -1, activeCatAtStart)
                     isActivityRunning = true
-                    val toy = ToyBoxSystem.selectToy(appContext)
+                    if (home != null) {
+                        wanderEngine.walkTo(home.x.toInt(), home.y.toInt(), animName = "Walking_A") {
+                            executeActivity("Sit_Floor_Down", wanderEngine, idleEngine)
+                        }
+                    } else {
+                        executeActivity("Sit_Floor_Down", wanderEngine, idleEngine)
+                    }
+                    return@withContext
+                }
+
+                if (category == DosCombrain.CAT_TOY) {
+                    val brainToyIdx = (decisions[3] - 15).coerceIn(0, 5)
+                    val toy = ToyBoxSystem.selectToy(appContext, brainToyIdx)
+                    val toyIdx = ToyBoxSystem.indexOf(toy)
+                    val outIdx = if (toyIdx in 0..5) 15 + toyIdx else 15
+                    registerPendingReward(appContext, inputs, intArrayOf(outIdx), toyIdx, activeCatAtStart)
+                    isActivityRunning = true
                     ToyBoxSystem.startToyActivity(
                         toy = toy,
                         engine = idleEngine,
                         context = appContext,
+                        wanderEngine = wanderEngine,
+                        exploreBounds = exploreBounds,
                         onDiscovery = onDiscoveryFound,
+                        onSleepRequested = {
+                            isActivityRunning = false
+                            idleEngine.triggerBookNap()
+                        },
                         onComplete = {
                             if (!idleEngine.isSleeping) {
                                 idleThenWander(wanderEngine, idleEngine)
@@ -161,67 +242,62 @@ object RoutineEngine {
                     return@withContext
                 }
 
-                val useBrain = confidence > 15f
-                val category = if (useBrain) {
-                    val roll = Random.nextFloat()
-                    when {
-                        roll < 0.5f -> 0  // 50% chill
-                        roll < 0.8f -> 1  // 30% work
-                        else -> 2         // 20% magic
-                    }
-                } else {
-                    Random.nextInt(3)
-                }
-
-                val animId: Int
+                val outIdx: Int
                 val chosenAnimation: String
-                val clusterId: Int
-
                 when (category) {
-                    0 -> {
-                        animId = if (useBrain) decisions[0].coerceIn(0, 5) else Random.nextInt(6)
-                        chosenAnimation = chillAnimations[animId]
-                        clusterId = 0
+                    DosCombrain.CAT_CHILL -> {
+                        val safeChill = if (isQuietApp) Random.nextInt(2) else if (useBrain) decisions[0].coerceIn(0, 5) else Random.nextInt(6)
+                        outIdx = safeChill
+                        chosenAnimation = chillAnimations[safeChill]
                     }
-                    1 -> {
-                        animId = if (useBrain) (decisions[1] - 6).coerceIn(0, 4) else Random.nextInt(5)
-                        chosenAnimation = workAnimations[animId]
-                        clusterId = 1
+                    DosCombrain.CAT_WORK -> {
+                        val idx = if (useBrain) (decisions[1] - 6).coerceIn(0, 4) else Random.nextInt(5)
+                        outIdx = 6 + idx
+                        chosenAnimation = workAnimations[idx]
                     }
                     else -> {
-                        animId = if (useBrain) (decisions[2] - 11).coerceIn(0, 3) else Random.nextInt(4)
-                        chosenAnimation = magicAnimations[animId]
-                        clusterId = 2
+                        val idx = if (useBrain) (decisions[2] - 11).coerceIn(0, 3) else Random.nextInt(4)
+                        outIdx = 11 + idx
+                        chosenAnimation = magicAnimations[idx]
                     }
                 }
 
-                val targetOutputs = intArrayOf(
-                    if (clusterId == 0) animId else -1,
-                    if (clusterId == 1) animId + 6 else -1,
-                    if (clusterId == 2) animId + 11 else -1
-                )
-                lastExecutedInputs = inputs.clone()
-                lastExecutedOutputs = targetOutputs.clone()
-                pendingRewardInputs = inputs.clone()
-                pendingRewardOutputs = targetOutputs.clone()
+                registerPendingReward(appContext, inputs, intArrayOf(outIdx), -1, activeCatAtStart)
                 isActivityRunning = true
-
-                handler.postDelayed({
-                    val rewardIn = pendingRewardInputs
-                    val rewardOut = pendingRewardOutputs
-                    if (rewardIn != null && rewardOut != null) {
-                        pendingRewardInputs = null
-                        pendingRewardOutputs = null
-                        scope.launch {
-                            BrainManager.brain.learn(rewardIn, rewardOut, reward = 0.3f)
-                            BrainManager.brain.save(appContext)
-                        }
-                    }
-                }, 8000)
-
                 executeActivity(chosenAnimation, wanderEngine, idleEngine)
             }
         }
+    }
+
+    private fun registerPendingReward(
+        appContext: Context,
+        inputs: FloatArray,
+        targetOutputs: IntArray,
+        toyIdx: Int,
+        category: com.devenlucaz.doscom.events.AppCategory
+    ) {
+        lastExecutedInputs = inputs.clone()
+        lastExecutedOutputs = targetOutputs.clone()
+        lastExecutedToyIdx = toyIdx
+        pendingRewardInputs = inputs.clone()
+        pendingRewardOutputs = targetOutputs.clone()
+        pendingToyIdx = toyIdx
+
+        handler.postDelayed({
+            val rewardIn = pendingRewardInputs
+            val rewardOut = pendingRewardOutputs
+            val tIdx = pendingToyIdx
+            if (rewardIn != null && rewardOut != null) {
+                pendingRewardInputs = null
+                pendingRewardOutputs = null
+                pendingToyIdx = -1
+                scope.launch {
+                    BrainManager.brain.learn(rewardIn, rewardOut, reward = 0.35f)
+                    BrainManager.brain.save(appContext)
+                    AppPreferenceMemory.recordOutcome(appContext, category, tIdx, 0.35f)
+                }
+            }
+        }, 8000)
     }
 
     private fun setAnim(engine: IdleAnimationEngine, name: String, once: Boolean) {

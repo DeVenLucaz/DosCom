@@ -54,6 +54,21 @@ object PersonalityGrowth {
         return dominant
     }
 
+    fun getNormalizedWeights(): FloatArray = synchronized(this) {
+        val peak = maxOf(explorerWeight, playfulWeight, curiousWeight, talkativeWeight, 1.0f)
+        floatArrayOf(
+            (explorerWeight / peak).coerceIn(0f, 1f),
+            (playfulWeight / peak).coerceIn(0f, 1f),
+            (curiousWeight / peak).coerceIn(0f, 1f),
+            (talkativeWeight / peak).coerceIn(0f, 1f)
+        )
+    }
+
+    fun getSummary(): String = synchronized(this) {
+        val dom = getDominantType().name.lowercase().replaceFirstChar { it.uppercase() }
+        "$dom (Exp ${"%.1f".format(explorerWeight)} · Play ${"%.1f".format(playfulWeight)} · Cur ${"%.1f".format(curiousWeight)} · Talk ${"%.1f".format(talkativeWeight)})"
+    }
+
     fun record(event: PersonalityEvent, context: Context? = null) {
         synchronized(this) {
             when (event) {

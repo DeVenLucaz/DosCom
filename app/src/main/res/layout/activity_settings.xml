@@ -225,6 +225,119 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Section 4b - SPARK CORE & MIND -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/glass_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SPARK CORE &amp; MIND"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="8dp"/>
+
+                <TextView
+                    android:id="@+id/tvBrainStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Loading Spark Core status..."
+                    android:textColor="#CCCCCC"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="12dp"/>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchSmartReply"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Unbundled Smart Reply (~200 KB offline)"
+                    android:textColor="#FFFFFF"
+                    android:checked="true"
+                    android:layout_marginBottom="6dp"/>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchCaretaker"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Gentle Caretaker (Night &amp; Battery)"
+                    android:textColor="#FFFFFF"
+                    android:checked="true"
+                    android:layout_marginBottom="6dp"/>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchCustomAi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Local AI / llamdrop Link (Optional)"
+                    android:textColor="#FFFFFF"
+                    android:checked="false"/>
+
+                <LinearLayout
+                    android:id="@+id/panelCustomAi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    android:layout_marginTop="10dp">
+
+                    <Button
+                        android:id="@+id/btnPresetLlamdrop"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Preset: llamdrop (localhost:8080)"
+                        android:layout_marginBottom="8dp"/>
+
+                    <EditText
+                        android:id="@+id/etCustomAiUrl"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="http://127.0.0.1:8080/v1/chat/completions"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#8888AA"
+                        android:textSize="13sp"
+                        android:inputType="textUri"
+                        android:layout_marginBottom="6dp"/>
+
+                    <EditText
+                        android:id="@+id/etCustomAiModel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="Model name (optional for llamdrop)"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#8888AA"
+                        android:textSize="13sp"
+                        android:inputType="text"
+                        android:layout_marginBottom="6dp"/>
+
+                    <EditText
+                        android:id="@+id/etCustomAiKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="API Key (leave blank for local AI)"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#8888AA"
+                        android:textSize="13sp"
+                        android:inputType="textPassword"
+                        android:layout_marginBottom="8dp"/>
+
+                    <Button
+                        android:id="@+id/btnSaveCustomAi"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Save AI Link"/>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- Section 5 - PERMISSIONS & COMPATIBILITY -->
         <LinearLayout
             android:layout_width="match_parent"

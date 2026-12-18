@@ -90,14 +90,22 @@ class AppContextWatcher(private val context: Context) {
     }
 
     private fun categorizeApp(pkg: String): AppCategory {
+        val lower = pkg.lowercase()
         return when {
-            pkg.contains("spotify") || pkg.contains("music") -> AppCategory.MUSIC
-            pkg.contains("youtube") || pkg.contains("netflix") -> AppCategory.VIDEO
-            pkg.contains("game") || pkg.contains("play") -> AppCategory.GAMING
-            pkg.contains("camera") -> AppCategory.CAMERA
-            pkg.contains("map") || pkg.contains("navigation") -> AppCategory.MAPS
-            pkg.contains("calc") -> AppCategory.CALCULATOR
-            pkg.contains("instagram") || pkg.contains("tiktok") || pkg.contains("twitter") || pkg.contains("facebook") -> AppCategory.SOCIAL
+            lower.contains("spotify") || lower.contains("music") || lower.contains("ytmusic") -> AppCategory.MUSIC
+            lower.contains("youtube") || lower.contains("netflix") || lower.contains("primevideo") ||
+                lower.contains("hotstar") || lower.contains("twitch") || lower.contains("vlc") ||
+                lower.contains("mxtech") -> AppCategory.VIDEO
+            lower.contains("game") || lower.contains("pubg") || lower.contains("freefire") ||
+                lower.contains("dts.freefire") || lower.contains("tencent.ig") || lower.contains("genshin") ||
+                lower.contains("clash") || lower.contains("roblox") || lower.contains("codm") -> AppCategory.GAMING
+            lower.contains("camera") -> AppCategory.CAMERA
+            lower.contains("map") || lower.contains("navigation") -> AppCategory.MAPS
+            lower.contains("calc") -> AppCategory.CALCULATOR
+            lower.contains("instagram") || lower.contains("tiktok") || lower.contains("twitter") ||
+                lower.contains("facebook") || lower.contains("whatsapp") || lower.contains("telegram") ||
+                lower.contains("discord") || lower.contains("reddit") || lower.contains("snapchat") ||
+                lower.contains("messaging") -> AppCategory.SOCIAL
             else -> AppCategory.OTHER
         }
     }

@@ -46,4 +46,22 @@ object LocalVisionEngine {
             return null
         }
     }
+
+    suspend fun extractReadableSnippet(screenshot: Bitmap, maxChars: Int = 140): String {
+        return try {
+            val image = InputImage.fromBitmap(screenshot, 0)
+            val result = recognizer.process(image).await()
+            val joined = result.textBlocks
+                .flatMap { it.lines }
+                .map { it.text.trim() }
+                .filter { it.length >= 2 }
+                .take(8)
+                .joinToString(" · ")
+            BrainInput.recordVisualDetection(joined.isNotBlank())
+            if (joined.length > maxChars) joined.take(maxChars - 3) + "..." else joined
+        } catch (e: Exception) {
+            Log.e(TAG, "Local OCR snippet failed", e)
+            ""
+        }
+    }
 }

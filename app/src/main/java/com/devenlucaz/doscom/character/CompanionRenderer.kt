@@ -358,7 +358,7 @@ class CompanionRenderer @JvmOverloads constructor(
         val density = resources.displayMetrics.density
         val scale = state.scale.coerceIn(0.25f, 1.05f)
         val dim = minOf(width, height).toFloat()
-        val propSize = dim * 0.26f * scale
+        val propSize = dim * 0.28f * scale
         val cx = width / 2f + state.bodyOffsetX
         val cy = height / 2f + state.bodyOffsetY
         val bobY = (sin(SystemClock.uptimeMillis() / 220.0) * 2.5 * density).toFloat()
@@ -366,12 +366,12 @@ class CompanionRenderer @JvmOverloads constructor(
         val px: Float
         val py: Float
         if (prop.isHeadgear) {
-            px = cx + dim * 0.03f * scale
-            py = cy - dim * 0.38f * scale + bobY * 0.4f
+            px = cx + dim * 0.02f * scale
+            py = cy - dim * 0.36f * scale + bobY * 0.4f
         } else {
             val side = if (state.bodyRotationY < 0f) -1f else 1f
-            px = cx + side * dim * 0.29f * scale
-            py = cy - dim * 0.04f * scale + bobY
+            px = cx + side * dim * 0.28f * scale
+            py = cy - dim * 0.02f * scale + bobY
         }
 
         val half = propSize / 2f

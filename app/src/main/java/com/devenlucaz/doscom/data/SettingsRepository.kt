@@ -34,6 +34,14 @@ class SettingsRepository @Inject constructor(
         val EMOTION_MEMORY = stringPreferencesKey("emotion_memory")
         val DISCOVERIES = stringPreferencesKey("discoveries")
         val PERSONALITY_WEIGHTS = stringPreferencesKey("personality_weights")
+        val APP_PREFERENCES = stringPreferencesKey("app_preferences")
+        val SMART_REPLY_ENABLED = booleanPreferencesKey("smart_reply_enabled")
+        val CARETAKER_ENABLED = booleanPreferencesKey("caretaker_enabled")
+        val CUSTOM_AI_ENABLED = booleanPreferencesKey("custom_ai_enabled")
+        val CUSTOM_AI_URL = stringPreferencesKey("custom_ai_url")
+        val CUSTOM_AI_MODEL = stringPreferencesKey("custom_ai_model")
+        val CUSTOM_AI_KEY = stringPreferencesKey("custom_ai_key")
+        const val DEFAULT_LOCAL_AI_URL = "http://127.0.0.1:8080/v1/chat/completions"
     }
 
     val mascotScale: Flow<Int> = dataStore.data.map { it[MASCOT_SCALE] ?: 7 }
@@ -47,6 +55,12 @@ class SettingsRepository @Inject constructor(
     val birthdayMonth: Flow<Int> = dataStore.data.map { it[BIRTHDAY_MONTH] ?: 0 }
     val birthdayDay: Flow<Int> = dataStore.data.map { it[BIRTHDAY_DAY] ?: 0 }
     val installDate: Flow<String?> = dataStore.data.map { it[INSTALL_DATE] }
+    val smartReplyEnabled: Flow<Boolean> = dataStore.data.map { it[SMART_REPLY_ENABLED] ?: true }
+    val caretakerEnabled: Flow<Boolean> = dataStore.data.map { it[CARETAKER_ENABLED] ?: true }
+    val customAiEnabled: Flow<Boolean> = dataStore.data.map { it[CUSTOM_AI_ENABLED] ?: false }
+    val customAiUrl: Flow<String> = dataStore.data.map { it[CUSTOM_AI_URL] ?: DEFAULT_LOCAL_AI_URL }
+    val customAiModel: Flow<String> = dataStore.data.map { it[CUSTOM_AI_MODEL] ?: "" }
+    val customAiKey: Flow<String> = dataStore.data.map { it[CUSTOM_AI_KEY] ?: "" }
 
     suspend fun setMascotScale(scale: Int) {
         dataStore.edit { it[MASCOT_SCALE] = scale }
@@ -92,6 +106,23 @@ class SettingsRepository @Inject constructor(
             if (it[INSTALL_DATE] == null) {
                 it[INSTALL_DATE] = dateStr
             }
+        }
+    }
+
+    suspend fun setSmartReplyEnabled(enabled: Boolean) {
+        dataStore.edit { it[SMART_REPLY_ENABLED] = enabled }
+    }
+
+    suspend fun setCaretakerEnabled(enabled: Boolean) {
+        dataStore.edit { it[CARETAKER_ENABLED] = enabled }
+    }
+
+    suspend fun setCustomAiConfig(enabled: Boolean, url: String, model: String, key: String) {
+        dataStore.edit {
+            it[CUSTOM_AI_ENABLED] = enabled
+            it[CUSTOM_AI_URL] = url.ifBlank { DEFAULT_LOCAL_AI_URL }
+            it[CUSTOM_AI_MODEL] = model.trim()
+            it[CUSTOM_AI_KEY] = key.trim()
         }
     }
 

@@ -35,6 +35,7 @@ import com.devenlucaz.doscom.animation.MimeEngine
 import com.devenlucaz.doscom.animation.RoutineEngine
 import com.devenlucaz.doscom.animation.WanderBounds
 import com.devenlucaz.doscom.animation.WanderEngine
+import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.PersonalityEvent
@@ -42,6 +43,7 @@ import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.character.AnimationQueue
 import com.devenlucaz.doscom.character.CompanionRenderer
 import com.devenlucaz.doscom.character.PropType
+import com.devenlucaz.doscom.events.AppCategory
 import com.devenlucaz.doscom.mode.CompanionMode
 import com.devenlucaz.doscom.mode.ModeManager
 import com.devenlucaz.doscom.personality.ConversationHistory
@@ -49,6 +51,8 @@ import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.personality.MoodEngine
 import com.devenlucaz.doscom.screen.ScreenReader
 import com.devenlucaz.doscom.systems.BirthdaySystem
+import com.devenlucaz.doscom.systems.CaretakerEngine
+import com.devenlucaz.doscom.systems.HomeCornerSystem
 import com.devenlucaz.doscom.systems.ToyBoxSystem
 import com.devenlucaz.doscom.utils.ScreenMetrics
 import com.devenlucaz.doscom.utils.ScreenshotHelper
@@ -87,10 +91,31 @@ class CompanionOverlayService : Service() {
     @Volatile private var currentGhostMode: Int = 0
     @Volatile private var userAnimSpeedMultiplier: Float = 1.0f
     @Volatile private var isSilentMode: Boolean = false
+    @Volatile private var caretakerEnabled: Boolean = true
+    @Volatile private var lastAppReactionMs: Long = 0L
 
     private val handler = Handler(Looper.getMainLooper())
     private var transientAnimResetRunnable: Runnable? = null
     private var appReactionResetRunnable: Runnable? = null
+    private val caretakerRunnable = object : Runnable {
+        override fun run() {
+            if (caretakerEnabled && ::idleEngine.isInitialized && ::layoutParams.isInitialized && !idleEngine.isSleeping) {
+                val mode = ModeManager.getMode(this@CompanionOverlayService)
+                if (mode != CompanionMode.ALIVE) {
+                    val appLabel = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "your phone"
+                    CaretakerEngine.evaluate(this@CompanionOverlayService, appLabel)?.let { nudge ->
+                        if (nudge.isSleepy) {
+                            idleEngine.targetState.activeProp = PropType.BOOK
+                        }
+                        showSpeechBubble(nudge.message, layoutParams.x, layoutParams.y) {
+                            RoutineEngine.reinforceLastInteraction(this@CompanionOverlayService, 0.4f)
+                        }
+                    }
+                }
+            }
+            handler.postDelayed(this, 5 * 60 * 1000L)
+        }
+    }
 
     @Inject lateinit var settingsRepo: com.devenlucaz.doscom.data.SettingsRepository
 
@@ -302,6 +327,9 @@ class CompanionOverlayService : Service() {
             return
         }
         try {
+            BrainInput.sessionStartTimeMs = serviceStartTime
+            AppPreferenceMemory.warmup(this)
+            HomeCornerSystem.warmup(this)
             BrainManager.initAsync(this)
 
             // Crash Recovery check
@@ -393,6 +421,12 @@ class CompanionOverlayService : Service() {
                     }
                 }
             }
+            serviceScope.launch {
+                settingsRepo.caretakerEnabled.collect { enabled ->
+                    caretakerEnabled = enabled
+                }
+            }
+            handler.postDelayed(caretakerRunnable, 5 * 60 * 1000L)
         } catch (e: Exception) {
             e.printStackTrace()
             stopSelf()
@@ -451,7 +485,13 @@ class CompanionOverlayService : Service() {
             getScale = { getCurrentScale() }
         ).apply {
             onWanderFinished = {
-                RoutineEngine.chooseNextActivity(this@CompanionOverlayService, this, idleEngine) { discovery ->
+                val bounds = getWanderBounds()
+                RoutineEngine.chooseNextActivity(
+                    this@CompanionOverlayService,
+                    this,
+                    idleEngine,
+                    exploreBounds = bounds.minX to bounds.maxX
+                ) { discovery ->
                     val mode = ModeManager.getMode(this@CompanionOverlayService)
                     if (mode != CompanionMode.ALIVE) {
                         showSpeechBubble("Found ${discovery.emoji} ${discovery.name}!", layoutParams.x, layoutParams.y)
@@ -504,15 +544,19 @@ class CompanionOverlayService : Service() {
                 if (idleEngine.targetState.activeProp == PropType.GIFT_BOX) {
                     idleEngine.targetState.activeProp = PropType.NONE
                     val toy = ToyBoxSystem.selectToy(this@CompanionOverlayService)
+                    val bounds = getWanderBounds()
                     ToyBoxSystem.startToyActivity(
                         toy = toy,
                         engine = idleEngine,
                         context = this@CompanionOverlayService,
+                        wanderEngine = wanderEngine,
+                        exploreBounds = bounds.minX to bounds.maxX,
                         onDiscovery = { discovery ->
                             if (ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE) {
                                 showSpeechBubble("Found ${discovery.emoji} ${discovery.name}!", layoutParams.x, layoutParams.y)
                             }
                         },
+                        onSleepRequested = { idleEngine.triggerBookNap() },
                         onComplete = { wanderEngine.scheduleWander() }
                     )
                 } else if (idleEngine.targetState.activeProp == PropType.TINY_CAKE) {
@@ -1006,6 +1050,24 @@ class CompanionOverlayService : Service() {
         idleEngine.targetState.animationPlayOnce = true
         scheduleResetToIdle(750, scheduleNextWander = true)
         snapToNearestEdge()
+
+        HomeCornerSystem.recordIdlePosition(this, layoutParams.x, layoutParams.y)
+        val now = System.currentTimeMillis()
+        val wasQuickDismiss = (now - RoutineEngine.lastActivityStartedMs) < 15_000L || (now - lastAppReactionMs) < 15_000L
+        if (wasQuickDismiss) {
+            val cat = BrainInput.lastAppCategory
+            val wasQuietAlready = AppPreferenceMemory.shouldBeQuiet(cat)
+            AppPreferenceMemory.recordShooDismiss(this, cat)
+            if (!wasQuietAlready && AppPreferenceMemory.shouldBeQuiet(cat)) {
+                if (currentGhostMode == 0 && ::overlayView.isInitialized) {
+                    overlayView.alpha = 0.72f
+                }
+                if (ModeManager.getMode(this) != CompanionMode.ALIVE) {
+                    val label = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "this app"
+                    showSpeechBubble("Okay, I'll stay quiet in $label 🤫", layoutParams.x, layoutParams.y)
+                }
+            }
+        }
     }
 
     private fun updateRobotLayout() {
@@ -1281,7 +1343,8 @@ class CompanionOverlayService : Service() {
                     mood = MoodEngine.currentMood,
                     appName = currentAppName,
                     sessionMinutes = getSessionMinutes(),
-                    screenshot = passScreenshot
+                    screenshot = passScreenshot,
+                    context = this@CompanionOverlayService
                 )
 
                 withContext(Dispatchers.Main) {
@@ -1462,11 +1525,30 @@ class CompanionOverlayService : Service() {
 
     private fun handleAppCategoryReaction(categoryName: String) {
         if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
+        val category = runCatching { AppCategory.valueOf(categoryName) }.getOrDefault(AppCategory.OTHER)
+        BrainInput.recordAppSwitch(category)
+
         val mode = ModeManager.getMode(this)
         if (mode == CompanionMode.ALIVE) return
 
         RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
         appReactionResetRunnable?.let { handler.removeCallbacks(it) }
+        lastAppReactionMs = System.currentTimeMillis()
+
+        // Learned Quiet Mode: stay subtle, semi-translucent & out of the way in shooed apps
+        if (AppPreferenceMemory.shouldBeQuiet(category)) {
+            if (currentGhostMode == 0 && ::overlayView.isInitialized) {
+                overlayView.alpha = 0.72f
+            }
+            idleEngine.targetState.activeProp = PropType.NONE
+            idleEngine.targetState.bodyRotationY = -15f
+            idleEngine.targetState.antennaGlow = 0.65f
+            idleEngine.targetState.animationName = "Sit_Floor_Idle"
+            idleEngine.targetState.animationPlayOnce = false
+            return
+        } else if (currentGhostMode == 0 && ::overlayView.isInitialized && overlayView.alpha < 0.99f) {
+            overlayView.alpha = 1.0f
+        }
 
         var bubbleText: String? = null
         val animDuration = 5000L

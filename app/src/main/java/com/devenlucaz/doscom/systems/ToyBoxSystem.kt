@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
+import com.devenlucaz.doscom.animation.WanderEngine
+import com.devenlucaz.doscom.brain.AppPreferenceMemory
+import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.character.PropType
@@ -12,7 +15,29 @@ import kotlin.random.Random
 object ToyBoxSystem {
     private val handler = Handler(Looper.getMainLooper())
 
-    fun selectToy(context: Context): PropType {
+    val toyOrder = listOf(
+        PropType.FISHING_ROD,      // 0
+        PropType.TREASURE_MAP,     // 1
+        PropType.MAGNIFYING_GLASS, // 2
+        PropType.CARDBOARD_SWORD,  // 3
+        PropType.BINOCULARS,       // 4
+        PropType.BOOK              // 5
+    )
+
+    fun indexOf(toy: PropType): Int = toyOrder.indexOf(toy)
+
+    fun selectToy(context: Context, brainPreferredIdx: Int = -1): PropType {
+        // Quiet apps strongly favor calm toys (BOOK or MAGNIFYING_GLASS)
+        if (AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)) {
+            return if (Random.nextFloat() < 0.65f) PropType.BOOK else PropType.MAGNIFYING_GLASS
+        }
+        val appBest = AppPreferenceMemory.getBestToyIndex(BrainInput.lastAppCategory)
+        if (appBest in toyOrder.indices && Random.nextFloat() < 0.45f) {
+            return toyOrder[appBest]
+        }
+        if (brainPreferredIdx in toyOrder.indices && Random.nextFloat() < 0.60f) {
+            return toyOrder[brainPreferredIdx]
+        }
         val r = Random.nextInt(100)
         return when {
             r < 20 -> PropType.FISHING_ROD
@@ -33,7 +58,10 @@ object ToyBoxSystem {
         toy: PropType,
         engine: IdleAnimationEngine,
         context: Context? = null,
+        wanderEngine: WanderEngine? = null,
+        exploreBounds: Pair<Int, Int>? = null,
         onDiscovery: ((Discovery) -> Unit)? = null,
+        onSleepRequested: (() -> Unit)? = null,
         onComplete: (() -> Unit)? = null
     ) {
         cancelAll()
@@ -51,8 +79,12 @@ object ToyBoxSystem {
                 handler.postDelayed({
                     engine.targetState.activeProp = PropType.NONE
                     engine.targetState.bodyRotationY = 0f
-                    engine.targetState.animationName = "Idle_A"
-                    onComplete?.invoke()
+                    if (onSleepRequested != null && Random.nextFloat() < 0.65f) {
+                        onSleepRequested.invoke()
+                    } else {
+                        engine.targetState.animationName = "Idle_A"
+                        onComplete?.invoke()
+                    }
                 }, scaledMs(4500L))
             }
             PropType.MAGNIFYING_GLASS -> {
@@ -63,18 +95,37 @@ object ToyBoxSystem {
             }
             PropType.TREASURE_MAP -> {
                 engine.targetState.activeProp = PropType.TREASURE_MAP
-                engine.targetState.bodyRotationY = -20f
-                engine.targetState.animationName = "Idle_B"
-                engine.targetState.animationPlayOnce = false
-                handler.postDelayed({
-                    engine.targetState.animationName = "Digging"
+                val digAtSpot = {
+                    engine.targetState.bodyRotationY = -20f
+                    engine.targetState.animationName = "Idle_B"
+                    engine.targetState.animationPlayOnce = false
                     handler.postDelayed({
-                        engine.targetState.activeProp = PropType.NONE
-                        engine.targetState.bodyRotationY = 0f
-                        engine.targetState.animationName = "Idle_A"
-                        onComplete?.invoke()
-                    }, scaledMs(3000L))
-                }, scaledMs(2200L))
+                        engine.targetState.animationName = "Digging"
+                        handler.postDelayed({
+                            engine.targetState.activeProp = PropType.NONE
+                            engine.targetState.bodyRotationY = 0f
+                            engine.targetState.animationName = "Idle_A"
+                            onComplete?.invoke()
+                        }, scaledMs(2800L))
+                    }, scaledMs(1200L))
+                }
+
+                if (wanderEngine != null && exploreBounds != null) {
+                    val (minX, maxX) = exploreBounds
+                    val span = (maxX - minX).coerceAtLeast(2)
+                    val wp1 = minX + (span * 0.25f).toInt()
+                    val wp2 = minX + (span * 0.78f).toInt()
+                    wanderEngine.walkTo(wp1, animName = "Walking_A") {
+                        engine.targetState.animationName = "Idle_B"
+                        handler.postDelayed({
+                            wanderEngine.walkTo(wp2, animName = "Walking_A") {
+                                digAtSpot()
+                            }
+                        }, scaledMs(900L))
+                    }
+                } else {
+                    digAtSpot()
+                }
             }
             PropType.FISHING_ROD -> {
                 engine.targetState.activeProp = PropType.FISHING_ROD

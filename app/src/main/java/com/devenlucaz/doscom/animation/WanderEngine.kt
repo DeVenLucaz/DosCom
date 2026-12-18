@@ -39,6 +39,7 @@ class WanderEngine(
     private var baseSpeedDpPerSec = 55f
     var animSpeedMultiplier: Float = 1f
     var isSilentMode: Boolean = false
+    private var oneShotArrivalCallback: (() -> Unit)? = null
 
     private val wanderRunnable = Runnable {
         if (isRunning) {
@@ -62,9 +63,37 @@ class WanderEngine(
         targetX = -1
         targetY = -1
         lastFrameNanos = 0L
+        oneShotArrivalCallback = null
         handler.removeCallbacks(wanderRunnable)
         Choreographer.getInstance().removeFrameCallback(this)
         setRotationY(0f)
+    }
+
+    fun walkTo(
+        destX: Int,
+        destY: Int? = null,
+        animName: String = if (isSilentMode) "Sneaking" else "Walking_A",
+        speedDp: Float = if (isSilentMode) 32f else 60f,
+        onArrived: (() -> Unit)? = null
+    ) {
+        if (!isRunning) {
+            onArrived?.invoke()
+            return
+        }
+        val bounds = getBounds()
+        val safeMaxX = max(bounds.minX + 1, bounds.maxX)
+        targetX = destX.coerceIn(bounds.minX, safeMaxX)
+        targetY = destY?.coerceIn(0, bounds.floorY) ?: bounds.floorY
+        posX = getX().toFloat()
+        posY = getY().toFloat()
+        lastFrameNanos = 0L
+        baseSpeedDpPerSec = speedDp
+        oneShotArrivalCallback = onArrived
+        handler.removeCallbacks(wanderRunnable)
+        setAnimation(animName)
+        isWandering = true
+        Choreographer.getInstance().removeFrameCallback(this)
+        Choreographer.getInstance().postFrameCallback(this)
     }
 
     fun scheduleWander() {
@@ -122,7 +151,13 @@ class WanderEngine(
             setPos(targetX, targetY)
             setAnimation("Idle_A")
             setRotationY(0f)
-            onWanderFinished?.invoke() ?: scheduleWander()
+            val oneShot = oneShotArrivalCallback
+            oneShotArrivalCallback = null
+            if (oneShot != null) {
+                oneShot.invoke()
+            } else {
+                onWanderFinished?.invoke() ?: scheduleWander()
+            }
             return
         }
 

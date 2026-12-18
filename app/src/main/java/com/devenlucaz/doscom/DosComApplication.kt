@@ -1,6 +1,7 @@
 package com.devenlucaz.doscom
 
 import android.app.Application
+import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
@@ -9,6 +10,7 @@ import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.systems.BirthdaySystem
 import com.devenlucaz.doscom.systems.DiscoverySystem
+import com.devenlucaz.doscom.systems.HomeCornerSystem
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,6 +29,8 @@ class DosComApplication : Application() {
         BirthdaySystem.warmup(this)
         DiscoverySystem.warmup(this)
         PersonalityGrowth.warmup(this)
+        AppPreferenceMemory.warmup(this)
+        HomeCornerSystem.warmup(this)
         BrainManager.initAsync(this)
 
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()

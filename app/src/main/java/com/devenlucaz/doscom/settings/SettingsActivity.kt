@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -21,6 +22,7 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.lifecycle.lifecycleScope
 import com.devenlucaz.doscom.BuildConfig
 import com.devenlucaz.doscom.R
+import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
@@ -31,6 +33,7 @@ import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.systems.DiscoverySystem
+import com.devenlucaz.doscom.systems.HomeCornerSystem
 import com.devenlucaz.doscom.utils.PermissionHelper
 import com.devenlucaz.doscom.utils.ScreenshotHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,6 +53,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var cardAwake: LinearLayout
     private lateinit var cardAware: LinearLayout
     private var tvPermissionSummary: TextView? = null
+    private var tvBrainStatus: TextView? = null
     private var btnGrantUsageAccess: Button? = null
     private var btnGrantScreenCapture: Button? = null
     private var btnOpenAccessibility: Button? = null
@@ -74,8 +78,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
-        // Ensure BrainManager is initialized without blocking UI thread
+        // Ensure BrainManager & persistent mind stores are loaded without blocking UI thread
         BrainManager.initAsync(this)
+        AppPreferenceMemory.warmup(this)
+        HomeCornerSystem.warmup(this)
 
         // Mode Section
         cardAlive = findViewById(R.id.cardAlive)
@@ -155,6 +161,18 @@ class SettingsActivity : AppCompatActivity() {
         val btnResetBrain = findViewById<Button>(R.id.btnResetBrain)
         val tvInstallDate = findViewById<TextView>(R.id.tvInstallDate)
 
+        // Spark Core & Extensions Section
+        tvBrainStatus = findViewById(R.id.tvBrainStatus)
+        val switchSmartReply = findViewById<SwitchCompat>(R.id.switchSmartReply)
+        val switchCaretaker = findViewById<SwitchCompat>(R.id.switchCaretaker)
+        val switchCustomAi = findViewById<SwitchCompat>(R.id.switchCustomAi)
+        val panelCustomAi = findViewById<LinearLayout>(R.id.panelCustomAi)
+        val btnPresetLlamdrop = findViewById<Button>(R.id.btnPresetLlamdrop)
+        val etCustomAiUrl = findViewById<EditText>(R.id.etCustomAiUrl)
+        val etCustomAiModel = findViewById<EditText>(R.id.etCustomAiModel)
+        val etCustomAiKey = findViewById<EditText>(R.id.etCustomAiKey)
+        val btnSaveCustomAi = findViewById<Button>(R.id.btnSaveCustomAi)
+
         val months = arrayOf("Not Set", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         val monthAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, months)
         monthAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -202,11 +220,63 @@ class SettingsActivity : AppCompatActivity() {
             lifecycleScope.launch { settingsRepo.setPassiveObservation(isChecked) }
         }
 
+        switchSmartReply.setOnCheckedChangeListener { _, isChecked ->
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch { settingsRepo.setSmartReplyEnabled(isChecked) }
+        }
+
+        switchCaretaker.setOnCheckedChangeListener { _, isChecked ->
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch { settingsRepo.setCaretakerEnabled(isChecked) }
+        }
+
+        switchCustomAi.setOnCheckedChangeListener { _, isChecked ->
+            panelCustomAi.visibility = if (isChecked) View.VISIBLE else View.GONE
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch {
+                settingsRepo.setCustomAiConfig(
+                    enabled = isChecked,
+                    url = etCustomAiUrl.text.toString(),
+                    model = etCustomAiModel.text.toString(),
+                    key = etCustomAiKey.text.toString()
+                )
+            }
+        }
+
+        btnPresetLlamdrop.setOnClickListener {
+            etCustomAiUrl.setText(SettingsRepository.DEFAULT_LOCAL_AI_URL)
+            etCustomAiModel.setText("")
+            etCustomAiKey.setText("")
+            Toast.makeText(this, "llamdrop localhost preset filled!", Toast.LENGTH_SHORT).show()
+        }
+
+        btnSaveCustomAi.setOnClickListener {
+            lifecycleScope.launch {
+                settingsRepo.setCustomAiConfig(
+                    enabled = switchCustomAi.isChecked,
+                    url = etCustomAiUrl.text.toString(),
+                    model = etCustomAiModel.text.toString(),
+                    key = etCustomAiKey.text.toString()
+                )
+                Toast.makeText(this@SettingsActivity, "AI Link saved!", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         lifecycleScope.launch {
             DiscoverySystem.ensureLoaded(this@SettingsActivity)
+            AppPreferenceMemory.ensureLoaded(this@SettingsActivity)
+            HomeCornerSystem.ensureLoaded(this@SettingsActivity)
             seekMascotSize.progress = settingsRepo.mascotScale.first()
             seekAnimSpeed.progress = settingsRepo.animSpeed.first()
             switchPassiveObservation.isChecked = settingsRepo.passiveObservation.first()
+            switchSmartReply.isChecked = settingsRepo.smartReplyEnabled.first()
+            switchCaretaker.isChecked = settingsRepo.caretakerEnabled.first()
+            val customEnabled = settingsRepo.customAiEnabled.first()
+            switchCustomAi.isChecked = customEnabled
+            panelCustomAi.visibility = if (customEnabled) View.VISIBLE else View.GONE
+            etCustomAiUrl.setText(settingsRepo.customAiUrl.first())
+            etCustomAiModel.setText(settingsRepo.customAiModel.first())
+            etCustomAiKey.setText(settingsRepo.customAiKey.first())
 
             val sleepPos = settingsRepo.sleepTimer.first().coerceIn(0, 3)
             val ghostPos = settingsRepo.ghostMode.first().coerceIn(0, 2)
@@ -220,6 +290,7 @@ class SettingsActivity : AppCompatActivity() {
 
             spinnersReady = true
             btnViewDiscoveries.text = "ToyBox Discoveries (${DiscoverySystem.getCollectionSnapshot().size})"
+            refreshBrainStatus()
 
             val existingInstallDate = settingsRepo.installDate.first()
             val displayDate = if (existingInstallDate == null) {
@@ -255,6 +326,9 @@ class SettingsActivity : AppCompatActivity() {
                             BrainManager.brain.reset(this@SettingsActivity)
                         }
                         PersonalityGrowth.reset(this@SettingsActivity)
+                        AppPreferenceMemory.reset(this@SettingsActivity)
+                        HomeCornerSystem.reset(this@SettingsActivity)
+                        refreshBrainStatus()
                         Toast.makeText(this@SettingsActivity, "Brain Reset Successfully!", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -301,6 +375,8 @@ class SettingsActivity : AppCompatActivity() {
                         settingsRepo.resetAllSettings()
                         EmotionalMemory.reset(this@SettingsActivity)
                         PersonalityGrowth.reset(this@SettingsActivity)
+                        AppPreferenceMemory.reset(this@SettingsActivity)
+                        HomeCornerSystem.reset(this@SettingsActivity)
                         DiscoverySystem.clear(this@SettingsActivity)
                         ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
                         TouchModeManager.setMode(this@SettingsActivity, TouchMode.INTERACTIVE)
@@ -309,12 +385,20 @@ class SettingsActivity : AppCompatActivity() {
                         seekMascotSize.progress = 7
                         seekAnimSpeed.progress = 2
                         switchPassiveObservation.isChecked = true
+                        switchSmartReply.isChecked = true
+                        switchCaretaker.isChecked = true
+                        switchCustomAi.isChecked = false
+                        panelCustomAi.visibility = View.GONE
+                        etCustomAiUrl.setText(SettingsRepository.DEFAULT_LOCAL_AI_URL)
+                        etCustomAiModel.setText("")
+                        etCustomAiKey.setText("")
                         btnViewDiscoveries.text = "ToyBox Discoveries (0)"
                         spinnerSleepTimer.setSelection(1, false)
                         spinnerGhostMode.setSelection(0, false)
                         spinnerMonth.setSelection(0, false)
                         spinnerDay.setSelection(0, false)
                         spinnersReady = true
+                        refreshBrainStatus()
 
                         Toast.makeText(this@SettingsActivity, "Settings Reset!", Toast.LENGTH_SHORT).show()
                     }
@@ -388,11 +472,22 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshBrainStatus() {
+        tvBrainStatus?.text = buildString {
+            appendLine("Tier: Spark Core (Built-in · Tiny Offline Brain)")
+            appendLine("Trait: ${PersonalityGrowth.getSummary()}")
+            appendLine("Brain: ${BrainManager.brain.getTelemetrySummary()}")
+            appendLine("Favorite Corner: ${HomeCornerSystem.getSummary()}")
+            append("Quiet Apps: ${AppPreferenceMemory.getSummary()}")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::cardAlive.isInitialized) {
             updateModeUI(ModeManager.getMode(this))
         }
         refreshPermissionSection()
+        refreshBrainStatus()
     }
 }

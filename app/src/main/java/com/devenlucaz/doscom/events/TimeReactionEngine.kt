@@ -30,6 +30,9 @@ class TimeReactionEngine(
     private val handler = Handler(Looper.getMainLooper())
     
     private var lastShakeTime = 0L
+    private var lastStepTime = 0L
+    private var stepCadenceStreak = 0
+    private var hasHardwareStepSensor = false
     private var keyboardView: View? = null
     private var keyboardLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var wasKeyboardOpen = false
@@ -62,6 +65,15 @@ class TimeReactionEngine(
     fun start() {
         val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_NORMAL)
+
+        try {
+            val stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+            if (stepSensor != null) {
+                hasHardwareStepSensor = sensorManager.registerListener(this, stepSensor, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+        } catch (_: SecurityException) {
+            hasHardwareStepSensor = false
+        }
         
         context.contentResolver.registerContentObserver(
             Settings.System.CONTENT_URI, true, ringerObserver
@@ -265,22 +277,50 @@ class TimeReactionEngine(
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
+        val type = event?.sensor?.type ?: return
+        if (type == Sensor.TYPE_STEP_DETECTOR) {
+            triggerStepBounce()
+            return
+        }
+        if (type == Sensor.TYPE_ACCELEROMETER) {
             val x = event.values[0]
             val y = event.values[1]
             val z = event.values[2]
-            val accel = Math.sqrt((x*x + y*y + z*z).toDouble()).toFloat() - SensorManager.GRAVITY_EARTH
-            
+            val accel = Math.sqrt((x * x + y * y + z * z).toDouble()).toFloat() - SensorManager.GRAVITY_EARTH
+            val now = System.currentTimeMillis()
+
             if (accel > 8f) {
-                val now = System.currentTimeMillis()
                 if (now - lastShakeTime > 5000) {
                     lastShakeTime = now
                     if (context is com.devenlucaz.doscom.service.CompanionOverlayService) {
                         context.triggerShakeReaction()
                     }
                 }
+            } else if (!hasHardwareStepSensor && accel in 1.6f..4.6f) {
+                val gap = now - lastStepTime
+                if (gap in 320L..900L) {
+                    stepCadenceStreak++
+                    lastStepTime = now
+                    if (stepCadenceStreak >= 2) {
+                        triggerStepBounce()
+                    }
+                } else if (gap > 900L) {
+                    stepCadenceStreak = 1
+                    lastStepTime = now
+                }
             }
         }
+    }
+
+    private fun triggerStepBounce() {
+        if (engine.isSleeping || engine.targetState.animationName != "Idle_A") return
+        val density = context.resources.displayMetrics.density
+        engine.targetState.bodyOffsetY = -7f * density
+        handler.postDelayed({
+            if (engine.targetState.bodyOffsetY < 0f) {
+                engine.targetState.bodyOffsetY = 0f
+            }
+        }, 160L)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

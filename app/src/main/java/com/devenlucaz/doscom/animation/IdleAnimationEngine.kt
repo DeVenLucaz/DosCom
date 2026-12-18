@@ -156,6 +156,12 @@ class IdleAnimationEngine(
         }, (2150f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong())
     }
 
+    fun triggerBookNap() {
+        if (!isSleeping) {
+            fallAsleep()
+        }
+    }
+
     private fun fallAsleep() {
         isSleeping = true
         wakeIdleRunnable?.let { handler.removeCallbacks(it) }

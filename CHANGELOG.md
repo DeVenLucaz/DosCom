@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.9.0] - 2026-12-18
+### Added
+- **Spark Core Brain Expansion (`DosCombrain.kt`, `BrainInput.kt`, `brain.json` v5)**: Expanded SNN topology to 24 real telemetry inputs → specialized Subconscious (32), Left Logic (56), Right Creative (56) cores → Conscious Core (80) → 22 outputs (Chill, Work, Magic, 6 specific ToyBox props, and Home Corner nap). Replaced hardcoded `0.5f` activity/session placeholders and wired all 4 `PersonalityGrowth` traits including `TALKATIVE`.
+- **Per-App Habit & Quiet Mode Memory (`AppPreferenceMemory.kt`)**: Persistent per-app-category learning that remembers shoo/dismiss gestures and favorite toys, automatically entering a subtle low-distraction Quiet Mode in shooed apps.
+- **Unbundled Play Services Smart Reply & Context Speech (`LocalSpeechEngine.kt`, `LocalVisionEngine.kt`)**: Integrated `play-services-mlkit-smart-reply` (~200 KB in APK), full screen-context / OCR summarization, brain stats & quiet commands, plus optional local/custom endpoint linking (`llamdrop` `localhost:8080` preset) with `network_security_config.xml`.
+- **Screen-Time & Battery Caretaker (`CaretakerEngine.kt`)**: Gentle cooldown-protected late-night, marathon session, and low-battery tips that reinforce the brain from user reactions.
+
+### Fixed & Completed
+- **Cutout ToyBox Prop Sprites (`toy_props_sheet.webp`)**: Removed the dark circular badge backgrounds from all 18 sprite props so toys and headgear render as clean cutout objects on DosCom.
+- **Living Docs Features**: Activated persistent `HomeCornerSystem` favorite resting spot learning, updated `PropType.BOOK` to transition smoothly into sleep, updated `PropType.TREASURE_MAP` to walk across screen waypoints before digging, and wired `Step` cadence bounce into `TimeReactionEngine`.
+- **Settings UI (`SettingsActivity.kt`)**: Added the `SPARK CORE & MIND` status section with switches for Unbundled Smart Reply, Gentle Caretaker, and optional Local AI / `llamdrop` link.
+
 ## [3.6.0] - 2026-06-15
 ### Changed
 - **Complete DataStore Migration**: Finalized the `SharedPreferences` to `DataStore` migration across the entire app. The core systems (`BirthdaySystem`, `HomeCornerSystem`, `EmotionalMemory`, `ModeManager`, `TouchModeManager`, `DosComAccessibilityService`, and `DosComApplication`) are now fully utilizing the new `SettingsRepository` and `DataStore` flows. Legacy `SharedPreferences` files and synchronous preferences calls have been fully eradicated.

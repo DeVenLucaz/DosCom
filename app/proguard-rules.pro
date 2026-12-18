@@ -4,6 +4,9 @@
 -keep class com.devenlucaz.doscom.personality.** { *; }
 -keep class com.devenlucaz.doscom.events.** { *; }
 -keep class com.devenlucaz.doscom.mode.** { *; }
+-keep class com.devenlucaz.doscom.ai.** { *; }
+-keep class com.devenlucaz.doscom.data.** { *; }
+-dontwarn com.google.mlkit.**
 
 -keepclassmembers class * {
     ** copy(...);
