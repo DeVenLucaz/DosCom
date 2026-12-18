@@ -17,8 +17,13 @@ class IdleAnimationEngine(
 ) : Choreographer.FrameCallback {
 
     var animSpeedMultiplier: Float = 1f
+        set(value) {
+            field = value
+            targetState.animationSpeed = value
+        }
     var sleepTimerMs: Long = 5 * 60 * 1000L
 
+    private val density = context.resources.displayMetrics.density
     private var frameCount = 0L
     private var lastInteractionTime = System.currentTimeMillis()
     private var isRunning = false
@@ -63,8 +68,8 @@ class IdleAnimationEngine(
         var floatOffset = 0f
         var glowOffset = 0f
         if (!isSleeping && targetState.animationName == "Idle_A") {
-            floatOffset = (Math.sin(frameCount * 0.05) * 3.0).toFloat()
-            glowOffset = (Math.sin(frameCount * 0.03) * 0.4).toFloat()
+            floatOffset = (Math.sin(frameCount * 0.05) * 1.5 * density).toFloat()
+            glowOffset = (Math.sin(frameCount * 0.04) * 0.15).toFloat()
         }
 
         val elapsed = System.currentTimeMillis() - lastInteractionTime
@@ -72,12 +77,13 @@ class IdleAnimationEngine(
             fallAsleep()
         }
 
-        val rate = (0.03f * animSpeedMultiplier).coerceIn(0.01f, 0.25f)
+        targetState.animationSpeed = animSpeedMultiplier
+        val rate = (0.04f * animSpeedMultiplier).coerceIn(0.015f, 0.25f)
         lerpState(currentState, targetState, rate)
 
         val drawState = currentState.copy(
             bodyOffsetY = currentState.bodyOffsetY + floatOffset,
-            antennaGlow = currentState.antennaGlow + glowOffset
+            antennaGlow = (currentState.antennaGlow + glowOffset).coerceIn(0.15f, 2.5f)
         )
         onUpdateState(drawState)
 
@@ -87,32 +93,19 @@ class IdleAnimationEngine(
 
         Choreographer.getInstance().postFrameCallback(this)
     }
-    
+
     private fun lerpState(current: AnimationState, target: AnimationState, rate: Float) {
-        current.leftArmAngle += (target.leftArmAngle - current.leftArmAngle) * rate
-        current.rightArmAngle += (target.rightArmAngle - current.rightArmAngle) * rate
-        current.leftLegAngle += (target.leftLegAngle - current.leftLegAngle) * rate
-        current.rightLegAngle += (target.rightLegAngle - current.rightLegAngle) * rate
         current.bodyOffsetY += (target.bodyOffsetY - current.bodyOffsetY) * rate
         current.bodyOffsetX += (target.bodyOffsetX - current.bodyOffsetX) * rate
         current.bodyRotation += (target.bodyRotation - current.bodyRotation) * rate
         current.bodyRotationY = target.bodyRotationY
-        
-        current.scaleX = target.scaleX
-        current.eyesClosed = target.eyesClosed
-        current.eyesHalf = target.eyesHalf
-        current.eyesWide = target.eyesWide
-        current.pupilOffsetX = target.pupilOffsetX
-        current.pupilOffsetY = target.pupilOffsetY
-        current.mouthExpression = target.mouthExpression
-        current.mouthOpen = target.mouthOpen
-        current.blushVisible = target.blushVisible
-        current.tongueOut = target.tongueOut
-        current.antennaGlow = target.antennaGlow
+        current.antennaGlow += (target.antennaGlow - current.antennaGlow) * rate
         current.scale = target.scale
+        current.scaleX = target.scaleX
         current.activeProp = target.activeProp
         current.animationName = target.animationName
         current.animationPlayOnce = target.animationPlayOnce
+        current.animationSpeed = target.animationSpeed
     }
 
     private val subAnimRunnable = Runnable {
@@ -136,110 +129,24 @@ class IdleAnimationEngine(
     }
     
     fun playStretch() {
-        queue.enqueue("STRETCH", AnimationQueue.PRIORITY_LOW, 1500)
-        targetState.leftArmAngle = -160f
-        targetState.rightArmAngle = -160f
-        targetState.bodyOffsetY = -6f
-        targetState.eyesHalf = true
+        if (isSleeping) return
+        queue.enqueue("STRETCH", AnimationQueue.PRIORITY_LOW, 2100)
+        targetState.animationName = "Idle_B"
+        targetState.animationPlayOnce = true
         handler.postDelayed({
-            targetState.leftArmAngle = 0f
-            targetState.rightArmAngle = 0f
-            targetState.bodyOffsetY = 0f
-            targetState.eyesHalf = false
-        }, 1500)
-    }
-    
-    private fun playSneeze() {
-        queue.enqueue("SNEEZE", AnimationQueue.PRIORITY_LOW, 2000)
-        targetState.bodyOffsetY = -4f
-        targetState.eyesClosed = true
-        handler.postDelayed({
-            targetState.bodyOffsetY = 8f
-            targetState.leftArmAngle = -90f
-            targetState.rightArmAngle = -90f
-            targetState.blushVisible = true
-            handler.postDelayed({
-                targetState.bodyOffsetY = 0f
-                targetState.leftArmAngle = 0f
-                targetState.rightArmAngle = 0f
-                targetState.eyesClosed = false
-                targetState.blushVisible = false
-            }, 500)
-        }, 1000)
-    }
-
-    private fun playHiccup() {
-        queue.enqueue("HICCUP", AnimationQueue.PRIORITY_LOW, 1500)
-        targetState.bodyOffsetY = -5f
-        handler.postDelayed({
-            targetState.bodyOffsetY = 0f
-            handler.postDelayed({
-                targetState.bodyOffsetY = -5f
-                targetState.leftArmAngle = -45f
-                targetState.rightArmAngle = -45f
-                handler.postDelayed({
-                    targetState.bodyOffsetY = 0f
-                    targetState.leftArmAngle = 0f
-                    targetState.rightArmAngle = 0f
-                }, 300)
-            }, 500)
-        }, 300)
-    }
-
-    private fun playYawn() {
-        queue.enqueue("YAWN", AnimationQueue.PRIORITY_LOW, 2000)
-        targetState.mouthOpen = true
-        targetState.leftArmAngle = -90f
-        targetState.rightArmAngle = 90f
-        targetState.eyesHalf = true
-        handler.postDelayed({
-            targetState.mouthOpen = false
-            targetState.leftArmAngle = 0f
-            targetState.rightArmAngle = 0f
-            targetState.eyesHalf = false
-        }, 2000)
-    }
-
-    private fun playCoin() {
-        queue.enqueue("COIN", AnimationQueue.PRIORITY_LOW, 1500)
-        targetState.rightArmAngle = -90f
-        handler.postDelayed({
-            targetState.rightArmAngle = -135f
-            targetState.pupilOffsetY = -10f
-            targetState.mouthExpression = listOf(1, 2).random()
-            handler.postDelayed({
-                targetState.rightArmAngle = 0f
-                targetState.pupilOffsetY = 0f
-                targetState.mouthExpression = 0
-            }, 800)
-        }, 300)
-    }
-
-    private fun playPhoneCheck() {
-        queue.enqueue("PHONE_CHECK", AnimationQueue.PRIORITY_LOW, 1800)
-        targetState.leftArmAngle = -45f
-        targetState.rightArmAngle = -45f
-        targetState.eyesHalf = true
-        handler.postDelayed({
-            targetState.mouthExpression = 1
-            targetState.bodyRotation = 5f
-            handler.postDelayed({
-                targetState.bodyRotation = -5f
-                handler.postDelayed({
-                    targetState.bodyRotation = 0f
-                    targetState.leftArmAngle = 0f
-                    targetState.rightArmAngle = 0f
-                    targetState.eyesHalf = false
-                    targetState.mouthExpression = 0
-                }, 400)
-            }, 400)
-        }, 500)
+            if (!isSleeping && targetState.animationName == "Idle_B") {
+                targetState.animationName = "Idle_A"
+                targetState.animationPlayOnce = false
+            }
+        }, (2150f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong())
     }
 
     private fun fallAsleep() {
         isSleeping = true
         wakeIdleRunnable?.let { handler.removeCallbacks(it) }
         sleepIdleRunnable?.let { handler.removeCallbacks(it) }
+        targetState.bodyRotationY = -35f
+        targetState.antennaGlow = 0.45f
         targetState.animationName = "Lie_Down"
         targetState.animationPlayOnce = true
         sleepIdleRunnable = Runnable {
@@ -248,7 +155,9 @@ class IdleAnimationEngine(
                 targetState.animationPlayOnce = false
             }
         }
-        handler.postDelayed(sleepIdleRunnable!!, 2500)
+        // Lie_Down in DosCom.glb is 3.000s
+        val lieDownMs = (3050f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong()
+        handler.postDelayed(sleepIdleRunnable!!, lieDownMs)
     }
 
     fun wakeUp() {
@@ -260,6 +169,8 @@ class IdleAnimationEngine(
         onDrawZzz(emptyList())
         lastInteractionTime = System.currentTimeMillis()
         BrainInput.lastInteractionTimeMs = lastInteractionTime
+        targetState.bodyRotationY = 0f
+        targetState.antennaGlow = 1f
         targetState.animationName = "Lie_StandUp"
         targetState.animationPlayOnce = true
         wakeIdleRunnable = Runnable {
@@ -268,19 +179,22 @@ class IdleAnimationEngine(
                 targetState.animationPlayOnce = false
             }
         }
-        handler.postDelayed(wakeIdleRunnable!!, 2500)
+        // Lie_StandUp in DosCom.glb is 2.333s
+        val standUpMs = (2400f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong()
+        handler.postDelayed(wakeIdleRunnable!!, standUpMs)
     }
-    
+
     val particles = mutableListOf<ZzzParticle>()
-    
+
     private fun updateZzzParticles() {
-        if (particles.size < 3 && Random.nextFloat() < 0.05f) {
+        if (particles.size < 3 && Random.nextFloat() < 0.04f) {
             particles.add(ZzzParticle(0f, 0f, 255))
         }
+        val dy = 0.55f * density
         val it = particles.iterator()
         while (it.hasNext()) {
             val p = it.next()
-            p.y -= 1.5f
+            p.y -= dy
             p.alpha -= 2
             if (p.alpha <= 0) {
                 it.remove()

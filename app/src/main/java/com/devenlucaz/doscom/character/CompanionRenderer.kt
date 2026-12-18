@@ -58,6 +58,8 @@ class CompanionRenderer @JvmOverloads constructor(
     private var lastRotationZ = Float.NaN
     private var lastRotationY = Float.NaN
     private var lastOffsetY = Float.NaN
+    private var lastTimeScale = Float.NaN
+    private var lastGlow = Float.NaN
     private var lastAnimName = ""
     private var lastPlayOnce = false
 
@@ -75,10 +77,11 @@ class CompanionRenderer @JvmOverloads constructor(
         super.dispatchDraw(canvas)
         if (zzzParticles.isEmpty()) return
         val cx = width / 2f
-        val baseY = height * 0.25f
+        val headOffsetY = height * (0.5f - 0.34f * state.scale.coerceIn(0.4f, 1.05f))
+        val baseY = (headOffsetY - 8f * resources.displayMetrics.density).coerceAtLeast(16f)
         zzzParticles.forEachIndexed { idx, p ->
             zzzTextPaint.alpha = p.alpha.coerceIn(0, 255)
-            val driftX = (idx - 1) * 14f
+            val driftX = (idx - 1) * 12f * resources.displayMetrics.density
             canvas.drawText("Z", cx + p.x + driftX, baseY + p.y, zzzTextPaint)
         }
     }
@@ -153,12 +156,15 @@ class CompanionRenderer @JvmOverloads constructor(
     private fun update3DModelState(force: Boolean) {
         if (isReleased || !isPageLoaded) return
 
-        val targetScale = state.scale * 1.5f
-        val scaleX = abs(targetScale * state.scaleX)
-        val scaleY = targetScale
+        // Uniform 1:1 proportions calibrated to DosCom.glb bounds (no 2D scaleX squash or 1.5x clip overflow)
+        val uniformScale = state.scale.coerceIn(0.25f, 1.05f)
+        val scaleX = uniformScale
+        val scaleY = uniformScale
         val rotationZ = state.bodyRotation
         val rotationY = state.bodyRotationY
         val offsetY = state.bodyOffsetY
+        val timeScale = state.animationSpeed.coerceIn(0.25f, 3.0f)
+        val glow = state.antennaGlow.coerceIn(0.15f, 2.5f)
         val animationName = state.animationName
         val playOnce = state.animationPlayOnce
 
@@ -168,7 +174,9 @@ class CompanionRenderer @JvmOverloads constructor(
             abs(scaleY - lastScaleY) > 0.004f ||
             abs(rotationZ - lastRotationZ) > 0.25f ||
             abs(rotationY - lastRotationY) > 0.25f ||
-            abs(offsetY - lastOffsetY) > 0.5f
+            abs(offsetY - lastOffsetY) > 0.5f ||
+            abs(timeScale - lastTimeScale) > 0.02f ||
+            abs(glow - lastGlow) > 0.04f
 
         val animChanged = force || animationName != lastAnimName || playOnce != lastPlayOnce
 
@@ -181,7 +189,9 @@ class CompanionRenderer @JvmOverloads constructor(
             lastRotationZ = rotationZ
             lastRotationY = rotationY
             lastOffsetY = offsetY
-            jsBuilder.append("window.updateTransforms($scaleX, $scaleY, $rotationZ, $rotationY, $offsetY);")
+            lastTimeScale = timeScale
+            lastGlow = glow
+            jsBuilder.append("window.updateTransforms($scaleX, $scaleY, $rotationZ, $rotationY, $offsetY, $timeScale, $glow);")
         }
 
         if (animChanged) {

@@ -38,14 +38,19 @@ class PhoneEventReceiver(
     }
 
     override fun onReceive(context: Context?, intent: Intent?) {
+        val speed = engine.animSpeedMultiplier.coerceIn(0.25f, 3f)
+        fun scaledMs(ms: Long): Long = (ms / speed).toLong().coerceAtLeast(300L)
+
         when (intent?.action) {
             Intent.ACTION_POWER_CONNECTED -> {
                 handler.removeCallbacksAndMessages(null)
+                engine.targetState.bodyRotationY = 0f
+                engine.targetState.antennaGlow = 1.25f
                 if (isLowBattery) {
                     isLowBattery = false
                     engine.targetState.animationName = "Hit_A"
                     engine.targetState.animationPlayOnce = true
-                    handler.postDelayed({ doChargeSequence() }, 1200)
+                    handler.postDelayed({ doChargeSequence() }, scaledMs(750L))
                 } else {
                     doChargeSequence()
                 }
@@ -53,57 +58,70 @@ class PhoneEventReceiver(
             Intent.ACTION_POWER_DISCONNECTED -> {
                 handler.removeCallbacksAndMessages(null)
                 engine.targetState.activeProp = PropType.NONE
+                engine.targetState.bodyRotationY = 0f
+                engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Sit_Floor_StandUp"
                 engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
                     engine.targetState.animationName = "Idle_A"
                     engine.targetState.animationPlayOnce = false
-                }, 1500)
+                }, scaledMs(1200L))
             }
             Intent.ACTION_BATTERY_CHANGED -> {}
             Intent.ACTION_BATTERY_LOW -> {
                 isLowBattery = true
+                engine.targetState.bodyRotationY = 0f
+                engine.targetState.antennaGlow = 0.55f
                 engine.targetState.animationName = "Hit_A"
                 engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
                     engine.targetState.animationName = "Crouching"
                     engine.targetState.animationPlayOnce = false
-                }, 1200)
+                }, scaledMs(750L))
             }
             Intent.ACTION_HEADSET_PLUG -> {
                 val state = intent.getIntExtra("state", 0)
                 if (state == 1) {
                     engine.targetState.activeProp = PropType.BOOMBOX
+                    engine.targetState.bodyRotationY = 0f
+                    engine.targetState.antennaGlow = 1.3f
                     engine.targetState.animationName = "Cheering"
                     engine.targetState.animationPlayOnce = false
                 } else {
                     engine.targetState.activeProp = PropType.NONE
+                    engine.targetState.antennaGlow = 1f
                     engine.targetState.animationName = "Idle_A"
                     engine.targetState.animationPlayOnce = false
                 }
             }
             Intent.ACTION_SCREEN_OFF -> {
+                engine.targetState.bodyRotationY = -35f
+                engine.targetState.antennaGlow = 0.45f
                 engine.targetState.animationName = "Lie_Idle"
                 engine.targetState.animationPlayOnce = false
             }
             Intent.ACTION_SCREEN_ON -> {
+                engine.targetState.bodyRotationY = 0f
+                engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Waving"
                 engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
                     engine.targetState.animationName = "Idle_A"
                     engine.targetState.animationPlayOnce = false
-                }, 2000)
+                }, scaledMs(2200L))
             }
         }
     }
 
     private fun doChargeSequence() {
+        val speed = engine.animSpeedMultiplier.coerceIn(0.25f, 3f)
         onWalkToBottom()
+        engine.targetState.bodyRotationY = -20f
         engine.targetState.animationName = "Sit_Floor_Down"
         engine.targetState.animationPlayOnce = true
         handler.postDelayed({
             engine.targetState.animationName = "Sit_Floor_Idle"
             engine.targetState.animationPlayOnce = false
-        }, 1800)
+        }, (1050f / speed).toLong().coerceAtLeast(350L))
     }
 }

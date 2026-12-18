@@ -65,7 +65,11 @@ class ReactionBox(
             layout.addView(btn)
         }
 
-        val safeY = if (dosComY > 220) max(0, dosComY - 180) else dosComY + 180
+        val density = context.resources.displayMetrics.density
+        val overlayCenterOffset = (80 * density).toInt()
+        val barOffset = (88 * density).toInt()
+        val visualCenterY = dosComY + overlayCenterOffset
+        val safeY = if (visualCenterY > barOffset * 2) max(0, visualCenterY - barOffset - overlayCenterOffset / 2) else visualCenterY + overlayCenterOffset / 2 + (12 * density).toInt()
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,

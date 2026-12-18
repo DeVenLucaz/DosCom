@@ -10,27 +10,32 @@ object MoodEngine {
     fun applyMoodToAnimation(engine: IdleAnimationEngine) {
         when (currentMood) {
             UserMood.TIRED -> {
-                engine.animSpeedMultiplier = 0.5f
-                engine.targetState.eyesHalf = true
+                engine.animSpeedMultiplier = 0.55f
+                engine.targetState.antennaGlow = 0.65f
             }
             UserMood.HYPED -> {
-                engine.animSpeedMultiplier = 1.5f
+                engine.animSpeedMultiplier = 1.45f
+                engine.targetState.antennaGlow = 1.45f
             }
             UserMood.SILLY -> {
                 engine.animSpeedMultiplier = 1.2f
+                engine.targetState.antennaGlow = 1.25f
             }
             UserMood.FOCUSED -> {
-                engine.animSpeedMultiplier = 0.3f
+                engine.animSpeedMultiplier = 0.6f
                 engine.targetState.bodyOffsetY = 0f
+                engine.targetState.antennaGlow = 0.85f
             }
             UserMood.SUPPORTIVE -> {
-                engine.animSpeedMultiplier = 0.8f
-                engine.targetState.mouthExpression = 1 // happy
+                engine.animSpeedMultiplier = 0.9f
+                engine.targetState.antennaGlow = 1.2f
             }
             UserMood.NORMAL -> {
                 engine.animSpeedMultiplier = 1.0f
+                engine.targetState.antennaGlow = 1.0f
             }
         }
+        engine.targetState.animationSpeed = engine.animSpeedMultiplier
     }
 
     fun detectFromChat(input: String): UserMood? {

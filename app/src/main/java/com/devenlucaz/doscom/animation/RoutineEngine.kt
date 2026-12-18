@@ -95,6 +95,8 @@ object RoutineEngine {
         if (scheduleNext) {
             idleThenWander(wanderEngine, idleEngine)
         } else {
+            idleEngine.targetState.bodyRotationY = 0f
+            idleEngine.targetState.antennaGlow = 1f
             setAnim(idleEngine, "Idle_A", false)
         }
         return true
@@ -193,8 +195,15 @@ object RoutineEngine {
         engine.targetState.animationPlayOnce = once
     }
 
+    private fun scaledMs(baseMs: Long, engine: IdleAnimationEngine): Long {
+        val speed = engine.animSpeedMultiplier.coerceIn(0.25f, 3f)
+        return (baseMs / speed).toLong().coerceAtLeast(300L)
+    }
+
     private fun idleThenWander(wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine) {
         isActivityRunning = false
+        idleEngine.targetState.bodyRotationY = 0f
+        idleEngine.targetState.antennaGlow = 1f
         setAnim(idleEngine, "Idle_A", false)
         val breatheMs = Random.nextLong(30000, 120000)
         handler.postDelayed({
@@ -205,34 +214,39 @@ object RoutineEngine {
     private fun executeActivity(animName: String, wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine) {
         when (animName) {
             "Sit_Floor_Down" -> {
-                setAnim(idleEngine, "Sit_Floor_Down", true)
+                idleEngine.targetState.bodyRotationY = -20f
+                setAnim(idleEngine, "Sit_Floor_Down", true) // 1.000s in DosCom.glb
                 handler.postDelayed({
                     setAnim(idleEngine, "Sit_Floor_Idle", false)
                     val holdMs = Random.nextLong(60000, 180000)
                     handler.postDelayed({
-                        setAnim(idleEngine, "Sit_Floor_StandUp", true)
+                        setAnim(idleEngine, "Sit_Floor_StandUp", true) // 1.133s
                         handler.postDelayed({
                             idleThenWander(wanderEngine, idleEngine)
-                        }, 2000)
+                        }, scaledMs(1200L, idleEngine))
                     }, holdMs)
-                }, 2000)
+                }, scaledMs(1050L, idleEngine))
             }
 
             "Lie_Down" -> {
-                setAnim(idleEngine, "Lie_Down", true)
+                idleEngine.targetState.bodyRotationY = -35f
+                idleEngine.targetState.antennaGlow = 0.65f
+                setAnim(idleEngine, "Lie_Down", true) // 3.000s in DosCom.glb
                 handler.postDelayed({
                     setAnim(idleEngine, "Lie_Idle", false)
                     val holdMs = Random.nextLong(90000, 300000)
                     handler.postDelayed({
-                        setAnim(idleEngine, "Lie_StandUp", true)
+                        idleEngine.targetState.antennaGlow = 1f
+                        setAnim(idleEngine, "Lie_StandUp", true) // 2.333s
                         handler.postDelayed({
                             idleThenWander(wanderEngine, idleEngine)
-                        }, 2500)
+                        }, scaledMs(2400L, idleEngine))
                     }, holdMs)
-                }, 2500)
+                }, scaledMs(3050L, idleEngine))
             }
 
             "Push_Ups", "Sit_Ups" -> {
+                idleEngine.targetState.bodyRotationY = -45f
                 setAnim(idleEngine, animName, false)
                 val holdMs = Random.nextLong(15000, 40000)
                 handler.postDelayed({
@@ -240,14 +254,25 @@ object RoutineEngine {
                 }, holdMs)
             }
 
-            "Waving", "Cheering" -> {
-                setAnim(idleEngine, animName, true)
+            "Waving" -> {
+                idleEngine.targetState.bodyRotationY = 0f
+                setAnim(idleEngine, "Waving", true) // 2.133s
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
-                }, 4000)
+                }, scaledMs(2200L, idleEngine))
+            }
+
+            "Cheering" -> {
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.35f
+                setAnim(idleEngine, "Cheering", true) // 1.667s
+                handler.postDelayed({
+                    idleThenWander(wanderEngine, idleEngine)
+                }, scaledMs(1750L, idleEngine))
             }
 
             "Working_A", "Working_B", "Pickaxing", "Hammering", "Digging" -> {
+                idleEngine.targetState.bodyRotationY = -20f
                 setAnim(idleEngine, animName, false)
                 val holdMs = Random.nextLong(20000, 60000)
                 handler.postDelayed({
@@ -255,11 +280,37 @@ object RoutineEngine {
                 }, holdMs)
             }
 
-            "Ranged_Magic_Spellcasting", "Throw", "Melee_Unarmed_Attack_Punch_A", "Dodge_Backward" -> {
-                setAnim(idleEngine, animName, true)
+            "Ranged_Magic_Spellcasting" -> {
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.5f
+                setAnim(idleEngine, animName, true) // 0.667s
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
-                }, 4000)
+                }, scaledMs(950L, idleEngine))
+            }
+
+            "Throw" -> {
+                idleEngine.targetState.bodyRotationY = -15f
+                setAnim(idleEngine, animName, true) // 1.367s
+                handler.postDelayed({
+                    idleThenWander(wanderEngine, idleEngine)
+                }, scaledMs(1450L, idleEngine))
+            }
+
+            "Melee_Unarmed_Attack_Punch_A" -> {
+                idleEngine.targetState.bodyRotationY = -15f
+                setAnim(idleEngine, animName, true) // 1.167s
+                handler.postDelayed({
+                    idleThenWander(wanderEngine, idleEngine)
+                }, scaledMs(1250L, idleEngine))
+            }
+
+            "Dodge_Backward" -> {
+                idleEngine.targetState.bodyRotationY = 0f
+                setAnim(idleEngine, animName, true) // 0.400s
+                handler.postDelayed({
+                    idleThenWander(wanderEngine, idleEngine)
+                }, scaledMs(700L, idleEngine))
             }
 
             else -> {

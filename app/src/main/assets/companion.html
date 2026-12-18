@@ -34,6 +34,8 @@
         interaction-prompt="none" 
         shadow-intensity="0.4"
         exposure="1.15"
+        interpolation-decay="40"
+        animation-crossfade-duration="160"
         environment-image="neutral"
         autoplay
         animation-name="Idle_A"
@@ -44,8 +46,11 @@
         const viewer = document.querySelector('#alien');
         let savedBodyHex = '#0A0E1A';
         let savedEyeHex = '#00FFFF';
+        let savedGlow = 1.0;
+        let savedTimeScale = 1.0;
         let pendingAnim = null;
         let activeFinishListener = null;
+        let animRequestToken = 0;
 
         function hexToRgb(hex) {
             const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -60,8 +65,11 @@
         function setColors(bodyHex, eyeHex) {
             if (!viewer.model) return;
             const materials = viewer.model.materials;
-            const eyeRgba = hexToRgb(eyeHex);
-            const eyeRgb = eyeRgba.slice(0, 3);
+            const glow = Math.max(0.15, Math.min(2.5, savedGlow));
+            const baseScale = Math.min(1.0, glow);
+            const eyeBase = hexToRgb(eyeHex);
+            const eyeRgba = [eyeBase[0] * baseScale, eyeBase[1] * baseScale, eyeBase[2] * baseScale, 1.0];
+            const eyeRgb = [eyeBase[0] * glow, eyeBase[1] * glow, eyeBase[2] * glow];
             for (const mat of materials) {
                 const name = mat.name.toLowerCase();
                 if (name.includes('eye')) {
@@ -78,17 +86,24 @@
             }
         }
 
-        function applyAnimationNow(animName, playOnce) {
+        async function applyAnimationNow(animName, playOnce) {
+            const token = ++animRequestToken;
             clearFinishListener();
             viewer.setAttribute('autoplay', '');
             if (viewer.animationName !== animName) {
                 viewer.animationName = animName;
+                if (viewer.updateComplete) {
+                    await viewer.updateComplete;
+                    if (token !== animRequestToken) return;
+                }
             }
+            viewer.timeScale = savedTimeScale;
             if (playOnce) {
                 if (viewer.currentTime !== undefined) {
                     viewer.currentTime = 0;
                 }
                 activeFinishListener = () => {
+                    if (token !== animRequestToken) return;
                     viewer.pause();
                     clearFinishListener();
                 };
@@ -105,6 +120,7 @@
 
         viewer.addEventListener('load', () => {
             setColors(savedBodyHex, savedEyeHex);
+            viewer.timeScale = savedTimeScale;
             if (pendingAnim) {
                 const next = pendingAnim;
                 pendingAnim = null;
@@ -118,10 +134,18 @@
             setColors(bodyHex, eyeHex);
         };
 
-        window.updateTransforms = function(scaleX, scaleY, rotationDeg, rotationYDeg, offsetYPx) {
+        window.updateTransforms = function(scaleX, scaleY, rotationDeg, rotationYDeg, offsetYPx, timeScale, glow) {
             const yOffset = offsetYPx || 0;
             viewer.style.transform = `translateY(${yOffset}px) scale(${scaleX}, ${scaleY}) rotateZ(${rotationDeg}deg)`;
             viewer.cameraOrbit = `${-rotationYDeg}deg 90deg auto`;
+            if (typeof timeScale === 'number' && Math.abs(timeScale - savedTimeScale) > 0.01) {
+                savedTimeScale = timeScale;
+                if (viewer.model) viewer.timeScale = savedTimeScale;
+            }
+            if (typeof glow === 'number' && Math.abs(glow - savedGlow) > 0.03) {
+                savedGlow = glow;
+                setColors(savedBodyHex, savedEyeHex);
+            }
         };
 
         function ensureGlbLoaded(animName, playOnce) {

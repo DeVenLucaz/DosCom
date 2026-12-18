@@ -99,10 +99,9 @@ class TimeReactionEngine(
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         if (hour in 5..6) {
-            engine.targetState.eyesHalf = true
-            engine.targetState.mouthExpression = 2
+            engine.targetState.antennaGlow = 0.7f
         } else if (hour < 5) {
-            engine.targetState.bodyOffsetY = 10f
+            engine.targetState.antennaGlow = 0.55f
         }
     }
 
@@ -112,6 +111,7 @@ class TimeReactionEngine(
             context.setSilentMode(isSilent)
         } else {
             engine.animSpeedMultiplier = if (isSilent) 0.5f else 1.0f
+            engine.targetState.animationSpeed = engine.animSpeedMultiplier
         }
     }
 
@@ -122,8 +122,14 @@ class TimeReactionEngine(
         ) != 0
         if (isAirplaneMode) {
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PILOT_HAT
-            engine.targetState.animationName = "Holding_A"
-            engine.targetState.animationPlayOnce = false
+            engine.targetState.animationName = "Idle_B"
+            engine.targetState.animationPlayOnce = true
+            handler.postDelayed({
+                if (engine.targetState.animationName == "Idle_B") {
+                    engine.targetState.animationName = "Idle_A"
+                    engine.targetState.animationPlayOnce = false
+                }
+            }, 2200)
         }
     }
 
@@ -134,12 +140,14 @@ class TimeReactionEngine(
 
         if (com.devenlucaz.doscom.systems.BirthdaySystem.isUserBirthday(context)) {
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PARTY_HAT
+            engine.targetState.antennaGlow = 1.45f
             engine.targetState.animationName = "Cheering"
             engine.targetState.animationPlayOnce = true
             handler.postDelayed({
+                engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false
-            }, 3500)
+            }, 1800)
 
             when (com.devenlucaz.doscom.systems.BirthdaySystem.getBirthdayDayPhase()) {
                 com.devenlucaz.doscom.systems.BirthdayPhase.MIDNIGHT_UNLOCK -> {
@@ -164,19 +172,21 @@ class TimeReactionEngine(
                     }, 5000)
                 }
                 com.devenlucaz.doscom.systems.BirthdayPhase.EVENING -> {
-                    engine.targetState.bodyRotation = 10f
+                    engine.targetState.bodyRotation = 8f
                     service?.showSpeechBubble("♥", bubbleX, bubbleY)
                 }
             }
         } else if (com.devenlucaz.doscom.systems.BirthdaySystem.isDosComBirthday(context)) {
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.TINY_CAKE
+            engine.targetState.antennaGlow = 1.45f
             engine.targetState.animationName = "Cheering"
             engine.targetState.animationPlayOnce = true
             service?.showSpeechBubble("It's my birthday! 🎂", bubbleX, bubbleY)
             handler.postDelayed({
+                engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false
-            }, 3500)
+            }, 1800)
         }
     }
 
@@ -184,6 +194,7 @@ class TimeReactionEngine(
         val mode = com.devenlucaz.doscom.mode.ModeManager.getMode(context)
         if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE) return
 
+        engine.targetState.bodyRotationY = 0f
         engine.targetState.animationName = "Waving"
         engine.targetState.animationPlayOnce = true
 
@@ -198,7 +209,7 @@ class TimeReactionEngine(
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false
             }
-        }, 2500)
+        }, 2200)
     }
 
     private fun setupKeyboardDetector() {
@@ -220,12 +231,13 @@ class TimeReactionEngine(
         try {
             windowManager.addView(detectorView, params)
             val rect = android.graphics.Rect()
+            val density = context.resources.displayMetrics.density
             val listener = ViewTreeObserver.OnGlobalLayoutListener {
                 val kv = keyboardView ?: return@OnGlobalLayoutListener
                 kv.getWindowVisibleDisplayFrame(rect)
                 val screenH = com.devenlucaz.doscom.utils.ScreenMetrics.getScreenHeight(context)
                 val heightDiff = screenH - rect.bottom
-                val isOpen = heightDiff > 150 * context.resources.displayMetrics.density
+                val isOpen = heightDiff > 150 * density
                 if (isOpen == wasKeyboardOpen) return@OnGlobalLayoutListener
                 wasKeyboardOpen = isOpen
 
@@ -233,11 +245,13 @@ class TimeReactionEngine(
                 if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE) return@OnGlobalLayoutListener
 
                 if (isOpen) {
-                    engine.targetState.bodyOffsetY = -24f
+                    engine.targetState.bodyOffsetY = -12f * density
+                    engine.targetState.bodyRotationY = -20f
                     engine.targetState.animationName = "Sit_Floor_Idle"
                     engine.targetState.animationPlayOnce = false
                 } else {
                     engine.targetState.bodyOffsetY = 0f
+                    engine.targetState.bodyRotationY = 0f
                     if (engine.targetState.animationName == "Sit_Floor_Idle") {
                         engine.targetState.animationName = "Idle_A"
                         engine.targetState.animationPlayOnce = false

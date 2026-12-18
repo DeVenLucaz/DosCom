@@ -33,6 +33,7 @@ import com.devenlucaz.doscom.animation.ClimbEngine
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import com.devenlucaz.doscom.animation.MimeEngine
 import com.devenlucaz.doscom.animation.RoutineEngine
+import com.devenlucaz.doscom.animation.WanderBounds
 import com.devenlucaz.doscom.animation.WanderEngine
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
@@ -63,6 +64,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 @AndroidEntryPoint
 class CompanionOverlayService : Service() {
@@ -105,6 +107,48 @@ class CompanionOverlayService : Service() {
     fun getOverlayX(): Int = if (::layoutParams.isInitialized) layoutParams.x else 0
     fun getOverlayY(): Int = if (::layoutParams.isInitialized) layoutParams.y else 0
 
+    // Scale curve calibrated to DosCom.glb's 70% frame occupancy inside the 160dp WebView (no clipping at max size)
+    private fun mascotProgressToScale(progress: Int): Float = 0.45f + (progress.coerceIn(0, 14) / 14f) * 0.55f
+    private fun scaleToMascotProgress(scale: Float): Int = (((scale - 0.45f) / 0.55f) * 14f).roundToInt().coerceIn(0, 14)
+    private fun getCurrentScale(): Float = if (::idleEngine.isInitialized) idleEngine.targetState.scale else 0.725f
+    private fun getVisualHeightPx(viewH: Int): Float = viewH * 0.70f * getCurrentScale()
+    private fun getBottomVisualPadPx(viewH: Int): Int = ((viewH - getVisualHeightPx(viewH)) * 0.5f).toInt()
+    private fun getHorizontalEdgeOffsetPx(viewW: Int): Int {
+        // DosCom Idle_A half-width is ~0.242x height; keep face & cheeks flush against the screen bezel
+        val visualHalfWidthPx = getVisualHeightPx(viewW) * 0.24f * 0.95f
+        return (viewW * 0.5f - visualHalfWidthPx).toInt().coerceAtLeast(0)
+    }
+    private fun getWanderBounds(): WanderBounds {
+        val screenWidth = ScreenMetrics.getScreenWidth(this)
+        val screenHeight = ScreenMetrics.getScreenHeight(this)
+        val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
+        val fallbackSizePx = (160 * resources.displayMetrics.density).toInt()
+        val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallbackSizePx
+        val viewH = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else fallbackSizePx
+        val edgeOffset = getHorizontalEdgeOffsetPx(viewW)
+        val floorY = screenHeight - viewH - statusBarHeight + getBottomVisualPadPx(viewH)
+        return WanderBounds(
+            minX = -edgeOffset,
+            maxX = max(-edgeOffset + 1, screenWidth - viewW + edgeOffset),
+            floorY = floorY
+        )
+    }
+
+    private fun clampOverlayToBounds() {
+        if (!::overlayView.isInitialized || !::layoutParams.isInitialized) return
+        val bounds = getWanderBounds()
+        val fallbackSizePx = (160 * resources.displayMetrics.density).toInt()
+        val viewH = if (overlayView.height > 0) overlayView.height else fallbackSizePx
+        val topMinY = -getBottomVisualPadPx(viewH)
+        val nextX = max(bounds.minX, min(layoutParams.x, bounds.maxX))
+        val nextY = max(topMinY, min(layoutParams.y, bounds.floorY))
+        if (nextX != layoutParams.x || nextY != layoutParams.y) {
+            layoutParams.x = nextX
+            layoutParams.y = nextY
+            updateRobotLayout()
+        }
+    }
+
     fun setSilentMode(silent: Boolean) {
         isSilentMode = silent
         if (::wanderEngine.isInitialized) {
@@ -133,9 +177,14 @@ class CompanionOverlayService : Service() {
 
     private fun scheduleResetToIdle(delayMs: Long, scheduleNextWander: Boolean = false) {
         transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
+        val speed = if (::idleEngine.isInitialized) idleEngine.animSpeedMultiplier.coerceIn(0.25f, 3f) else 1f
+        val scaledDelay = (delayMs / speed).toLong().coerceAtLeast(300L)
         val r = Runnable {
-            if (!::idleEngine.isInitialized) return@Runnable
+            if (!::idleEngine.isInitialized || idleEngine.isSleeping) return@Runnable
             idleEngine.targetState.activeProp = PropType.NONE
+            idleEngine.targetState.bodyRotationY = 0f
+            idleEngine.targetState.bodyRotation = 0f
+            idleEngine.targetState.antennaGlow = 1f
             idleEngine.targetState.animationName = "Idle_A"
             idleEngine.targetState.animationPlayOnce = false
             if (scheduleNextWander && ::wanderEngine.isInitialized) {
@@ -143,7 +192,7 @@ class CompanionOverlayService : Service() {
             }
         }
         transientAnimResetRunnable = r
-        handler.postDelayed(r, delayMs)
+        handler.postDelayed(r, scaledDelay)
     }
 
     private val notificationReceiver = object : BroadcastReceiver() {
@@ -165,13 +214,17 @@ class CompanionOverlayService : Service() {
             val reactionType = intent?.getStringExtra("reactionType") ?: return
             if (!::idleEngine.isInitialized) return
             if (reactionType == "positive") {
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.45f
                 idleEngine.targetState.animationName = "Cheering"
                 idleEngine.targetState.animationPlayOnce = true
-                scheduleResetToIdle(3500)
+                scheduleResetToIdle(1800)
             } else if (reactionType == "negative") {
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 0.55f
                 idleEngine.targetState.animationName = "Hit_A"
                 idleEngine.targetState.animationPlayOnce = true
-                scheduleResetToIdle(2000)
+                scheduleResetToIdle(900)
             }
         }
     }
@@ -194,7 +247,7 @@ class CompanionOverlayService : Service() {
                     showChatInput()
                 }
             }
-            scheduleResetToIdle(3000)
+            scheduleResetToIdle(2200)
         }
     }
 
@@ -238,10 +291,11 @@ class CompanionOverlayService : Service() {
                     withContext(Dispatchers.Main) {
                         handler.postDelayed({
                             if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return@postDelayed
+                            idleEngine.targetState.antennaGlow = 0.6f
                             idleEngine.targetState.animationName = "Hit_A"
                             idleEngine.targetState.animationPlayOnce = true
                             showSpeechBubble("oops \uD83D\uDE05", layoutParams.x, layoutParams.y)
-                            scheduleResetToIdle(2500)
+                            scheduleResetToIdle(950)
                         }, 1000)
                     }
                 }
@@ -268,11 +322,12 @@ class CompanionOverlayService : Service() {
             // Collect Settings Streams
             serviceScope.launch {
                 settingsRepo.mascotScale.collect { scale ->
-                    val scaleFloat = 0.25f + (scale * (0.7f / 14f))
+                    val scaleFloat = mascotProgressToScale(scale)
                     withContext(Dispatchers.Main) {
                         if (::idleEngine.isInitialized) {
                             idleEngine.targetState.scale = scaleFloat
-                            idleEngine.targetState.scaleX = scaleFloat
+                            idleEngine.targetState.scaleX = 1f
+                            clampOverlayToBounds()
                         }
                     }
                 }
@@ -329,9 +384,8 @@ class CompanionOverlayService : Service() {
     private fun setupOverlayView() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
-        val sizePx = (80 * resources.displayMetrics.density).toInt()
-        val paddingPx = (40 * resources.displayMetrics.density).toInt()
-        val paddedSizePx = sizePx + paddingPx * 2
+        val density = resources.displayMetrics.density
+        val paddedSizePx = (160 * density).toInt()
 
         overlayView = CompanionRenderer(this).apply {
             antennaColor = modeToAntennaColor(ModeManager.getMode(this@CompanionOverlayService))
@@ -346,13 +400,20 @@ class CompanionOverlayService : Service() {
             onDrawZzz = { particles ->
                 overlayView.zzzParticles = particles
             }
-        )
+        ).apply {
+            val defaultScale = mascotProgressToScale(7)
+            targetState.scale = defaultScale
+            targetState.scaleX = 1f
+            currentState.scale = defaultScale
+            currentState.scaleX = 1f
+        }
         idleEngine.sleepTimerMs = 5 * 60 * 1000L
 
         val screenWidth = ScreenMetrics.getScreenWidth(this)
         val screenHeight = ScreenMetrics.getScreenHeight(this)
 
         wanderEngine = WanderEngine(
+            density = density,
             getX = { layoutParams.x },
             getY = { layoutParams.y },
             setPos = { newX, newY ->
@@ -360,26 +421,22 @@ class CompanionOverlayService : Service() {
                 layoutParams.y = newY
                 updateRobotLayout()
             },
-            getBounds = {
-                val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
-                val viewH = if (overlayView.height > 0) overlayView.height else paddedSizePx
-                val floorY = screenHeight - viewH - statusBarHeight + paddingPx
-                Pair(screenWidth, floorY)
-            },
+            getBounds = { getWanderBounds() },
             setAnimation = { animName ->
                 idleEngine.targetState.animationName = animName
                 idleEngine.targetState.animationPlayOnce = false
             },
             setRotationY = { rot ->
                 idleEngine.targetState.bodyRotationY = rot
-            }
+            },
+            getScale = { getCurrentScale() }
         ).apply {
             onWanderFinished = {
                 RoutineEngine.chooseNextActivity(this@CompanionOverlayService, this, idleEngine)
             }
         }
 
-        val visualOffsetPx = (58 * resources.displayMetrics.density).toInt()
+        val edgeOffsetPx = getHorizontalEdgeOffsetPx(paddedSizePx)
         layoutParams = WindowManager.LayoutParams(
             paddedSizePx,
             paddedSizePx,
@@ -388,7 +445,7 @@ class CompanionOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = screenWidth - paddedSizePx + visualOffsetPx
+            x = screenWidth - paddedSizePx + edgeOffsetPx
             y = screenHeight / 2 - paddedSizePx / 2
         }
 
@@ -411,24 +468,29 @@ class CompanionOverlayService : Service() {
             idleEngine.interact()
 
             if (BirthdaySystem.isDosComBirthday(this@CompanionOverlayService)) {
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.45f
                 idleEngine.targetState.animationName = "Cheering"
                 idleEngine.targetState.animationPlayOnce = true
                 EmotionalMemory.recordPositive(this@CompanionOverlayService, 0.3f)
                 RoutineEngine.reinforceLastInteraction(this@CompanionOverlayService, 1.0f)
-                scheduleResetToIdle(2500, scheduleNextWander = true)
+                scheduleResetToIdle(1800, scheduleNextWander = true)
             } else if (BirthdaySystem.isUserBirthday(this@CompanionOverlayService)) {
                 if (idleEngine.targetState.activeProp == PropType.GIFT_BOX) {
                     idleEngine.targetState.activeProp = PropType.NONE
                     val toy = ToyBoxSystem.selectToy(this@CompanionOverlayService)
                     ToyBoxSystem.startToyActivity(toy, idleEngine)
                 } else if (idleEngine.targetState.activeProp == PropType.TINY_CAKE) {
+                    idleEngine.targetState.bodyRotationY = 0f
+                    idleEngine.targetState.antennaGlow = 1.45f
                     idleEngine.targetState.animationName = "Cheering"
                     idleEngine.targetState.animationPlayOnce = true
-                    scheduleResetToIdle(2500, scheduleNextWander = true)
+                    scheduleResetToIdle(1800, scheduleNextWander = true)
                 } else {
+                    idleEngine.targetState.bodyRotationY = 0f
                     idleEngine.targetState.animationName = "Waving"
                     idleEngine.targetState.animationPlayOnce = true
-                    scheduleResetToIdle(2500, scheduleNextWander = true)
+                    scheduleResetToIdle(2200, scheduleNextWander = true)
                 }
             } else {
                 val wasSleeping = idleEngine.isSleeping
@@ -445,18 +507,19 @@ class CompanionOverlayService : Service() {
                     return
                 }
 
+                idleEngine.targetState.bodyRotationY = 0f
                 if (wasBusy ||
                     idleEngine.targetState.animationName.contains("Sit_") ||
                     idleEngine.targetState.animationName.contains("Lie_")
                 ) {
                     idleEngine.targetState.animationName = "Dodge_Backward"
                     idleEngine.targetState.animationPlayOnce = true
+                    scheduleResetToIdle(700, scheduleNextWander = true)
                 } else {
                     idleEngine.targetState.animationName = "Waving"
                     idleEngine.targetState.animationPlayOnce = true
+                    scheduleResetToIdle(2200, scheduleNextWander = true)
                 }
-
-                scheduleResetToIdle(3000, scheduleNextWander = true)
             }
         }
 
@@ -465,8 +528,13 @@ class CompanionOverlayService : Service() {
             idleEngine.interact()
             val newMode = ModeManager.cycleMode(this@CompanionOverlayService)
             overlayView.antennaColor = modeToAntennaColor(newMode)
-            idleEngine.targetState.bodyOffsetY = -20f
-            handler.postDelayed({ idleEngine.targetState.bodyOffsetY = 0f }, 300)
+            idleEngine.targetState.bodyRotationY = 0f
+            idleEngine.targetState.bodyOffsetY = -14f * density
+            idleEngine.targetState.antennaGlow = 1.75f
+            idleEngine.targetState.animationName = "Jump_Idle"
+            idleEngine.targetState.animationPlayOnce = true
+            handler.postDelayed({ idleEngine.targetState.bodyOffsetY = 0f }, 280)
+            scheduleResetToIdle(750)
             updateForegroundNotification()
         }
 
@@ -477,12 +545,11 @@ class CompanionOverlayService : Service() {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             startActivity(intent)
-            idleEngine.targetState.bodyRotation = 360f
-            idleEngine.targetState.antennaGlow = 2.0f
-            handler.postDelayed({
-                idleEngine.targetState.bodyRotation = 0f
-                idleEngine.targetState.antennaGlow = 1.0f
-            }, 500)
+            idleEngine.targetState.bodyRotationY = 0f
+            idleEngine.targetState.antennaGlow = 1.85f
+            idleEngine.targetState.animationName = "Cheering"
+            idleEngine.targetState.animationPlayOnce = true
+            scheduleResetToIdle(1800)
         }
 
         val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -527,9 +594,11 @@ class CompanionOverlayService : Service() {
                             idleEngine,
                             scheduleNext = false
                         )
+                        idleEngine.targetState.bodyRotationY = 0f
+                        idleEngine.targetState.antennaGlow = 1.45f
                         idleEngine.targetState.animationName = "Cheering"
                         idleEngine.targetState.animationPlayOnce = true
-                        scheduleResetToIdle(3500, scheduleNextWander = true)
+                        scheduleResetToIdle(1800, scheduleNextWander = true)
                     },
                     onReactedNegative = {
                         RoutineEngine.interruptCurrentActivity(
@@ -538,9 +607,11 @@ class CompanionOverlayService : Service() {
                             idleEngine,
                             scheduleNext = false
                         )
+                        idleEngine.targetState.bodyRotationY = 0f
+                        idleEngine.targetState.antennaGlow = 0.55f
                         idleEngine.targetState.animationName = "Hit_A"
                         idleEngine.targetState.animationPlayOnce = true
-                        scheduleResetToIdle(2000, scheduleNextWander = true)
+                        scheduleResetToIdle(900, scheduleNextWander = true)
                     }
                 )
                 reactionBox.show()
@@ -572,9 +643,10 @@ class CompanionOverlayService : Service() {
                 MotionEvent.ACTION_POINTER_UP -> {
                     if (event.pointerCount <= 2 && isPinching) {
                         isPinching = false
-                        val scaleInt = ((idleEngine.targetState.scale - 0.25f) / (0.7f / 14f)).toInt()
+                        clampOverlayToBounds()
+                        val scaleInt = scaleToMascotProgress(idleEngine.targetState.scale)
                         serviceScope.launch {
-                            settingsRepo.setMascotScale(max(0, min(scaleInt, 14)))
+                            settingsRepo.setMascotScale(scaleInt)
                         }
                     }
                     true
@@ -601,9 +673,9 @@ class CompanionOverlayService : Service() {
                         val currentDist = hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
                         if (initialPinchDist > 10f) {
                             var newScale = initialScaleForPinch * (currentDist / initialPinchDist)
-                            newScale = max(0.25f, min(newScale, 0.95f))
+                            newScale = max(0.45f, min(newScale, 1.00f))
                             idleEngine.targetState.scale = newScale
-                            idleEngine.targetState.scaleX = newScale
+                            idleEngine.targetState.scaleX = 1f
                         }
                         return@setOnTouchListener true
                     }
@@ -650,9 +722,11 @@ class CompanionOverlayService : Service() {
                         val curScreenWidth = ScreenMetrics.getScreenWidth(this)
                         val curScreenHeight = ScreenMetrics.getScreenHeight(this)
                         val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
+                        val edgeOffset = getHorizontalEdgeOffsetPx(view.width)
+                        val bottomPad = getBottomVisualPadPx(view.height)
 
-                        layoutParams.x = max(-visualOffsetPx, min(initialX + deltaX, curScreenWidth - view.width + visualOffsetPx))
-                        layoutParams.y = max(-paddingPx, min(initialY + deltaY, curScreenHeight - view.height - statusBarHeight + paddingPx))
+                        layoutParams.x = max(-edgeOffset, min(initialX + deltaX, curScreenWidth - view.width + edgeOffset))
+                        layoutParams.y = max(-bottomPad, min(initialY + deltaY, curScreenHeight - view.height - statusBarHeight + bottomPad))
 
                         updateRobotLayout()
                     }
@@ -707,10 +781,7 @@ class CompanionOverlayService : Service() {
         startIdleBehaviors()
 
         phoneEventReceiver = com.devenlucaz.doscom.events.PhoneEventReceiver(idleEngine) {
-            val curScreenHeight = ScreenMetrics.getScreenHeight(this)
-            val viewH = if (overlayView.height > 0) overlayView.height else paddedSizePx
-            val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
-            val floorY = curScreenHeight - viewH - statusBarHeight + paddingPx
+            val floorY = getWanderBounds().floorY
             val animator = ValueAnimator.ofInt(layoutParams.y, floorY)
             animator.duration = 500
             animator.addUpdateListener { anim ->
@@ -846,11 +917,12 @@ class CompanionOverlayService : Service() {
     }
 
     private fun snapToNearestEdge() {
-        val screenWidth = resources.displayMetrics.widthPixels
-        val viewW = overlayView.width
-        val visualOffsetPx = (58 * resources.displayMetrics.density).toInt()
+        val screenWidth = ScreenMetrics.getScreenWidth(this)
+        val fallbackSizePx = (160 * resources.displayMetrics.density).toInt()
+        val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallbackSizePx
+        val edgeOffset = getHorizontalEdgeOffsetPx(viewW)
         val centerX = layoutParams.x + viewW / 2
-        val targetX = if (centerX < screenWidth / 2) -visualOffsetPx else screenWidth - viewW + visualOffsetPx
+        val targetX = if (centerX < screenWidth / 2) -edgeOffset else screenWidth - viewW + edgeOffset
 
         val animator = ValueAnimator.ofInt(layoutParams.x, targetX)
         animator.duration = 200
@@ -868,11 +940,11 @@ class CompanionOverlayService : Service() {
     fun triggerShakeReaction() {
         if (!::overlayView.isInitialized || !::layoutParams.isInitialized) return
         val screenWidth = ScreenMetrics.getScreenWidth(this)
-        val viewW = overlayView.width
-        val visualOffsetPx = (58 * resources.displayMetrics.density).toInt()
+        val viewW = if (overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+        val edgeOffset = getHorizontalEdgeOffsetPx(viewW)
         val centerX = layoutParams.x + viewW / 2
         val isLeftEdge = centerX < screenWidth / 2
-        val targetX = if (isLeftEdge) -visualOffsetPx else screenWidth - viewW + visualOffsetPx
+        val targetX = if (isLeftEdge) -edgeOffset else screenWidth - viewW + edgeOffset
 
         val animator = ValueAnimator.ofInt(layoutParams.x, targetX)
         animator.duration = 200
@@ -883,15 +955,18 @@ class CompanionOverlayService : Service() {
         animator.start()
 
         RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+        idleEngine.targetState.bodyRotationY = 0f
+        idleEngine.targetState.antennaGlow = 1.45f
         idleEngine.targetState.animationName = "Dodge_Backward"
         idleEngine.targetState.animationPlayOnce = true
-        scheduleResetToIdle(2500, scheduleNextWander = true)
+        scheduleResetToIdle(700, scheduleNextWander = true)
     }
 
     private fun handleDragRelease() {
+        idleEngine.targetState.bodyRotationY = 0f
         idleEngine.targetState.animationName = "Jump_Land"
         idleEngine.targetState.animationPlayOnce = true
-        scheduleResetToIdle(1500, scheduleNextWander = true)
+        scheduleResetToIdle(750, scheduleNextWander = true)
         snapToNearestEdge()
     }
 
@@ -1024,19 +1099,25 @@ class CompanionOverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
         }
 
+        val density = resources.displayMetrics.density
         val screenHeight = ScreenMetrics.getScreenHeight(this)
         val screenWidth = ScreenMetrics.getScreenWidth(this)
-        val sizePx = (80 * resources.displayMetrics.density).toInt()
-        val bubbleOffset = (100 * resources.displayMetrics.density).toInt()
+        val fallbackSizePx = (160 * density).toInt()
+        val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallbackSizePx
+        val visualCenterX = dosComX + viewW / 2
+        val visualCenterY = dosComY + viewW / 2
+        val visualHalfH = (getVisualHeightPx(viewW) * 0.5f).toInt()
+        val estBubbleWidthPx = (228 * density).toInt()
+        val estBubbleHeightPx = (72 * density).toInt()
 
-        params.x = max(0, min(dosComX, screenWidth - sizePx))
-        val isAbove = dosComY > screenHeight / 2
+        params.x = max((8 * density).toInt(), min(visualCenterX - estBubbleWidthPx / 2, screenWidth - estBubbleWidthPx - (8 * density).toInt()))
+        val isAbove = visualCenterY > screenHeight / 2
         speechBubble.setDirection(isAbove)
 
         if (isAbove) {
-            params.y = max(0, dosComY - bubbleOffset)
+            params.y = max(0, visualCenterY - visualHalfH - estBubbleHeightPx)
         } else {
-            params.y = max(0, dosComY + sizePx + (20 * resources.displayMetrics.density).toInt())
+            params.y = max(0, visualCenterY + visualHalfH + (6 * density).toInt())
         }
 
         try {
@@ -1201,13 +1282,13 @@ class CompanionOverlayService : Service() {
                     val targetCenterX = target.x
                     val targetCenterY = target.y
                     
+                    val density = resources.displayMetrics.density
                     val screenWidth = ScreenMetrics.getScreenWidth(this@CompanionOverlayService)
                     val screenHeight = ScreenMetrics.getScreenHeight(this@CompanionOverlayService)
                     val statusBarHeight = ScreenMetrics.getStatusBarHeight(this@CompanionOverlayService)
-                    val paddingPx = (40 * resources.displayMetrics.density).toInt()
-                    
+
                     val targetWMY = target.y - statusBarHeight
-                    
+
                     val leftSpace = target.x - target.width / 2
                     val rightSpace = screenWidth - (target.x + target.width / 2)
                     val topSpace = targetWMY - target.height / 2
@@ -1218,64 +1299,69 @@ class CompanionOverlayService : Service() {
                     if (leftSpace > maxSpace) { maxSpace = leftSpace; bestSide = "LEFT" }
                     if (topSpace > maxSpace) { maxSpace = topSpace; bestSide = "TOP" }
                     if (bottomSpace > maxSpace) { maxSpace = bottomSpace; bestSide = "BOTTOM" }
-                    
-                    val charSize = if (overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
-                    val coreSize = charSize - paddingPx * 2
-                    
-                    var finalX = 0
-                    var finalY = 0
-                    var pointingArmAngle = 0f
-                    var isLeftArm = false
-                    
+
+                    val charSize = if (overlayView.width > 0) overlayView.width else (160 * density).toInt()
+                    val visualH = getVisualHeightPx(charSize)
+                    val visualHalfH = visualH * 0.5f
+                    val visualHalfW = visualH * 0.28f
+                    val gapPx = (8 * density).toInt()
+
+                    var centerX = target.x.toFloat()
+                    var centerY = targetWMY.toFloat()
+                    var facingYaw = 0f
+
                     val targetLeft = target.x - target.width / 2
                     val targetRight = target.x + target.width / 2
                     val targetTop = targetWMY - target.height / 2
                     val targetBottom = targetWMY + target.height / 2
-                    
+
                     when (bestSide) {
                         "RIGHT" -> {
-                            finalX = targetRight + 10 - paddingPx
-                            finalY = targetWMY - charSize / 2
-                            isLeftArm = true
-                            pointingArmAngle = 90f
+                            centerX = targetRight + gapPx + visualHalfW
+                            centerY = targetWMY.toFloat()
+                            facingYaw = -90f // Turn left toward the target element
                         }
                         "LEFT" -> {
-                            finalX = targetLeft - 10 - coreSize - paddingPx
-                            finalY = targetWMY - charSize / 2
-                            isLeftArm = false
-                            pointingArmAngle = -90f
+                            centerX = targetLeft - gapPx - visualHalfW
+                            centerY = targetWMY.toFloat()
+                            facingYaw = 90f // Turn right toward the target element
                         }
                         "TOP" -> {
-                            finalX = target.x - charSize / 2
-                            finalY = targetTop - 10 - coreSize - paddingPx
-                            isLeftArm = false
-                            pointingArmAngle = 180f
+                            centerX = target.x.toFloat()
+                            centerY = targetTop - gapPx - visualHalfH
+                            facingYaw = 0f
                         }
                         "BOTTOM" -> {
-                            finalX = target.x - charSize / 2
-                            finalY = targetBottom + 10 - paddingPx
-                            isLeftArm = false
-                            pointingArmAngle = 0f
+                            centerX = target.x.toFloat()
+                            centerY = targetBottom + gapPx + visualHalfH
+                            facingYaw = 0f
                         }
                     }
-                    
-                    val visualOffsetPx = (58 * resources.displayMetrics.density).toInt()
-                    finalX = kotlin.math.max(-visualOffsetPx, kotlin.math.min(finalX, screenWidth - charSize + visualOffsetPx))
-                    finalY = kotlin.math.max(-paddingPx, kotlin.math.min(finalY, screenHeight - charSize + paddingPx))
+
+                    val edgeOffset = getHorizontalEdgeOffsetPx(charSize)
+                    val bottomPad = getBottomVisualPadPx(charSize)
+                    var finalX = (centerX - charSize / 2f).roundToInt()
+                    var finalY = (centerY - charSize / 2f).roundToInt()
+                    finalX = max(-edgeOffset, min(finalX, screenWidth - charSize + edgeOffset))
+                    finalY = max(-bottomPad, min(finalY, screenHeight - charSize - statusBarHeight + bottomPad))
 
                     showConfirmRing(targetCenterX, targetCenterY) {
                         val currentMood = com.devenlucaz.doscom.personality.MoodEngine.currentMood
                         val currentHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-                        
+
                         val mimeType = com.devenlucaz.doscom.animation.MimeEngine.selectMime(
                             layoutParams.x.toFloat(), layoutParams.y.toFloat(),
                             finalX.toFloat(), finalY.toFloat(),
                             currentMood, currentHour
                         )
-                        
+
                         val fromPos = android.graphics.PointF(layoutParams.x.toFloat(), layoutParams.y.toFloat())
                         val toPos = android.graphics.PointF(finalX.toFloat(), finalY.toFloat())
-                        
+
+                        idleEngine.targetState.bodyRotationY = if (toPos.x < fromPos.x) -90f else if (toPos.x > fromPos.x) 90f else 0f
+                        idleEngine.targetState.animationName = "Running_A"
+                        idleEngine.targetState.animationPlayOnce = false
+
                         com.devenlucaz.doscom.animation.MimeEngine.executeMime(
                             mimeType, fromPos, toPos, overlayView,
                             onUpdate = { cx, cy ->
@@ -1285,16 +1371,18 @@ class CompanionOverlayService : Service() {
                             },
                             onComplete = {
                                 showSpeechBubble(target.explanation, finalX, finalY)
-                                if (isLeftArm) {
-                                    idleEngine.targetState.leftArmAngle = pointingArmAngle
-                                } else {
-                                    idleEngine.targetState.rightArmAngle = pointingArmAngle
-                                }
+                                idleEngine.targetState.bodyRotationY = facingYaw
+                                idleEngine.targetState.antennaGlow = 1.45f
+                                idleEngine.targetState.animationName = "Interact"
+                                idleEngine.targetState.animationPlayOnce = true
                                 serviceScope.launch(Dispatchers.Main) {
-                                    delay(4000)
+                                    delay(1400)
+                                    idleEngine.targetState.animationName = "Idle_A"
+                                    idleEngine.targetState.animationPlayOnce = false
+                                    delay(2600)
+                                    idleEngine.targetState.bodyRotationY = 0f
+                                    idleEngine.targetState.antennaGlow = 1f
                                     snapToNearestEdge()
-                                    idleEngine.targetState.leftArmAngle = 0f
-                                    idleEngine.targetState.rightArmAngle = 0f
                                 }
                             }
                         )
@@ -1309,21 +1397,26 @@ class CompanionOverlayService : Service() {
         when (reactionType) {
             DosComNotificationListener.REACTION_WAVE -> {
                 idleEngine.interact()
+                idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.animationName = "Waving"
                 idleEngine.targetState.animationPlayOnce = true
-                scheduleResetToIdle(2500)
+                scheduleResetToIdle(2200)
             }
             DosComNotificationListener.REACTION_WORRY -> {
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 0.55f
                 idleEngine.targetState.animationName = "Hit_A"
                 idleEngine.targetState.animationPlayOnce = true
                 showSpeechBubble("Low battery!", layoutParams.x, layoutParams.y)
-                scheduleResetToIdle(3000)
+                scheduleResetToIdle(2500)
             }
             DosComNotificationListener.REACTION_HAPPY -> {
                 idleEngine.interact()
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.45f
                 idleEngine.targetState.animationName = "Cheering"
                 idleEngine.targetState.animationPlayOnce = true
-                scheduleResetToIdle(2500)
+                scheduleResetToIdle(1800)
             }
         }
     }
@@ -1342,42 +1435,52 @@ class CompanionOverlayService : Service() {
         when (categoryName) {
             "MUSIC" -> {
                 idleEngine.targetState.activeProp = PropType.BOOMBOX
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.35f
                 idleEngine.targetState.animationName = "Cheering"
                 idleEngine.targetState.animationPlayOnce = false
                 bubbleText = "Ooh, what are we listening to? 🎵"
             }
             "CAMERA" -> {
                 idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.animationName = "Waving"
                 idleEngine.targetState.animationPlayOnce = true
                 bubbleText = "Say cheese! 📸"
             }
             "MAPS" -> {
                 idleEngine.targetState.activeProp = PropType.TREASURE_MAP
-                idleEngine.targetState.animationName = "Holding_A"
+                idleEngine.targetState.bodyRotationY = -20f
+                idleEngine.targetState.animationName = "Idle_B"
                 idleEngine.targetState.animationPlayOnce = false
                 bubbleText = "Where are we going? 🗺️"
             }
             "CALCULATOR" -> {
                 idleEngine.targetState.activeProp = PropType.ABACUS
+                idleEngine.targetState.bodyRotationY = -20f
                 idleEngine.targetState.animationName = "Working_B"
                 idleEngine.targetState.animationPlayOnce = false
                 bubbleText = "Let me double check the math... 🧮"
             }
             "GAMING" -> {
                 idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.5f
                 idleEngine.targetState.animationName = "Ranged_Magic_Spellcasting"
                 idleEngine.targetState.animationPlayOnce = true
                 bubbleText = "Are we winning? 🎮"
             }
             "SOCIAL" -> {
                 idleEngine.targetState.activeProp = PropType.TINY_CAKE
+                idleEngine.targetState.bodyRotationY = -20f
                 idleEngine.targetState.animationName = "Sit_Floor_Idle"
                 idleEngine.targetState.animationPlayOnce = false
                 bubbleText = "Whatcha watching? 👀"
             }
             else -> {
                 idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1f
                 idleEngine.targetState.animationName = "Idle_A"
                 idleEngine.targetState.animationPlayOnce = false
             }
@@ -1388,14 +1491,18 @@ class CompanionOverlayService : Service() {
         }
 
         if (idleEngine.targetState.animationName != "Idle_A") {
+            val resetDelay = if (categoryName == "GAMING") 1200L else animDuration
             val resetRunnable = Runnable {
+                if (idleEngine.isSleeping) return@Runnable
                 idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1f
                 idleEngine.targetState.animationName = "Idle_A"
                 idleEngine.targetState.animationPlayOnce = false
                 wanderEngine.scheduleWander()
             }
             appReactionResetRunnable = resetRunnable
-            handler.postDelayed(resetRunnable, animDuration)
+            handler.postDelayed(resetRunnable, resetDelay)
         }
     }
 }

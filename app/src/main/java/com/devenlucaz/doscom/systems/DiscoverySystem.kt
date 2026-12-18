@@ -30,18 +30,22 @@ object DiscoverySystem {
         collection.add(discovery)
 
         engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.NONE
+        engine.targetState.bodyRotationY = -20f
         engine.targetState.animationName = "PickUp"
-        engine.targetState.animationPlayOnce = true
+        engine.targetState.animationPlayOnce = true // 1.300s in DosCom.glb
 
         handler.postDelayed({
+            engine.targetState.bodyRotationY = 0f
+            engine.targetState.antennaGlow = 1.4f
             engine.targetState.animationName = "Cheering"
-            engine.targetState.animationPlayOnce = true
+            engine.targetState.animationPlayOnce = true // 1.667s
             handler.postDelayed({
+                engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false
                 onUserReaction(true)
-            }, 3000)
-        }, 1200)
+            }, 1800)
+        }, 1350)
     }
 
     fun showCollection() {

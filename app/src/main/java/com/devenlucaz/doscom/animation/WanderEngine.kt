@@ -5,16 +5,25 @@ import android.os.Looper
 import android.view.Choreographer
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.random.Random
 
+data class WanderBounds(
+    val minX: Int,
+    val maxX: Int,
+    val floorY: Int
+)
+
 class WanderEngine(
+    private val density: Float,
     private val getX: () -> Int,
     private val getY: () -> Int,
     private val setPos: (Int, Int) -> Unit,
-    private val getBounds: () -> Pair<Int, Int>, // screenWidth, floorY
+    private val getBounds: () -> WanderBounds,
     private val setAnimation: (String) -> Unit,
     private val setRotationY: (Float) -> Unit,
+    private val getScale: () -> Float = { 0.725f },
     var onWanderFinished: (() -> Unit)? = null
 ) : Choreographer.FrameCallback {
 
@@ -23,7 +32,11 @@ class WanderEngine(
     private var isWandering = false
     private var targetX = -1
     private var targetY = -1
-    private var speed = 3f
+    private var posX = 0f
+    private var posY = 0f
+    private var lastFrameNanos = 0L
+    // Calibrated in dp/sec to match DosCom.glb stride durations (Sneaking 2.13s, Walking_A 1.07s, Running_A 0.80s)
+    private var baseSpeedDpPerSec = 55f
     var animSpeedMultiplier: Float = 1f
     var isSilentMode: Boolean = false
 
@@ -48,6 +61,7 @@ class WanderEngine(
         isWandering = false
         targetX = -1
         targetY = -1
+        lastFrameNanos = 0L
         handler.removeCallbacks(wanderRunnable)
         Choreographer.getInstance().removeFrameCallback(this)
         setRotationY(0f)
@@ -61,15 +75,23 @@ class WanderEngine(
 
     private fun pickDestination() {
         val bounds = getBounds()
-        targetX = Random.nextInt(0, max(1, bounds.first - 200))
-        targetY = bounds.second
+        val safeMaxX = max(bounds.minX + 1, bounds.maxX)
+        targetX = Random.nextInt(bounds.minX, safeMaxX)
+        targetY = bounds.floorY
+        posX = getX().toFloat()
+        posY = getY().toFloat()
+        lastFrameNanos = 0L
 
-        val baseSpeed = if (isSilentMode) 1.5f else if (Random.nextBoolean()) 2f else 5f
-        speed = (baseSpeed * animSpeedMultiplier).coerceAtLeast(1f)
-        val anim = when {
-            isSilentMode -> "Sneaking"
-            baseSpeed > 3f -> "Running_A"
-            else -> "Walking_A"
+        val anim: String
+        if (isSilentMode) {
+            baseSpeedDpPerSec = 32f
+            anim = "Sneaking"
+        } else if (Random.nextBoolean()) {
+            baseSpeedDpPerSec = 55f
+            anim = "Walking_A"
+        } else {
+            baseSpeedDpPerSec = 120f
+            anim = "Running_A"
         }
 
         setAnimation(anim)
@@ -81,13 +103,21 @@ class WanderEngine(
     override fun doFrame(frameTimeNanos: Long) {
         if (!isRunning || !isWandering || targetX == -1) return
 
-        val curX = getX()
-        val curY = getY()
+        val dtSec = if (lastFrameNanos == 0L) {
+            1f / 60f
+        } else {
+            ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        }
+        lastFrameNanos = frameTimeNanos
 
-        val dx = targetX - curX
-        val dy = targetY - curY
+        // Scale locomotion stride proportionally to mascot scale & animation speed
+        val scaleFactor = (getScale() / 0.725f).coerceIn(0.55f, 1.45f)
+        val stepPx = (baseSpeedDpPerSec * density * scaleFactor * animSpeedMultiplier * dtSec).coerceAtLeast(0.5f)
 
-        if (abs(dx) <= speed && abs(dy) <= speed) {
+        val dx = targetX - posX
+        val dy = targetY - posY
+
+        if (abs(dx) <= stepPx && abs(dy) <= stepPx) {
             isWandering = false
             setPos(targetX, targetY)
             setAnimation("Idle_A")
@@ -96,11 +126,12 @@ class WanderEngine(
             return
         }
 
-        val stepX = if (abs(dx) <= speed) dx else (sign(dx.toFloat()) * speed).toInt()
-        val stepY = if (abs(dy) <= speed) dy else (sign(dy.toFloat()) * speed).toInt()
-        setPos(curX + stepX, curY + stepY)
-        if (abs(dx) > 2) {
-            setRotationY(if (dx < 0) 270f else 90f)
+        posX += if (abs(dx) <= stepPx) dx else sign(dx) * stepPx
+        posY += if (abs(dy) <= stepPx) dy else sign(dy) * stepPx
+        setPos(posX.roundToInt(), posY.roundToInt())
+        if (abs(dx) > 4f * density) {
+            // Turn +/-90 deg through the front (+Z) rather than 270 deg around the back
+            setRotationY(if (dx < 0f) -90f else 90f)
         }
         Choreographer.getInstance().postFrameCallback(this)
     }

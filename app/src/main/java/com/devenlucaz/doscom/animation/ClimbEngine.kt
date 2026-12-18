@@ -17,68 +17,41 @@ object ClimbEngine {
 
     fun startClimb(engine: IdleAnimationEngine, handler: Handler) {
         if (currentState != ClimbState.IDLE) return
-        
+
+        val mult = (1.0f / animSpeedMultiplier.coerceIn(0.25f, 3.0f))
+
         // 1. PREP
         updateState(ClimbState.PREP)
-        engine.targetState.bodyRotation = 15f
-        engine.targetState.leftArmAngle = -45f
-        engine.targetState.rightArmAngle = -45f
-        
+        engine.targetState.bodyRotationY = -90f
+        engine.targetState.animationName = "Jump_Start"
+        engine.targetState.animationPlayOnce = true
+
         handler.postDelayed({
-            // 2. CLIMBING (Pulse 1)
+            // 2. CLIMBING
             updateState(ClimbState.CLIMBING)
-            engine.targetState.bodyOffsetY = -8f
-            engine.targetState.leftArmAngle = -160f
-            engine.targetState.rightArmAngle = 0f
-            
+            engine.targetState.animationName = "Jump_Idle"
+            engine.targetState.animationPlayOnce = false
+
             handler.postDelayed({
-                // CLIMBING (Pulse 2)
-                engine.targetState.bodyOffsetY = -4f
-                engine.targetState.leftArmAngle = 0f
-                engine.targetState.rightArmAngle = -160f
-                
+                // 3. PULLING_OVER
+                updateState(ClimbState.PULLING_OVER)
+                engine.targetState.animationName = "Interact"
+                engine.targetState.animationPlayOnce = true
+
                 handler.postDelayed({
-                    // 3. MID_REST
-                    updateState(ClimbState.MID_REST)
-                    engine.targetState.leftArmAngle = -90f
-                    engine.targetState.rightArmAngle = -90f
-                    engine.targetState.eyesHalf = true
-                    
+                    // 4. LANDING
+                    updateState(ClimbState.LANDING)
+                    engine.targetState.bodyRotationY = 0f
+                    engine.targetState.animationName = "Jump_Land"
+                    engine.targetState.animationPlayOnce = true
+
                     handler.postDelayed({
-                        // 4. PULLING_OVER
-                        updateState(ClimbState.PULLING_OVER)
-                        engine.targetState.bodyOffsetY = -20f
-                        engine.targetState.bodyRotation = 0f
-                        engine.targetState.leftArmAngle = -160f
-                        engine.targetState.rightArmAngle = -160f
-                        engine.targetState.eyesHalf = false
-                        
-                        handler.postDelayed({
-                            // 5. SLIDING_DOWN
-                            updateState(ClimbState.SLIDING_DOWN)
-                            engine.targetState.bodyOffsetY = 0f
-                            engine.targetState.scaleX *= -1f
-                            
-                            handler.postDelayed({
-                                // 6. LANDING
-                                updateState(ClimbState.LANDING)
-                                engine.targetState.bodyOffsetY = -8f
-                                engine.targetState.eyesWide = true
-                                
-                                handler.postDelayed({
-                                    engine.targetState.bodyOffsetY = 0f
-                                }, (150 * animSpeedMultiplier).toLong())
-                                
-                                handler.postDelayed({
-                                    engine.targetState.eyesWide = false
-                                    updateState(ClimbState.IDLE)
-                                }, (300 * animSpeedMultiplier).toLong())
-                                
-                            }, (400 * animSpeedMultiplier).toLong())
-                        }, (500 * animSpeedMultiplier).toLong())
-                    }, (600 * animSpeedMultiplier).toLong())
-                }, (300 * animSpeedMultiplier).toLong())
-            }, (300 * animSpeedMultiplier).toLong())
-        }, (400 * animSpeedMultiplier).toLong())
+                        engine.targetState.animationName = "Idle_A"
+                        engine.targetState.animationPlayOnce = false
+                        updateState(ClimbState.IDLE)
+                    }, (700 * mult).toLong())
+                }, (900 * mult).toLong())
+            }, (1000 * mult).toLong())
+        }, (450 * mult).toLong())
     }
 }

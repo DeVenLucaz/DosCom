@@ -34,5 +34,6 @@ data class AnimationState(
     
     // 3D Model
     var animationName: String = "Idle_A",
-    var animationPlayOnce: Boolean = false
+    var animationPlayOnce: Boolean = false,
+    var animationSpeed: Float = 1f
 )
