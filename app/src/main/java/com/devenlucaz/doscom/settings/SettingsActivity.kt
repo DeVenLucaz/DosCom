@@ -366,7 +366,7 @@ class SettingsActivity : AppCompatActivity() {
             appendLine("Screen Vision (OCR Capture): ${if (hasCapture) "Active ✓" else "Off"}")
             append("Accessibility Pointing: ${if (hasA11y) "Connected ✓" else "Off"}")
             if (!hasA11y && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                append("\nTip: If blocked as Restricted setting, open Accessibility once, then tap Allow Restricted Settings below → ⋮ → Allow restricted settings.")
+                append("\nTip: ColorOS / Android 13+ blocks sideloaded Accessibility by default (even over standard Obtainium). Tap Accessibility → DosCom first, then App Info → ⋮ → Allow restricted settings — or use Obtainium + Shizuku / ADB, or Screen Vision (OCR).")
             }
         }
 

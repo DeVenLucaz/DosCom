@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.util.LruCache
 import android.view.MotionEvent
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -22,6 +23,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -36,35 +38,52 @@ class CompanionRenderer @JvmOverloads constructor(
         MODEL_3D
     }
 
-    companion object {
-        private const val SPRITE_COLS = 8
-        private const val SPRITE_CELL = 128
-        private const val PROP_COLS = 6
-        private const val PROP_CELL = 128
+    private data class RowBitmaps(val body: Bitmap, val eyes: Bitmap?)
 
-        @Volatile private var cachedBodySheet: Bitmap? = null
-        @Volatile private var cachedEyeSheet: Bitmap? = null
+    companion object {
+        private const val SPRITE_FRAMES = 12
+        private const val SPRITE_COLS = 4
+        private const val SPRITE_CELL = 384
+        private const val PROP_COLS = 6
+        private const val PROP_CELL = 256
+
+        private val spriteRowCache = object : LruCache<Int, RowBitmaps>(4) {
+            override fun entryRemoved(evicted: Boolean, key: Int?, oldValue: RowBitmaps?, newValue: RowBitmaps?) {
+                // Keep GC-managed without forced recycle in case a frame draw is mid-flight
+            }
+        }
+
         @Volatile private var cachedPropSheet: Bitmap? = null
 
-        private fun ensureBitmaps(context: Context) {
-            if (cachedBodySheet != null && cachedEyeSheet != null && cachedPropSheet != null) return
-            synchronized(this) {
+        private fun getRowBitmaps(context: Context, row: Int): RowBitmaps? {
+            val safeRow = row.coerceIn(0, 13)
+            spriteRowCache.get(safeRow)?.let { return it }
+            synchronized(spriteRowCache) {
+                spriteRowCache.get(safeRow)?.let { return it }
                 val assets = context.applicationContext.assets
-                if (cachedBodySheet == null) {
-                    cachedBodySheet = runCatching {
-                        assets.open("doscom_sprite_body.png").use { BitmapFactory.decodeStream(it) }
-                    }.getOrNull()
-                }
-                if (cachedEyeSheet == null) {
-                    cachedEyeSheet = runCatching {
-                        assets.open("doscom_sprite_eyes.png").use { BitmapFactory.decodeStream(it) }
-                    }.getOrNull()
-                }
-                if (cachedPropSheet == null) {
-                    cachedPropSheet = runCatching {
-                        assets.open("toy_props_sheet.png").use { BitmapFactory.decodeStream(it) }
-                    }.getOrNull()
-                }
+                val bodyName = String.format(Locale.US, "sprites/body_r%02d.webp", safeRow)
+                val eyesName = String.format(Locale.US, "sprites/eyes_r%02d.webp", safeRow)
+                val body = runCatching {
+                    assets.open(bodyName).use { BitmapFactory.decodeStream(it) }
+                }.getOrNull() ?: return null
+                val eyes = runCatching {
+                    assets.open(eyesName).use { BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+                return RowBitmaps(body, eyes).also { spriteRowCache.put(safeRow, it) }
+            }
+        }
+
+        private fun getPropSheet(context: Context): Bitmap? {
+            cachedPropSheet?.let { return it }
+            synchronized(this) {
+                cachedPropSheet?.let { return it }
+                val decoded = runCatching {
+                    context.applicationContext.assets.open("toy_props_sheet.webp").use {
+                        BitmapFactory.decodeStream(it)
+                    }
+                }.getOrNull()
+                cachedPropSheet = decoded
+                return decoded
             }
         }
     }
@@ -130,9 +149,9 @@ class CompanionRenderer @JvmOverloads constructor(
         textSize = 40f
         textAlign = Paint.Align.CENTER
     }
-    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val propPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val propPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(65, 6, 12, 28)
     }
@@ -172,19 +191,19 @@ class CompanionRenderer @JvmOverloads constructor(
                 lastSpriteRow = row
                 spriteFrame = 0
             } else if (state.animationPlayOnce) {
-                if (spriteFrame < SPRITE_COLS - 1) {
+                if (spriteFrame < SPRITE_FRAMES - 1) {
                     spriteFrame++
                 }
             } else {
-                spriteFrame = (spriteFrame + 1) % SPRITE_COLS
+                spriteFrame = (spriteFrame + 1) % SPRITE_FRAMES
             }
             invalidate()
 
             val speed = state.animationSpeed.coerceIn(0.25f, 3.0f)
             val intervalMs = when {
-                row == 9 -> 250L // Sleep (~4 fps)
-                row == 0 || row == 1 || row == 8 -> (110f / speed).toLong().coerceIn(55L, 260L)
-                else -> (72f / speed).toLong().coerceIn(32L, 180L)
+                row == 9 -> 190L // Calm sleeping rhythm across 12 frames
+                row == 0 || row == 1 || row == 8 -> (90f / speed).toLong().coerceIn(45L, 220L)
+                else -> (62f / speed).toLong().coerceIn(28L, 160L)
             }
             spriteHandler.postDelayed(this, intervalMs)
         }
@@ -192,7 +211,7 @@ class CompanionRenderer @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
-        ensureBitmaps(context)
+        getPropSheet(context)
         applyRenderMode()
     }
 
@@ -200,6 +219,7 @@ class CompanionRenderer @JvmOverloads constructor(
         super.onAttachedToWindow()
         isAttached = true
         if (renderMode == RenderMode.SPRITE_2D) {
+            getRowBitmaps(context, 0)
             startSpriteTicker()
         }
     }
@@ -234,6 +254,7 @@ class CompanionRenderer @JvmOverloads constructor(
             ensureWebView()
         } else {
             destroyWebView()
+            getRowBitmaps(context, 0)
             if (isAttached) {
                 startSpriteTicker()
             }
@@ -273,16 +294,16 @@ class CompanionRenderer @JvmOverloads constructor(
     }
 
     private fun drawSprite2D(canvas: Canvas) {
-        val body = cachedBodySheet ?: return
-        val eyes = cachedEyeSheet
-
         val row = resolveSpriteRow(state.animationName, state.bodyRotationY)
-        val col = spriteFrame.coerceIn(0, SPRITE_COLS - 1)
+        val rowBitmaps = getRowBitmaps(context, row) ?: return
+        val frame = spriteFrame.coerceIn(0, SPRITE_FRAMES - 1)
+        val col = frame % SPRITE_COLS
+        val gridRow = frame / SPRITE_COLS
         srcRect.set(
             col * SPRITE_CELL,
-            row * SPRITE_CELL,
+            gridRow * SPRITE_CELL,
             (col + 1) * SPRITE_CELL,
-            (row + 1) * SPRITE_CELL
+            (gridRow + 1) * SPRITE_CELL
         )
 
         val scale = state.scale.coerceIn(0.25f, 1.05f)
@@ -291,7 +312,6 @@ class CompanionRenderer @JvmOverloads constructor(
         val cy = height / 2f + state.bodyOffsetY
         val half = drawSize / 2f
 
-        // Soft ground shadow oval when grounded (skipped when mid-jump or sleeping)
         if (row != 9 && row != 10) {
             val shadowW = drawSize * 0.24f
             val shadowH = drawSize * 0.045f
@@ -305,9 +325,9 @@ class CompanionRenderer @JvmOverloads constructor(
         if (abs(state.bodyRotation) > 0.25f) {
             canvas.rotate(state.bodyRotation, cx, cy)
         }
-        canvas.drawBitmap(body, srcRect, dstRect, spritePaint)
+        canvas.drawBitmap(rowBitmaps.body, srcRect, dstRect, spritePaint)
 
-        if (eyes != null) {
+        rowBitmaps.eyes?.let { eyes ->
             val targetColor = resolvedEyeColor()
             if (cachedFilterColor != targetColor) {
                 cachedFilterColor = targetColor
@@ -323,7 +343,7 @@ class CompanionRenderer @JvmOverloads constructor(
     private fun drawActiveProp(canvas: Canvas) {
         val prop = state.activeProp
         if (prop == PropType.NONE || prop.atlasIndex < 0) return
-        val propSheet = cachedPropSheet ?: return
+        val propSheet = getPropSheet(context) ?: return
 
         val idx = prop.atlasIndex
         val col = idx % PROP_COLS

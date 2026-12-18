@@ -375,13 +375,13 @@ class OnboardingActivity : AppCompatActivity() {
                 ).apply { topMargin = dp(12) }
             }
             guideCard.addView(TextView(this).apply {
-                text = "Installed directly via APK?\nAndroid 13+ may say \"Restricted setting\":"
+                text = "Blocked as \"Restricted setting\" (even via Obtainium)?"
                 setTextColor(Color.parseColor("#FFCA28"))
                 setTypeface(null, Typeface.BOLD)
                 setPadding(0, 0, 0, dp(6))
             })
             guideCard.addView(TextView(this).apply {
-                text = "1. Tap Open Accessibility \u2192 tap DosCom first\n2. Tap Open App Info \u2192 tap \u22ee (top-right) \u2192 Allow restricted settings\n3. Return to Accessibility and enable DosCom"
+                text = "1. Tap Open Accessibility → Downloaded apps → DosCom once first\n2. Tap Open App Info → tap ⋮ (top-right) → Allow restricted settings\n3. On ColorOS / OPPO where ⋮ doesn't show or after sideloading: enable Shizuku in Obtainium (then reinstall DosCom), or install via ADB — or simply skip and use Screen Vision (OCR)."
                 setTextColor(Color.LTGRAY)
                 textSize = 13f
             })
