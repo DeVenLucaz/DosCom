@@ -26,13 +26,14 @@
 <body>
     <model-viewer 
         id="alien" 
-        src="Rig_Medium_General.glb" 
+        src="DosCom.glb" 
         camera-controls="false"
         disable-zoom 
         disable-pan 
         disable-tap
         interaction-prompt="none" 
-        shadow-intensity="1"
+        shadow-intensity="0.4"
+        exposure="1.15"
         environment-image="neutral"
         autoplay
         animation-name="Idle_A"
@@ -41,7 +42,6 @@
 
     <script>
         const viewer = document.querySelector('#alien');
-        let animMap = {};
         let savedBodyHex = '#0A0E1A';
         let savedEyeHex = '#00FFFF';
         let pendingAnim = null;
@@ -54,19 +54,19 @@
                 parseInt(result[2], 16) / 255.0,
                 parseInt(result[3], 16) / 255.0,
                 1.0
-            ] : [1, 1, 1, 1];
+            ] : [0, 1, 1, 1];
         }
 
         function setColors(bodyHex, eyeHex) {
             if (!viewer.model) return;
             const materials = viewer.model.materials;
+            const eyeRgba = hexToRgb(eyeHex);
+            const eyeRgb = eyeRgba.slice(0, 3);
             for (const mat of materials) {
                 const name = mat.name.toLowerCase();
                 if (name.includes('eye')) {
-                    mat.pbrMetallicRoughness.setBaseColorFactor(hexToRgb(eyeHex));
-                    mat.setEmissiveFactor(hexToRgb(eyeHex));
-                } else if (name.includes('body') || name.includes('skin') || name.includes('character_material')) {
-                    mat.pbrMetallicRoughness.setBaseColorFactor(hexToRgb(bodyHex));
+                    mat.pbrMetallicRoughness.setBaseColorFactor(eyeRgba);
+                    mat.setEmissiveFactor(eyeRgb);
                 }
             }
         }
@@ -124,25 +124,9 @@
             viewer.cameraOrbit = `${-rotationYDeg}deg 90deg auto`;
         };
 
-        fetch('animation_map.json')
-            .then(r => r.json())
-            .then(data => {
-                animMap = data;
-                if (pendingAnim) {
-                    const next = pendingAnim;
-                    if (next.playOnce) {
-                        window.playOnce(next.name);
-                    } else {
-                        window.updateAnimation(next.name);
-                    }
-                }
-            });
-
         function ensureGlbLoaded(animName, playOnce) {
-            const targetSrc = animMap[animName];
-            if (targetSrc && (!viewer.src || !viewer.src.endsWith(targetSrc))) {
+            if (!viewer.model) {
                 pendingAnim = { name: animName, playOnce: playOnce };
-                viewer.src = targetSrc;
                 return true;
             }
             return false;
