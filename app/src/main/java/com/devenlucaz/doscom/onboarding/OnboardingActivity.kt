@@ -29,6 +29,7 @@ import com.devenlucaz.doscom.mode.ModeManager
 import com.devenlucaz.doscom.service.DosComAccessibilityService
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.utils.BatteryOptimizationHelper
+import com.devenlucaz.doscom.utils.PermissionHelper
 
 import java.time.LocalDate
 import javax.inject.Inject
@@ -50,6 +51,7 @@ class OnboardingActivity : AppCompatActivity() {
     private val NOTIF_PERMISSION_REQUEST = 1003
     private val handler = Handler(Looper.getMainLooper())
     private var pollRunnable: Runnable? = null
+    private var activeRenderer: CompanionRenderer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,12 +61,16 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         pollRunnable?.let { handler.removeCallbacks(it) }
+        activeRenderer?.release()
+        activeRenderer = null
     }
 
     override fun onResume() {
         super.onResume()
         if (currentStep == 3 && Settings.canDrawOverlays(this)) {
             nextStep()
+        } else if (currentStep == 4) {
+            showStep(4)
         } else if (currentStep == 5 && DosComAccessibilityService.isConnected()) {
             nextStep()
         }
@@ -72,6 +78,8 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun showStep(step: Int) {
         pollRunnable?.let { handler.removeCallbacks(it) }
+        activeRenderer?.release()
+        activeRenderer = null
         val density = resources.displayMetrics.density
         val dp = { value: Int -> (value * density).toInt() }
 
@@ -130,6 +138,7 @@ class OnboardingActivity : AppCompatActivity() {
                 bottomMargin = dp(32)
             }
         }
+        activeRenderer = renderer
         layout.addView(renderer)
 
         val title = TextView(this).apply {
@@ -251,7 +260,16 @@ class OnboardingActivity : AppCompatActivity() {
                 cornerRadius = dp(12).toFloat()
             }
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:\$packageName")))
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                }
             }
         }
         layout.addView(btn)
@@ -270,32 +288,48 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun buildStep4(layout: LinearLayout, dp: (Int) -> Int) {
         val title = TextView(this).apply {
-            text = "Local Brain"
+            text = "App Awareness"
             textSize = 28f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, dp(16))
         }
         val sub1 = TextView(this).apply {
-            text = "I think completely offline."
+            text = "I think completely offline. Granting Usage Access lets me react to apps you open (music, games, camera) — works even on direct APK installs."
             setTextColor(Color.LTGRAY)
-            textSize = 16f
-            setPadding(0, 0, 0, dp(8))
+            textSize = 15f
+            setPadding(0, 0, 0, dp(24))
         }
         layout.addView(title)
         layout.addView(sub1)
 
-        val btn = Button(this).apply {
-            text = "Next"
+        val hasUsage = PermissionHelper.hasUsageAccess(this)
+        val usageBtn = Button(this).apply {
+            text = if (hasUsage) "Usage Access Granted ✓" else "Allow Usage Access"
+            isEnabled = !hasUsage
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#6200EE"))
+                setColor(Color.parseColor(if (hasUsage) "#2E7D32" else "#6200EE"))
                 cornerRadius = dp(12).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(24) }
+            ).apply { bottomMargin = dp(12) }
+            setOnClickListener {
+                PermissionHelper.openUsageAccessSettings(this@OnboardingActivity)
+            }
+        }
+        layout.addView(usageBtn)
+
+        val btn = Button(this).apply {
+            text = if (hasUsage) "Next \u2192" else "Skip / Next \u2192"
+            setTextColor(Color.LTGRAY)
+            setBackgroundColor(Color.TRANSPARENT)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             setOnClickListener {
                 nextStep()
             }
@@ -305,8 +339,8 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun buildStep5(layout: LinearLayout, dp: (Int) -> Int) {
         val title = TextView(this).apply {
-            text = "Accessibility"
-            textSize = 28f
+            text = "Accessibility (Optional)"
+            textSize = 26f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, dp(16))
@@ -314,9 +348,8 @@ class OnboardingActivity : AppCompatActivity() {
         layout.addView(title)
 
         val lines = listOf(
-            "I can notice what's on your screen.",
-            "I never record or send your screen anywhere.",
-            "I just use it to point at things."
+            "Lets me read on-screen UI labels and point directly at buttons.",
+            "Everything stays 100% on your device."
         )
         for (line in lines) {
             layout.addView(TextView(this).apply {
@@ -326,16 +359,45 @@ class OnboardingActivity : AppCompatActivity() {
             })
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val guideCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#1A1A2E"))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(2, Color.parseColor("#FFCA28"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(12) }
+            }
+            guideCard.addView(TextView(this).apply {
+                text = "Installed directly via APK?\nAndroid 13+ may say \"Restricted setting\":"
+                setTextColor(Color.parseColor("#FFCA28"))
+                setTypeface(null, Typeface.BOLD)
+                setPadding(0, 0, 0, dp(6))
+            })
+            guideCard.addView(TextView(this).apply {
+                text = "1. Tap Open Accessibility \u2192 tap DosCom first\n2. Tap Open App Info \u2192 tap \u22ee (top-right) \u2192 Allow restricted settings\n3. Return to Accessibility and enable DosCom"
+                setTextColor(Color.LTGRAY)
+                textSize = 13f
+            })
+            layout.addView(guideCard)
+        }
+
         if (Build.MANUFACTURER.equals("OPPO", true) || Build.MANUFACTURER.equals("OnePlus", true)) {
             layout.addView(TextView(this).apply {
-                text = "ColorOS / OxygenOS Fix:\nGo to Special Access \u2192 Accessibility"
+                text = "ColorOS / OxygenOS: check Special Access \u2192 Accessibility if toggled off."
                 setTextColor(Color.parseColor("#FFCA28"))
-                setPadding(0, dp(16), 0, 0)
+                textSize = 13f
+                setPadding(0, dp(12), 0, 0)
             })
         }
 
         val btn = Button(this).apply {
-            text = "Open Settings"
+            text = "Open Accessibility Settings"
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#6200EE"))
@@ -344,16 +406,45 @@ class OnboardingActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(24) }
+            ).apply { topMargin = dp(20) }
             setOnClickListener {
-                try {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                } catch (e: Exception) {
-                    startActivity(Intent(Settings.ACTION_SETTINGS))
-                }
+                PermissionHelper.openAccessibilitySettings(this@OnboardingActivity)
             }
         }
         layout.addView(btn)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val appInfoBtn = Button(this).apply {
+                text = "Open App Info (Allow Restricted)"
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#2A2A3E"))
+                    cornerRadius = dp(12).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(10) }
+                setOnClickListener {
+                    PermissionHelper.openAppInfoSettings(this@OnboardingActivity)
+                }
+            }
+            layout.addView(appInfoBtn)
+        }
+
+        val skipBtn = Button(this).apply {
+            text = "Skip (Use Screen Vision / AWAKE)"
+            setTextColor(Color.LTGRAY)
+            setBackgroundColor(Color.TRANSPARENT)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+            setOnClickListener {
+                nextStep()
+            }
+        }
+        layout.addView(skipBtn)
 
         pollRunnable = object : Runnable {
             override fun run() {
@@ -515,6 +606,7 @@ class OnboardingActivity : AppCompatActivity() {
                 bottomMargin = dp(32)
             }
         }
+        activeRenderer = renderer
         layout.addView(renderer)
 
         val mode = ModeManager.getMode(this)
@@ -541,14 +633,13 @@ class OnboardingActivity : AppCompatActivity() {
                 cornerRadius = dp(12).toFloat()
             }
             setOnClickListener {
-                lifecycleScope.launch { 
+                isEnabled = false
+                lifecycleScope.launch {
                     settingsRepo.setOnboardingComplete(true)
-                    if (this@OnboardingActivity.dataStore.data.first()[SettingsRepository.INSTALL_DATE] == null) {
-                        this@OnboardingActivity.dataStore.edit { it[SettingsRepository.INSTALL_DATE] = java.time.LocalDate.now().toString() }
-                    }
+                    settingsRepo.ensureInstallDate(LocalDate.now().toString())
+                    ServiceManager.startOverlayService(this@OnboardingActivity)
+                    finish()
                 }
-                ServiceManager.startOverlayService(this@OnboardingActivity)
-                finish()
             }
         }
         layout.addView(btn)

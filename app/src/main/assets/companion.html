@@ -41,9 +41,14 @@
 
     <script>
         const viewer = document.querySelector('#alien');
+        let animMap = {};
+        let savedBodyHex = '#0A0E1A';
+        let savedEyeHex = '#00FFFF';
+        let pendingAnim = null;
+        let activeFinishListener = null;
 
         function hexToRgb(hex) {
-            var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
             return result ? [
                 parseInt(result[1], 16) / 255.0,
                 parseInt(result[2], 16) / 255.0,
@@ -55,8 +60,8 @@
         function setColors(bodyHex, eyeHex) {
             if (!viewer.model) return;
             const materials = viewer.model.materials;
-            for (let mat of materials) {
-                let name = mat.name.toLowerCase();
+            for (const mat of materials) {
+                const name = mat.name.toLowerCase();
                 if (name.includes('eye')) {
                     mat.pbrMetallicRoughness.setBaseColorFactor(hexToRgb(eyeHex));
                     mat.setEmissiveFactor(hexToRgb(eyeHex));
@@ -66,61 +71,93 @@
             }
         }
 
-        window.applyColors = function(bodyHex, eyeHex) {
-            setColors(bodyHex, eyeHex);
-            viewer.addEventListener('load', () => setColors(bodyHex, eyeHex));
-        };
+        function clearFinishListener() {
+            if (activeFinishListener) {
+                viewer.removeEventListener('finished', activeFinishListener);
+                activeFinishListener = null;
+            }
+        }
 
-        window.updateTransforms = function(scaleX, scaleY, rotationDeg, rotationYDeg) {
-            // Apply 2D stretch/squash and wobble (Z-axis rotation)
-            viewer.style.transform = `scale(${scaleX}, ${scaleY}) rotateZ(${rotationDeg}deg)`;
-            // Orbit the camera to view the model from different sides
-            viewer.cameraOrbit = `${-rotationYDeg}deg 90deg auto`;
-        };
-
-        let animMap = {};
-        fetch('animation_map.json')
-            .then(r => r.json())
-            .then(data => { animMap = data; });
-
-        // Switch GLB source if needed for the given animation
-        function ensureGlbLoaded(animName) {
-            if (animMap[animName]) {
-                const targetSrc = animMap[animName];
-                if (!viewer.src || !viewer.src.endsWith(targetSrc)) {
-                    viewer.src = targetSrc;
+        function applyAnimationNow(animName, playOnce) {
+            clearFinishListener();
+            viewer.setAttribute('autoplay', '');
+            if (viewer.animationName !== animName) {
+                viewer.animationName = animName;
+            }
+            if (playOnce) {
+                if (viewer.currentTime !== undefined) {
+                    viewer.currentTime = 0;
+                }
+                activeFinishListener = () => {
+                    viewer.pause();
+                    clearFinishListener();
+                };
+                viewer.addEventListener('finished', activeFinishListener);
+                if (typeof viewer.play === 'function') {
+                    viewer.play({ repetitions: 1 });
+                }
+            } else {
+                if (typeof viewer.play === 'function') {
+                    viewer.play();
                 }
             }
         }
 
-        // Play animation in a loop (default behavior)
-        window.updateAnimation = function(animName) {
-            ensureGlbLoaded(animName);
-            viewer.setAttribute('autoplay', '');
-            if (viewer.animationName !== animName) {
-                viewer.animationName = animName;
+        viewer.addEventListener('load', () => {
+            setColors(savedBodyHex, savedEyeHex);
+            if (pendingAnim) {
+                const next = pendingAnim;
+                pendingAnim = null;
+                applyAnimationNow(next.name, next.playOnce);
             }
+        });
+
+        window.applyColors = function(bodyHex, eyeHex) {
+            savedBodyHex = bodyHex;
+            savedEyeHex = eyeHex;
+            setColors(bodyHex, eyeHex);
         };
 
-        // Play animation once then freeze on last frame
+        window.updateTransforms = function(scaleX, scaleY, rotationDeg, rotationYDeg, offsetYPx) {
+            const yOffset = offsetYPx || 0;
+            viewer.style.transform = `translateY(${yOffset}px) scale(${scaleX}, ${scaleY}) rotateZ(${rotationDeg}deg)`;
+            viewer.cameraOrbit = `${-rotationYDeg}deg 90deg auto`;
+        };
+
+        fetch('animation_map.json')
+            .then(r => r.json())
+            .then(data => {
+                animMap = data;
+                if (pendingAnim) {
+                    const next = pendingAnim;
+                    if (next.playOnce) {
+                        window.playOnce(next.name);
+                    } else {
+                        window.updateAnimation(next.name);
+                    }
+                }
+            });
+
+        function ensureGlbLoaded(animName, playOnce) {
+            const targetSrc = animMap[animName];
+            if (targetSrc && (!viewer.src || !viewer.src.endsWith(targetSrc))) {
+                pendingAnim = { name: animName, playOnce: playOnce };
+                viewer.src = targetSrc;
+                return true;
+            }
+            return false;
+        }
+
+        window.updateAnimation = function(animName) {
+            if (ensureGlbLoaded(animName, false)) return;
+            pendingAnim = null;
+            applyAnimationNow(animName, false);
+        };
+
         window.playOnce = function(animName) {
-            ensureGlbLoaded(animName);
-            if (viewer.animationName !== animName) {
-                viewer.animationName = animName;
-            }
-            // Restart from beginning
-            if (viewer.currentTime !== undefined) {
-                viewer.currentTime = 0;
-            }
-            viewer.setAttribute('autoplay', '');
-            
-            // Listen for the animation to finish, then pause
-            const onFinished = () => {
-                viewer.pause();
-                viewer.removeEventListener('finished', onFinished);
-            };
-            viewer.removeEventListener('finished', onFinished);
-            viewer.addEventListener('finished', onFinished);
+            if (ensureGlbLoaded(animName, true)) return;
+            pendingAnim = null;
+            applyAnimationNow(animName, true);
         };
     </script>
 </body>

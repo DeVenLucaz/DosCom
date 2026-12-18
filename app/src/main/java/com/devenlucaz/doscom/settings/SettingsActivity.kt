@@ -1,44 +1,44 @@
 package com.devenlucaz.doscom.settings
 
-import android.content.Context
-
+import android.app.Activity
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.devenlucaz.doscom.BuildConfig
 import com.devenlucaz.doscom.R
+import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.mode.CompanionMode
 import com.devenlucaz.doscom.mode.ModeManager
-
-import com.devenlucaz.doscom.brain.BrainManager
-import kotlinx.coroutines.CoroutineScope
+import com.devenlucaz.doscom.mode.TouchMode
+import com.devenlucaz.doscom.mode.TouchModeManager
+import com.devenlucaz.doscom.personality.EmotionalMemory
+import com.devenlucaz.doscom.service.ServiceManager
+import com.devenlucaz.doscom.utils.PermissionHelper
+import com.devenlucaz.doscom.utils.ScreenshotHelper
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.devenlucaz.doscom.data.dataStore
-import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
-import com.devenlucaz.doscom.data.SettingsRepository
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.flow.first
-import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class SettingsActivity : AppCompatActivity() {
@@ -46,14 +46,33 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var cardAlive: LinearLayout
     private lateinit var cardAwake: LinearLayout
     private lateinit var cardAware: LinearLayout
+    private var tvPermissionSummary: TextView? = null
+    private var btnGrantUsageAccess: Button? = null
+    private var btnGrantScreenCapture: Button? = null
+    private var btnOpenAccessibility: Button? = null
+    private var btnOpenAppInfo: Button? = null
     @Inject lateinit var settingsRepo: SettingsRepository
+
+    private val screenCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            ScreenshotHelper.onPermissionResult(result.resultCode, result.data)
+            try {
+                ServiceManager.refreshOverlayNotification(this)
+            } catch (_: Exception) {
+            }
+            Toast.makeText(this, "Screen Vision enabled!", Toast.LENGTH_SHORT).show()
+        }
+        refreshPermissionSection()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
-        // Ensure BrainManager is initialized in case we started from launcher
-        BrainManager.init(this)
+        // Ensure BrainManager is initialized without blocking UI thread
+        BrainManager.initAsync(this)
 
         // Mode Section
         cardAlive = findViewById(R.id.cardAlive)
@@ -63,6 +82,10 @@ class SettingsActivity : AppCompatActivity() {
         val renderAlive = findViewById<View>(R.id.render_cardAlive)
         val renderAwake = findViewById<View>(R.id.render_cardAwake)
         val renderAware = findViewById<View>(R.id.render_cardAware)
+
+        renderAlive?.background = createOrbDrawable(Color.WHITE)
+        renderAwake?.background = createOrbDrawable(Color.parseColor("#00B4FF"))
+        renderAware?.background = createOrbDrawable(Color.parseColor("#00FF88"))
 
         updateModeUI(ModeManager.getMode(this))
 
@@ -93,11 +116,6 @@ class SettingsActivity : AppCompatActivity() {
         val seekMascotSize = findViewById<SeekBar>(R.id.seekMascotSize)
         val seekAnimSpeed = findViewById<SeekBar>(R.id.seekAnimSpeed)
 
-        lifecycleScope.launch {
-            seekMascotSize.progress = settingsRepo.mascotScale.first()
-            seekAnimSpeed.progress = settingsRepo.animSpeed.first()
-        }
-
         seekMascotSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) lifecycleScope.launch { settingsRepo.setMascotScale(progress) }
@@ -122,32 +140,9 @@ class SettingsActivity : AppCompatActivity() {
         sleepAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerSleepTimer.adapter = sleepAdapter
 
-
-
         val ghostAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, arrayOf("Interactive", "Semi-Ghost", "Full Ghost"))
         ghostAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerGhostMode.adapter = ghostAdapter
-
-        spinnerSleepTimer.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                lifecycleScope.launch { settingsRepo.setSleepTimer(position) }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-
-
-
-        spinnerGhostMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                lifecycleScope.launch { settingsRepo.setGhostMode(position) }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-
-        lifecycleScope.launch {
-            spinnerSleepTimer.setSelection(settingsRepo.sleepTimer.first())
-            spinnerGhostMode.setSelection(settingsRepo.ghostMode.first())
-        }
 
         // Personality Section
         val spinnerMonth = findViewById<Spinner>(R.id.spinnerBirthMonth)
@@ -155,46 +150,73 @@ class SettingsActivity : AppCompatActivity() {
         val btnResetBrain = findViewById<Button>(R.id.btnResetBrain)
         val tvInstallDate = findViewById<TextView>(R.id.tvInstallDate)
 
-        val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        val months = arrayOf("Not Set", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         val monthAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, months)
         monthAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerMonth.adapter = monthAdapter
 
-        val days = (1..31).map { it.toString() }.toTypedArray()
+        val days = (listOf("—") + (1..31).map { it.toString() }).toTypedArray()
         val dayAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, days)
         dayAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerDay.adapter = dayAdapter
 
-        val itemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        var spinnersReady = false
+
+        spinnerSleepTimer.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!spinnersReady) return
+                lifecycleScope.launch { settingsRepo.setSleepTimer(position) }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        spinnerGhostMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!spinnersReady) return
+                lifecycleScope.launch { settingsRepo.setGhostMode(position) }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        val birthdaySelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!spinnersReady) return
                 val m = spinnerMonth.selectedItemPosition
                 val d = spinnerDay.selectedItemPosition
                 lifecycleScope.launch {
-                    this@SettingsActivity.dataStore.edit {
-                        it[SettingsRepository.BIRTHDAY_MONTH] = m
-                        it[SettingsRepository.BIRTHDAY_DAY] = d
-                    }
+                    settingsRepo.setBirthday(m, d)
                 }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-        spinnerMonth.onItemSelectedListener = itemSelectedListener
-        spinnerDay.onItemSelectedListener = itemSelectedListener
+        spinnerMonth.onItemSelectedListener = birthdaySelectedListener
+        spinnerDay.onItemSelectedListener = birthdaySelectedListener
 
         lifecycleScope.launch {
-            val savedMonth = this@SettingsActivity.dataStore.data.first()[SettingsRepository.BIRTHDAY_MONTH] ?: 0
-            val savedDay = this@SettingsActivity.dataStore.data.first()[SettingsRepository.BIRTHDAY_DAY] ?: 0
-            spinnerMonth.setSelection(savedMonth)
-            spinnerDay.setSelection(savedDay)
+            seekMascotSize.progress = settingsRepo.mascotScale.first()
+            seekAnimSpeed.progress = settingsRepo.animSpeed.first()
 
-            val installDateStr = this@SettingsActivity.dataStore.data.first()[SettingsRepository.INSTALL_DATE]
-            if (installDateStr == null) {
-                val dateStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
-                this@SettingsActivity.dataStore.edit { it[SettingsRepository.INSTALL_DATE] = dateStr }
-                tvInstallDate.text = "DosCom has been with you since $dateStr"
+            val sleepPos = settingsRepo.sleepTimer.first().coerceIn(0, 3)
+            val ghostPos = settingsRepo.ghostMode.first().coerceIn(0, 2)
+            val savedMonth = settingsRepo.birthdayMonth.first().coerceIn(0, 12)
+            val savedDay = settingsRepo.birthdayDay.first().coerceIn(0, 31)
+
+            spinnerSleepTimer.setSelection(sleepPos, false)
+            spinnerGhostMode.setSelection(ghostPos, false)
+            spinnerMonth.setSelection(savedMonth, false)
+            spinnerDay.setSelection(savedDay, false)
+
+            spinnersReady = true
+
+            val existingInstallDate = settingsRepo.installDate.first()
+            val displayDate = if (existingInstallDate == null) {
+                val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                settingsRepo.ensureInstallDate(dateStr)
+                dateStr
             } else {
-                tvInstallDate.text = "DosCom has been with you since $installDateStr"
+                existingInstallDate
             }
+            tvInstallDate.text = "DosCom has been with you since $displayDate"
         }
 
         btnResetBrain.setOnClickListener {
@@ -202,24 +224,70 @@ class SettingsActivity : AppCompatActivity() {
                 .setTitle("Reset Brain?")
                 .setMessage("This will erase all of DosCom's memories and learned behaviors. Are you sure?")
                 .setPositiveButton("Reset") { _, _ ->
-                    BrainManager.brain.reset(this)
-                    Toast.makeText(this, "Brain Reset Successfully!", Toast.LENGTH_SHORT).show()
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) {
+                            BrainManager.brain.reset(this@SettingsActivity)
+                        }
+                        Toast.makeText(this@SettingsActivity, "Brain Reset Successfully!", Toast.LENGTH_SHORT).show()
+                    }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
         }
 
+        // Permissions Section
+        tvPermissionSummary = findViewById(R.id.tvPermissionSummary)
+        btnGrantUsageAccess = findViewById(R.id.btnGrantUsageAccess)
+        btnGrantScreenCapture = findViewById(R.id.btnGrantScreenCapture)
+        btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
+        btnOpenAppInfo = findViewById(R.id.btnOpenAppInfo)
+
+        btnGrantUsageAccess?.setOnClickListener {
+            PermissionHelper.openUsageAccessSettings(this)
+        }
+        btnGrantScreenCapture?.setOnClickListener {
+            ScreenshotHelper.createScreenCaptureIntent(this)?.let { intent ->
+                screenCaptureLauncher.launch(intent)
+            }
+        }
+        btnOpenAccessibility?.setOnClickListener {
+            PermissionHelper.openAccessibilitySettings(this)
+        }
+        btnOpenAppInfo?.setOnClickListener {
+            PermissionHelper.openAppInfoSettings(this)
+        }
+        refreshPermissionSection()
+
         // About Section
         val tvVersion = findViewById<TextView>(R.id.tvVersion)
         val btnResetAll = findViewById<Button>(R.id.btnResetAll)
 
-        tvVersion.text = "Version 2.0.0"
+        tvVersion.text = "Version ${BuildConfig.VERSION_NAME}"
 
         btnResetAll.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Reset All Settings?")
                 .setMessage("Are you sure you want to revert to default settings?")
-                .setPositiveButton("Reset") { _, _ -> Toast.makeText(this, "Settings Reset!", Toast.LENGTH_SHORT).show() }
+                .setPositiveButton("Reset") { _, _ ->
+                    lifecycleScope.launch {
+                        spinnersReady = false
+                        settingsRepo.resetAllSettings()
+                        EmotionalMemory.reset(this@SettingsActivity)
+                        ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
+                        TouchModeManager.setMode(this@SettingsActivity, TouchMode.INTERACTIVE)
+
+                        updateModeUI(CompanionMode.ALIVE)
+                        seekMascotSize.progress = 7
+                        seekAnimSpeed.progress = 2
+                        spinnerSleepTimer.setSelection(1, false)
+                        spinnerGhostMode.setSelection(0, false)
+                        spinnerMonth.setSelection(0, false)
+                        spinnerDay.setSelection(0, false)
+                        spinnersReady = true
+
+                        Toast.makeText(this@SettingsActivity, "Settings Reset!", Toast.LENGTH_SHORT).show()
+                    }
+                }
                 .setNegativeButton("Cancel", null)
                 .show()
         }
@@ -247,5 +315,53 @@ class SettingsActivity : AppCompatActivity() {
             drawable.setStroke(4, borderColor)
         }
         return drawable
+    }
+
+    private fun createOrbDrawable(fillColor: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fillColor)
+            setStroke(3, Color.parseColor("#66FFFFFF"))
+        }
+    }
+
+    private fun refreshPermissionSection() {
+        val hasUsage = PermissionHelper.hasUsageAccess(this)
+        val hasCapture = ScreenshotHelper.hasPermission()
+        val hasA11y = PermissionHelper.isAccessibilityGranted()
+
+        tvPermissionSummary?.text = buildString {
+            appendLine("App Awareness (Usage Access): ${if (hasUsage) "Granted ✓" else "Off"}")
+            appendLine("Screen Vision (OCR Capture): ${if (hasCapture) "Active ✓" else "Off"}")
+            append("Accessibility Pointing: ${if (hasA11y) "Connected ✓" else "Off"}")
+            if (!hasA11y && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                append("\nTip: If blocked as Restricted setting, open Accessibility once, then tap Allow Restricted Settings below → ⋮ → Allow restricted settings.")
+            }
+        }
+
+        btnGrantUsageAccess?.apply {
+            text = if (hasUsage) "App Awareness Granted ✓" else "Allow App Awareness (Usage Access)"
+            isEnabled = !hasUsage
+        }
+        btnGrantScreenCapture?.apply {
+            text = if (hasCapture) "Screen Vision Active ✓" else "Enable Screen Vision (OCR)"
+            isEnabled = !hasCapture
+        }
+        btnOpenAccessibility?.apply {
+            text = if (hasA11y) "Accessibility Connected ✓" else "Open Accessibility Settings"
+        }
+        btnOpenAppInfo?.visibility = if (!hasA11y && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::cardAlive.isInitialized) {
+            updateModeUI(ModeManager.getMode(this))
+        }
+        refreshPermissionSection()
     }
 }

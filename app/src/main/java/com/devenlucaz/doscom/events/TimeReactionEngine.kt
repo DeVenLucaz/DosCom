@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import android.database.ContentObserver
 import android.provider.MediaStore
@@ -30,6 +31,8 @@ class TimeReactionEngine(
     
     private var lastShakeTime = 0L
     private var keyboardView: View? = null
+    private var keyboardLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+    private var wasKeyboardOpen = false
 
     private val ringerObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
@@ -68,7 +71,7 @@ class TimeReactionEngine(
         )
 
         val unlockFilter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
-        context.registerReceiver(unlockReceiver, unlockFilter)
+        ContextCompat.registerReceiver(context, unlockReceiver, unlockFilter, ContextCompat.RECEIVER_EXPORTED)
         
         checkTime()
         checkRingerMode()
@@ -77,13 +80,19 @@ class TimeReactionEngine(
     }
 
     fun stop() {
+        handler.removeCallbacksAndMessages(null)
         sensorManager.unregisterListener(this)
-        context.contentResolver.unregisterContentObserver(ringerObserver)
-        context.contentResolver.unregisterContentObserver(screenshotObserver)
-        try { context.unregisterReceiver(unlockReceiver) } catch (e: Exception) {}
-        if (keyboardView != null) {
-            try { windowManager.removeView(keyboardView) } catch (e: Exception) {}
+        try { context.contentResolver.unregisterContentObserver(ringerObserver) } catch (_: Exception) {}
+        try { context.contentResolver.unregisterContentObserver(screenshotObserver) } catch (_: Exception) {}
+        try { context.unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
+        keyboardView?.let { kv ->
+            keyboardLayoutListener?.let { listener ->
+                try { kv.viewTreeObserver.removeOnGlobalLayoutListener(listener) } catch (_: Exception) {}
+            }
+            try { windowManager.removeView(kv) } catch (_: Exception) {}
         }
+        keyboardView = null
+        keyboardLayoutListener = null
     }
 
     private fun checkTime() {
@@ -91,18 +100,18 @@ class TimeReactionEngine(
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         if (hour in 5..6) {
             engine.targetState.eyesHalf = true
-            engine.targetState.mouthExpression = 2 
+            engine.targetState.mouthExpression = 2
         } else if (hour < 5) {
-            engine.targetState.bodyOffsetY = 10f 
+            engine.targetState.bodyOffsetY = 10f
         }
     }
 
     private fun checkRingerMode() {
-        val mode = audioManager.ringerMode
-        if (mode == AudioManager.RINGER_MODE_SILENT) {
-            engine.animSpeedMultiplier = 0.5f
+        val isSilent = audioManager.ringerMode == AudioManager.RINGER_MODE_SILENT
+        if (context is com.devenlucaz.doscom.service.CompanionOverlayService) {
+            context.setSilentMode(isSilent)
         } else {
-            engine.animSpeedMultiplier = 1.0f
+            engine.animSpeedMultiplier = if (isSilent) 0.5f else 1.0f
         }
     }
 
@@ -113,23 +122,32 @@ class TimeReactionEngine(
         ) != 0
         if (isAirplaneMode) {
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PILOT_HAT
-            engine.targetState.leftArmAngle = -90f
-            engine.targetState.rightArmAngle = 90f
+            engine.targetState.animationName = "Holding_A"
+            engine.targetState.animationPlayOnce = false
         }
     }
 
     private fun checkBirthdays() {
+        val service = context as? com.devenlucaz.doscom.service.CompanionOverlayService
+        val bubbleX = service?.getOverlayX() ?: 0
+        val bubbleY = service?.getOverlayY() ?: 0
+
         if (com.devenlucaz.doscom.systems.BirthdaySystem.isUserBirthday(context)) {
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PARTY_HAT
-            
+            engine.targetState.animationName = "Cheering"
+            engine.targetState.animationPlayOnce = true
+            handler.postDelayed({
+                engine.targetState.animationName = "Idle_A"
+                engine.targetState.animationPlayOnce = false
+            }, 3500)
+
             when (com.devenlucaz.doscom.systems.BirthdaySystem.getBirthdayDayPhase()) {
                 com.devenlucaz.doscom.systems.BirthdayPhase.MIDNIGHT_UNLOCK -> {
-                    if (context is com.devenlucaz.doscom.service.CompanionOverlayService) {
-                        context.showSpeechBubble("🎂", 0, 0)
-                    }
+                    service?.showSpeechBubble("🎂", bubbleX, bubbleY)
                 }
                 com.devenlucaz.doscom.systems.BirthdayPhase.MORNING -> {
                     engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.GIFT_BOX
+                    service?.showSpeechBubble("Happy Birthday! 🎁", bubbleX, bubbleY)
                     handler.postDelayed({
                         if (engine.targetState.activeProp == com.devenlucaz.doscom.character.PropType.GIFT_BOX) {
                             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PARTY_HAT
@@ -138,24 +156,27 @@ class TimeReactionEngine(
                 }
                 com.devenlucaz.doscom.systems.BirthdayPhase.AFTERNOON -> {
                     engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.TINY_CAKE
+                    service?.showSpeechBubble("Cake time! 🎂", bubbleX, bubbleY)
                     handler.postDelayed({
                         if (engine.targetState.activeProp == com.devenlucaz.doscom.character.PropType.TINY_CAKE) {
                             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PARTY_HAT
-                            engine.targetState.mouthExpression = 0
                         }
                     }, 5000)
                 }
                 com.devenlucaz.doscom.systems.BirthdayPhase.EVENING -> {
                     engine.targetState.bodyRotation = 10f
-                    if (context is com.devenlucaz.doscom.service.CompanionOverlayService) {
-                        context.showSpeechBubble("♥", 0, 0)
-                    }
+                    service?.showSpeechBubble("♥", bubbleX, bubbleY)
                 }
             }
-        } else if (com.devenlucaz.doscom.systems.BirthdaySystem.isDosCombBirthday(context)) {
+        } else if (com.devenlucaz.doscom.systems.BirthdaySystem.isDosComBirthday(context)) {
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.TINY_CAKE
-            engine.targetState.scaleX = 1.2f
-            handler.postDelayed({ engine.targetState.scaleX = 1.0f }, 3000)
+            engine.targetState.animationName = "Cheering"
+            engine.targetState.animationPlayOnce = true
+            service?.showSpeechBubble("It's my birthday! 🎂", bubbleX, bubbleY)
+            handler.postDelayed({
+                engine.targetState.animationName = "Idle_A"
+                engine.targetState.animationPlayOnce = false
+            }, 3500)
         }
     }
 
@@ -163,55 +184,70 @@ class TimeReactionEngine(
         val mode = com.devenlucaz.doscom.mode.ModeManager.getMode(context)
         if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE) return
 
-        engine.targetState.leftArmAngle = -160f
-        engine.targetState.rightArmAngle = -160f
-        engine.targetState.mouthExpression = 1
-        engine.targetState.eyesWide = true
-        
-        if (mode == com.devenlucaz.doscom.mode.CompanionMode.AWARE && context is com.devenlucaz.doscom.service.CompanionOverlayService) {
-            context.showSpeechBubble("Caught in 4K! 📸", 0, 0) {}
+        engine.targetState.animationName = "Waving"
+        engine.targetState.animationPlayOnce = true
+
+        if (mode == com.devenlucaz.doscom.mode.CompanionMode.AWARE &&
+            context is com.devenlucaz.doscom.service.CompanionOverlayService
+        ) {
+            context.showSpeechBubble("Caught in 4K! 📸", context.getOverlayX(), context.getOverlayY())
         }
-        
+
         handler.postDelayed({
-            engine.targetState.leftArmAngle = 0f
-            engine.targetState.rightArmAngle = 0f
-            engine.targetState.mouthExpression = 0
-            engine.targetState.eyesWide = false
-        }, 2000)
+            if (engine.targetState.animationName == "Waving") {
+                engine.targetState.animationName = "Idle_A"
+                engine.targetState.animationPlayOnce = false
+            }
+        }, 2500)
     }
 
     private fun setupKeyboardDetector() {
-        keyboardView = View(context)
+        val detectorView = View(context)
+        keyboardView = detectorView
         val params = WindowManager.LayoutParams(
-            1, 1,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
-            PixelFormat.TRANSPARENT
-        )
+            0,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = android.view.Gravity.END or android.view.Gravity.TOP
+        }
         try {
-            windowManager.addView(keyboardView, params)
-            keyboardView?.viewTreeObserver?.addOnGlobalLayoutListener {
-                val heightDiff = keyboardView!!.rootView.height - keyboardView!!.height
+            windowManager.addView(detectorView, params)
+            val rect = android.graphics.Rect()
+            val listener = ViewTreeObserver.OnGlobalLayoutListener {
+                val kv = keyboardView ?: return@OnGlobalLayoutListener
+                kv.getWindowVisibleDisplayFrame(rect)
+                val screenH = com.devenlucaz.doscom.utils.ScreenMetrics.getScreenHeight(context)
+                val heightDiff = screenH - rect.bottom
+                val isOpen = heightDiff > 150 * context.resources.displayMetrics.density
+                if (isOpen == wasKeyboardOpen) return@OnGlobalLayoutListener
+                wasKeyboardOpen = isOpen
+
                 val mode = com.devenlucaz.doscom.mode.ModeManager.getMode(context)
-                
-                if (heightDiff > 150 * context.resources.displayMetrics.density) {
-                    if (mode != com.devenlucaz.doscom.mode.CompanionMode.ALIVE) {
-                        engine.targetState.bodyOffsetY = -30f
-                        engine.targetState.animationName = "Sit_Floor_Idle"
-                        engine.targetState.animationPlayOnce = false
-                        
-                        // We could trigger a screenshot and LLM check here for AWARE mode in the future.
-                    }
+                if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE) return@OnGlobalLayoutListener
+
+                if (isOpen) {
+                    engine.targetState.bodyOffsetY = -24f
+                    engine.targetState.animationName = "Sit_Floor_Idle"
+                    engine.targetState.animationPlayOnce = false
                 } else {
-                    if (mode != com.devenlucaz.doscom.mode.CompanionMode.ALIVE) {
-                        engine.targetState.bodyOffsetY = 0f
-                        if (engine.targetState.animationName == "Sit_Floor_Idle") {
-                            engine.targetState.animationName = "Idle_A"
-                        }
+                    engine.targetState.bodyOffsetY = 0f
+                    if (engine.targetState.animationName == "Sit_Floor_Idle") {
+                        engine.targetState.animationName = "Idle_A"
+                        engine.targetState.animationPlayOnce = false
                     }
                 }
             }
-        } catch (e: Exception) {}
+            keyboardLayoutListener = listener
+            detectorView.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent?) {

@@ -13,9 +13,10 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
-import com.devenlucaz.doscom.personality.EmotionalMemory
-import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.animation.RoutineEngine
 import com.devenlucaz.doscom.brain.BrainInput
+import com.devenlucaz.doscom.personality.EmotionalMemory
+import kotlin.math.max
 
 class ReactionBox(
     private val context: Context,
@@ -36,14 +37,14 @@ class ReactionBox(
             gravity = Gravity.CENTER
             setPadding(16, 16, 16, 16)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#991A1A2E")) // Glass style
+                setColor(Color.parseColor("#991A1A2E"))
                 cornerRadius = 32f
                 setStroke(2, Color.parseColor("#40FFFFFF"))
             }
         }
 
         val reactions = listOf("♥", "😄", "👍", "😤", "💬")
-        
+
         for (r in reactions) {
             val btn = Button(context).apply {
                 text = r
@@ -64,6 +65,7 @@ class ReactionBox(
             layout.addView(btn)
         }
 
+        val safeY = if (dosComY > 220) max(0, dosComY - 180) else dosComY + 180
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -75,7 +77,7 @@ class ReactionBox(
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 0
-            y = dosComY - 200
+            y = safeY
         }
 
         layout.setOnTouchListener { _, event ->
@@ -87,18 +89,18 @@ class ReactionBox(
             }
         }
 
-        windowManager.addView(layout, params)
-        view = layout
-
-        handler.postDelayed(dismissRunnable, 5000)
+        try {
+            windowManager.addView(layout, params)
+            view = layout
+            handler.postDelayed(dismissRunnable, 5000)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     private fun handleReaction(reaction: String) {
         try {
-            android.widget.Toast.makeText(context, "Clicked: $reaction", android.widget.Toast.LENGTH_SHORT).show()
-            
-            val inputs = BrainInput.buildInputs(context)
-            val targetOutputs = IntArray(7) 
+            BrainInput.recordInteraction()
 
             if (reaction == "💬") {
                 dismiss()
@@ -108,18 +110,16 @@ class ReactionBox(
 
             if (reaction == "😤") {
                 EmotionalMemory.recordNegative(context)
-                BrainManager.brain.learn(inputs, targetOutputs, reward = -0.5f)
+                RoutineEngine.reinforceLastInteraction(context, reward = -0.5f)
                 onReactedNegative()
             } else {
                 EmotionalMemory.recordPositive(context)
-                BrainManager.brain.learn(inputs, targetOutputs, reward = 1.0f)
+                RoutineEngine.reinforceLastInteraction(context, reward = 1.0f)
                 onReactedPositive()
             }
-            
-            BrainManager.brain.save(context)
+
             dismiss()
         } catch (e: Exception) {
-            android.widget.Toast.makeText(context, "Error: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
             e.printStackTrace()
             dismiss()
         }

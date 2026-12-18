@@ -222,22 +222,20 @@ class ChatInputOverlay(
     }
 
     private fun handleReaction(reaction: String) {
-        val inputs = BrainInput.buildInputs(context)
-        val targetOutputs = IntArray(7) 
+        BrainInput.recordInteraction()
 
         val intent = android.content.Intent("com.devenlucaz.doscom.REACTION")
         if (reaction == "😤") {
             EmotionalMemory.recordNegative(context)
-            BrainManager.brain.learn(inputs, targetOutputs, reward = -0.5f)
+            com.devenlucaz.doscom.animation.RoutineEngine.reinforceLastInteraction(context, reward = -0.5f)
             intent.putExtra("reactionType", "negative")
         } else {
             EmotionalMemory.recordPositive(context)
-            BrainManager.brain.learn(inputs, targetOutputs, reward = 1.0f)
+            com.devenlucaz.doscom.animation.RoutineEngine.reinforceLastInteraction(context, reward = 1.0f)
             intent.putExtra("reactionType", "positive")
         }
-        BrainManager.brain.save(context)
         androidx.localbroadcastmanager.content.LocalBroadcastManager.getInstance(context).sendBroadcast(intent)
-        
+
         dismiss(submitted = false)
     }
 

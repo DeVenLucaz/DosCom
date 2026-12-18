@@ -8,9 +8,21 @@ import java.util.Calendar
 
 object BrainInput {
     // Live data pushed by other systems
-    var lastInteractionTimeMs: Long = System.currentTimeMillis()
-    var lastDragVelocity: Float = 0f
-    var lastVisualTextDetected: Boolean = false
+    @Volatile var lastInteractionTimeMs: Long = System.currentTimeMillis()
+    @Volatile var lastDragVelocity: Float = 0f
+    @Volatile var lastVisualTextDetected: Boolean = false
+
+    fun recordInteraction() {
+        lastInteractionTimeMs = System.currentTimeMillis()
+    }
+
+    fun recordDragVelocity(pxPerSec: Float) {
+        lastDragVelocity = pxPerSec.coerceAtLeast(0f)
+    }
+
+    fun recordVisualDetection(detected: Boolean) {
+        lastVisualTextDetected = detected
+    }
 
     fun buildInputs(context: Context): FloatArray {
         val inputs = FloatArray(17)

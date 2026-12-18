@@ -2,6 +2,7 @@ package com.devenlucaz.doscom.ai
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.devenlucaz.doscom.brain.BrainInput
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -32,11 +33,13 @@ object LocalVisionEngine {
                         if (box != null) {
                             val xPercent = box.centerX() / screenshot.width.toFloat()
                             val yPercent = box.centerY() / screenshot.height.toFloat()
+                            BrainInput.recordVisualDetection(true)
                             return VisionResponse(true, xPercent, yPercent, "Found matching text locally.", line.text)
                         }
                     }
                 }
             }
+            BrainInput.recordVisualDetection(false)
             return VisionResponse(false, 0f, 0f, "Could not find text '$query' on screen.")
         } catch (e: Exception) {
             Log.e(TAG, "Local vision failed", e)

@@ -1,24 +1,39 @@
 package com.devenlucaz.doscom
 
 import android.app.Application
-import android.content.Context
-import android.util.Log
-
+import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.data.SettingsRepository
+import com.devenlucaz.doscom.mode.ModeManager
+import com.devenlucaz.doscom.mode.TouchModeManager
+import com.devenlucaz.doscom.personality.EmotionalMemory
+import com.devenlucaz.doscom.systems.BirthdaySystem
 import dagger.hilt.android.HiltAndroidApp
-import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
 
 @HiltAndroidApp
 class DosComApplication : Application() {
-    @Inject lateinit var settingsRepo: com.devenlucaz.doscom.data.SettingsRepository
+    @Inject lateinit var settingsRepo: SettingsRepository
 
     override fun onCreate() {
         super.onCreate()
-        
+
+        ModeManager.warmup(this)
+        TouchModeManager.warmup(this)
+        EmotionalMemory.warmup(this)
+        BirthdaySystem.warmup(this)
+        BrainManager.initAsync(this)
+
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
-            runBlocking {
-                settingsRepo.setLastCrash(true)
+            try {
+                runBlocking {
+                    withTimeoutOrNull(800L) {
+                        settingsRepo.setLastCrash(true)
+                    }
+                }
+            } catch (_: Exception) {
             }
             defaultHandler?.uncaughtException(thread, e)
         }

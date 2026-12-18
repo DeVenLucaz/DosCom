@@ -1,30 +1,55 @@
 package com.devenlucaz.doscom.mode
 
 import android.content.Context
-
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
 import androidx.datastore.preferences.core.edit
-import com.devenlucaz.doscom.data.dataStore
 import com.devenlucaz.doscom.data.SettingsRepository
+import com.devenlucaz.doscom.data.dataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 object ModeManager {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun getMode(context: Context): CompanionMode {
-        val modeString = runBlocking { context.dataStore.data.first()[SettingsRepository.COMPANION_MODE] ?: CompanionMode.ALIVE.name }
-        return try {
-            CompanionMode.valueOf(modeString ?: CompanionMode.ALIVE.name)
-        } catch (e: IllegalArgumentException) {
-            CompanionMode.ALIVE
+    @Volatile
+    private var cachedMode: CompanionMode? = null
+
+    @Volatile
+    private var observerStarted = false
+
+    fun warmup(context: Context) {
+        val appContext = context.applicationContext
+        if (observerStarted) return
+        synchronized(this) {
+            if (observerStarted) return
+            observerStarted = true
+            scope.launch {
+                appContext.dataStore.data.collect { prefs ->
+                    val modeString = prefs[SettingsRepository.COMPANION_MODE] ?: CompanionMode.ALIVE.name
+                    cachedMode = parseMode(modeString)
+                }
+            }
         }
     }
 
+    fun getMode(context: Context): CompanionMode {
+        cachedMode?.let { return it }
+        val appContext = context.applicationContext
+        warmup(appContext)
+        val modeString = runBlocking(Dispatchers.IO) {
+            appContext.dataStore.data.first()[SettingsRepository.COMPANION_MODE] ?: CompanionMode.ALIVE.name
+        }
+        return parseMode(modeString).also { cachedMode = it }
+    }
+
     fun setMode(context: Context, mode: CompanionMode) {
-        GlobalScope.launch(Dispatchers.IO) {
-            context.dataStore.edit { it[SettingsRepository.COMPANION_MODE] = mode.name }
+        val appContext = context.applicationContext
+        cachedMode = mode
+        scope.launch {
+            appContext.dataStore.edit { it[SettingsRepository.COMPANION_MODE] = mode.name }
         }
     }
 
@@ -37,5 +62,13 @@ object ModeManager {
         }
         setMode(context, newMode)
         return newMode
+    }
+
+    private fun parseMode(modeString: String?): CompanionMode {
+        return try {
+            CompanionMode.valueOf(modeString ?: CompanionMode.ALIVE.name)
+        } catch (_: IllegalArgumentException) {
+            CompanionMode.ALIVE
+        }
     }
 }

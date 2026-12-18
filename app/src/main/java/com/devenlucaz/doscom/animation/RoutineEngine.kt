@@ -5,16 +5,22 @@ import android.os.Handler
 import android.os.Looper
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
-import kotlinx.coroutines.*
 
 object RoutineEngine {
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    
-    // Track the last activity for negative reinforcement on user interruption
-    private var lastInputs: FloatArray? = null
-    private var lastTargetOutputs: IntArray? = null
+
+    @Volatile private var isActivityRunning = false
+    @Volatile private var pendingRewardInputs: FloatArray? = null
+    @Volatile private var pendingRewardOutputs: IntArray? = null
+    @Volatile private var lastExecutedInputs: FloatArray? = null
+    @Volatile private var lastExecutedOutputs: IntArray? = null
 
     // Animation clusters mapped to brain outputs 0-14
     private val chillAnimations = listOf(
@@ -25,7 +31,7 @@ object RoutineEngine {
         "Waving",         // 4
         "Cheering"        // 5
     )
-    
+
     private val workAnimations = listOf(
         "Working_A",      // 6
         "Working_B",      // 7
@@ -33,115 +39,154 @@ object RoutineEngine {
         "Hammering",      // 9
         "Digging"         // 10
     )
-    
+
     private val magicAnimations = listOf(
-        "Ranged_Magic_Spellcasting", // 11
-        "Throw",                     // 12
+        "Ranged_Magic_Spellcasting",    // 11
+        "Throw",                        // 12
         "Melee_Unarmed_Attack_Punch_A", // 13
-        "Dodge_Backward"             // 14
+        "Dodge_Backward"                // 14
     )
 
-    /**
-     * Called when the user taps/drags the character.
-     * If an activity was active, this aborts it, sends negative reward, and returns true.
-     * Returns false if the character was just idling/wandering.
-     */
-    fun interruptCurrentActivity(context: Context, wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine): Boolean {
-        val inputs = lastInputs ?: return false
-        val targets = lastTargetOutputs ?: return false
-        
-        // 1. Punish the brain for this activity in the background
+    fun reinforceLastInteraction(context: Context, reward: Float) {
+        val appContext = context.applicationContext
+        val cachedInputs = lastExecutedInputs?.clone()
+        val cachedOutputs = lastExecutedOutputs?.clone()
         scope.launch {
-            BrainManager.brain.learn(inputs, targets, reward = -0.5f)
-            BrainManager.brain.save(context)
+            BrainManager.init(appContext)
+            val inputs = cachedInputs ?: BrainInput.buildInputs(appContext)
+            val targets = cachedOutputs ?: BrainManager.brain.think(inputs)
+            BrainManager.brain.learn(inputs, targets, reward = reward)
+            BrainManager.brain.save(appContext)
         }
-        lastInputs = null
-        lastTargetOutputs = null
-        
-        // 2. Abort all pending animations for this activity sequence
+    }
+
+    /**
+     * Called when the user taps/drags/reacts to the character.
+     * Aborts any running routine sequence, cancels pending wander, sends negative reward if
+     * interrupted within the reinforcement window, and returns true if an activity was active.
+     */
+    fun interruptCurrentActivity(
+        context: Context,
+        wanderEngine: WanderEngine,
+        idleEngine: IdleAnimationEngine,
+        scheduleNext: Boolean = true
+    ): Boolean {
+        val wasRunning = isActivityRunning
+        isActivityRunning = false
         handler.removeCallbacksAndMessages(null)
-        
-        // 3. Immediately return to idle
-        idleThenWander(wanderEngine, idleEngine)
-        
+        wanderEngine.cancelWander()
+
+        val inputs = pendingRewardInputs
+        val targets = pendingRewardOutputs
+        pendingRewardInputs = null
+        pendingRewardOutputs = null
+
+        if (inputs != null && targets != null) {
+            val appContext = context.applicationContext
+            scope.launch {
+                BrainManager.init(appContext)
+                BrainManager.brain.learn(inputs, targets, reward = -0.5f)
+                BrainManager.brain.save(appContext)
+            }
+        }
+
+        if (!wasRunning) return false
+
+        if (scheduleNext) {
+            idleThenWander(wanderEngine, idleEngine)
+        } else {
+            setAnim(idleEngine, "Idle_A", false)
+        }
         return true
     }
 
+    fun stopAll() {
+        isActivityRunning = false
+        pendingRewardInputs = null
+        pendingRewardOutputs = null
+        handler.removeCallbacksAndMessages(null)
+    }
+
     fun chooseNextActivity(context: Context, wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine) {
+        handler.removeCallbacksAndMessages(null)
         if (idleEngine.isSleeping) {
+            isActivityRunning = false
             handler.postDelayed({ chooseNextActivity(context, wanderEngine, idleEngine) }, 30000)
             return
         }
-        
+
+        val appContext = context.applicationContext
         scope.launch {
-            val inputs = BrainInput.buildInputs(context)
+            BrainManager.init(appContext)
+            val inputs = BrainInput.buildInputs(appContext)
             val decisions = BrainManager.brain.think(inputs)
             val confidence = BrainManager.brain.lastConfidence
-            
+
             withContext(Dispatchers.Main) {
+                if (idleEngine.isSleeping) return@withContext
+
                 val useBrain = confidence > 15f
-                
-                val category: Int
-                if (useBrain) {
-                    val roll = kotlin.random.Random.nextFloat()
-                    category = when {
+                val category = if (useBrain) {
+                    val roll = Random.nextFloat()
+                    when {
                         roll < 0.5f -> 0  // 50% chill
                         roll < 0.8f -> 1  // 30% work
                         else -> 2         // 20% magic
                     }
                 } else {
-                    category = kotlin.random.Random.nextInt(3)
+                    Random.nextInt(3)
                 }
-                
-                var animId: Int
-                var chosenAnimation: String
-                var clusterId: Int
-                
+
+                val animId: Int
+                val chosenAnimation: String
+                val clusterId: Int
+
                 when (category) {
                     0 -> {
-                        animId = if (useBrain) decisions[0] else kotlin.random.Random.nextInt(6)
-                        chosenAnimation = chillAnimations[animId.coerceIn(0, 5)]
+                        animId = if (useBrain) decisions[0].coerceIn(0, 5) else Random.nextInt(6)
+                        chosenAnimation = chillAnimations[animId]
                         clusterId = 0
                     }
                     1 -> {
-                        animId = if (useBrain) (decisions[1] - 6) else kotlin.random.Random.nextInt(5)
-                        chosenAnimation = workAnimations[animId.coerceIn(0, 4)]
+                        animId = if (useBrain) (decisions[1] - 6).coerceIn(0, 4) else Random.nextInt(5)
+                        chosenAnimation = workAnimations[animId]
                         clusterId = 1
                     }
                     else -> {
-                        animId = if (useBrain) (decisions[2] - 11) else kotlin.random.Random.nextInt(4)
-                        chosenAnimation = magicAnimations[animId.coerceIn(0, 3)]
+                        animId = if (useBrain) (decisions[2] - 11).coerceIn(0, 3) else Random.nextInt(4)
+                        chosenAnimation = magicAnimations[animId]
                         clusterId = 2
                     }
                 }
 
-                // Store for potential negative reinforcement
                 val targetOutputs = intArrayOf(
-                    if (clusterId == 0) animId else 0,
-                    if (clusterId == 1) animId + 6 else 6,
-                    if (clusterId == 2) animId + 11 else 11
+                    if (clusterId == 0) animId else -1,
+                    if (clusterId == 1) animId + 6 else -1,
+                    if (clusterId == 2) animId + 11 else -1
                 )
-                lastInputs = inputs.clone()
-                lastTargetOutputs = targetOutputs.clone()
+                lastExecutedInputs = inputs.clone()
+                lastExecutedOutputs = targetOutputs.clone()
+                pendingRewardInputs = inputs.clone()
+                pendingRewardOutputs = targetOutputs.clone()
+                isActivityRunning = true
 
-                // Delayed positive reward — cancelled if user interrupts
                 handler.postDelayed({
-                    if (lastInputs != null) {
+                    val rewardIn = pendingRewardInputs
+                    val rewardOut = pendingRewardOutputs
+                    if (rewardIn != null && rewardOut != null) {
+                        pendingRewardInputs = null
+                        pendingRewardOutputs = null
                         scope.launch {
-                            BrainManager.brain.learn(inputs, targetOutputs, reward = 0.3f)
-                            BrainManager.brain.save(context)
+                            BrainManager.brain.learn(rewardIn, rewardOut, reward = 0.3f)
+                            BrainManager.brain.save(appContext)
                         }
-                        lastInputs = null
-                        lastTargetOutputs = null
                     }
                 }, 8000)
-                
+
                 executeActivity(chosenAnimation, wanderEngine, idleEngine)
             }
         }
     }
-
-    // ---------- Helper: set animation with proper loop/once mode ----------
 
     private fun setAnim(engine: IdleAnimationEngine, name: String, once: Boolean) {
         engine.targetState.animationName = name
@@ -149,7 +194,7 @@ object RoutineEngine {
     }
 
     private fun idleThenWander(wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine) {
-        // Return to Idle_A and breathe for 30-120 seconds before next wander
+        isActivityRunning = false
         setAnim(idleEngine, "Idle_A", false)
         val breatheMs = Random.nextLong(30000, 120000)
         handler.postDelayed({
@@ -157,19 +202,15 @@ object RoutineEngine {
         }, breatheMs)
     }
 
-    // ---------- Activity execution with proper timing ----------
-
     private fun executeActivity(animName: String, wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine) {
         when (animName) {
-
-            // ── SIT SEQUENCE ──
             "Sit_Floor_Down" -> {
-                setAnim(idleEngine, "Sit_Floor_Down", true)         // one-shot: sit down
+                setAnim(idleEngine, "Sit_Floor_Down", true)
                 handler.postDelayed({
-                    setAnim(idleEngine, "Sit_Floor_Idle", false)    // loop: sit idle
-                    val holdMs = Random.nextLong(60000, 180000)     // sit for 1-3 minutes
+                    setAnim(idleEngine, "Sit_Floor_Idle", false)
+                    val holdMs = Random.nextLong(60000, 180000)
                     handler.postDelayed({
-                        setAnim(idleEngine, "Sit_Floor_StandUp", true) // one-shot: stand up
+                        setAnim(idleEngine, "Sit_Floor_StandUp", true)
                         handler.postDelayed({
                             idleThenWander(wanderEngine, idleEngine)
                         }, 2000)
@@ -177,14 +218,13 @@ object RoutineEngine {
                 }, 2000)
             }
 
-            // ── LIE DOWN / SLEEP SEQUENCE ──
             "Lie_Down" -> {
-                setAnim(idleEngine, "Lie_Down", true)               // one-shot: lie down
+                setAnim(idleEngine, "Lie_Down", true)
                 handler.postDelayed({
-                    setAnim(idleEngine, "Lie_Idle", false)          // loop: lying idle
-                    val holdMs = Random.nextLong(90000, 300000)     // sleep for 1.5-5 minutes
+                    setAnim(idleEngine, "Lie_Idle", false)
+                    val holdMs = Random.nextLong(90000, 300000)
                     handler.postDelayed({
-                        setAnim(idleEngine, "Lie_StandUp", true)   // one-shot: stand up
+                        setAnim(idleEngine, "Lie_StandUp", true)
                         handler.postDelayed({
                             idleThenWander(wanderEngine, idleEngine)
                         }, 2500)
@@ -192,41 +232,36 @@ object RoutineEngine {
                 }, 2500)
             }
 
-            // ── EXERCISE (looping) ──
             "Push_Ups", "Sit_Ups" -> {
-                setAnim(idleEngine, animName, false)                // loop: exercise
-                val holdMs = Random.nextLong(15000, 40000)          // exercise for 15-40s
+                setAnim(idleEngine, animName, false)
+                val holdMs = Random.nextLong(15000, 40000)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
                 }, holdMs)
             }
 
-            // ── SOCIAL (one-shot) ──
             "Waving", "Cheering" -> {
-                setAnim(idleEngine, animName, true)                 // one-shot: wave/cheer
+                setAnim(idleEngine, animName, true)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
-                }, 4000) // Hold final pose for ~4s
+                }, 4000)
             }
 
-            // ── WORK (looping) ──
             "Working_A", "Working_B", "Pickaxing", "Hammering", "Digging" -> {
-                setAnim(idleEngine, animName, false)                // loop: work
-                val holdMs = Random.nextLong(20000, 60000)          // work for 20-60s
+                setAnim(idleEngine, animName, false)
+                val holdMs = Random.nextLong(20000, 60000)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
                 }, holdMs)
             }
 
-            // ── MAGIC / COMBAT (one-shot) ──
             "Ranged_Magic_Spellcasting", "Throw", "Melee_Unarmed_Attack_Punch_A", "Dodge_Backward" -> {
-                setAnim(idleEngine, animName, true)                 // one-shot: magic/combat
+                setAnim(idleEngine, animName, true)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
-                }, 4000) // Hold final pose for ~4s
+                }, 4000)
             }
 
-            // ── FALLBACK ──
             else -> {
                 setAnim(idleEngine, animName, false)
                 handler.postDelayed({

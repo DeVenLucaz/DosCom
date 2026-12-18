@@ -1,13 +1,13 @@
 package com.devenlucaz.doscom.animation
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
-import com.devenlucaz.doscom.character.AnimationState
+import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.character.AnimationQueue
+import com.devenlucaz.doscom.character.AnimationState
 import kotlin.random.Random
-
-import android.content.Context
 
 class IdleAnimationEngine(
     private val context: Context,
@@ -15,69 +15,76 @@ class IdleAnimationEngine(
     private val onUpdateState: (AnimationState) -> Unit,
     private val onDrawZzz: (List<ZzzParticle>) -> Unit
 ) : Choreographer.FrameCallback {
-    
+
     var animSpeedMultiplier: Float = 1f
     var sleepTimerMs: Long = 5 * 60 * 1000L
-    
+
     private var frameCount = 0L
     private var lastInteractionTime = System.currentTimeMillis()
+    private var isRunning = false
     var isSleeping = false
-    
+
     val currentState = AnimationState()
     val targetState = AnimationState()
-    
+
     private val handler = Handler(Looper.getMainLooper())
-    
+    private var sleepIdleRunnable: Runnable? = null
+    private var wakeIdleRunnable: Runnable? = null
+
     fun start() {
+        if (isRunning) return
+        isRunning = true
+        lastInteractionTime = System.currentTimeMillis()
+        BrainInput.lastInteractionTimeMs = lastInteractionTime
         Choreographer.getInstance().postFrameCallback(this)
         scheduleNextSubAnimation(Random.nextLong(15000, 30000))
     }
-    
+
     fun stop() {
+        isRunning = false
         Choreographer.getInstance().removeFrameCallback(this)
         handler.removeCallbacksAndMessages(null)
+        sleepIdleRunnable = null
+        wakeIdleRunnable = null
     }
-    
+
     fun interact() {
         lastInteractionTime = System.currentTimeMillis()
+        BrainInput.lastInteractionTimeMs = lastInteractionTime
         if (isSleeping) {
             wakeUp()
         }
     }
-    
+
     override fun doFrame(frameTimeNanos: Long) {
+        if (!isRunning) return
         frameCount++
-        
+
         var floatOffset = 0f
         var glowOffset = 0f
-        if (!isSleeping) {
-            floatOffset = (Math.sin(frameCount * 0.05) * 4.0).toFloat()
+        if (!isSleeping && targetState.animationName == "Idle_A") {
+            floatOffset = (Math.sin(frameCount * 0.05) * 3.0).toFloat()
             glowOffset = (Math.sin(frameCount * 0.03) * 0.4).toFloat()
-            
-            if (Random.nextInt(100) < 2) {
-                targetState.eyesClosed = true
-                handler.postDelayed({ targetState.eyesClosed = false }, 150)
-            }
         }
-        
+
         val elapsed = System.currentTimeMillis() - lastInteractionTime
-        if (elapsed > sleepTimerMs && !isSleeping) {
+        if (sleepTimerMs != Long.MAX_VALUE && elapsed > sleepTimerMs && !isSleeping) {
             fallAsleep()
         }
-        
-        val rate = 0.03f * animSpeedMultiplier
+
+        val rate = (0.03f * animSpeedMultiplier).coerceIn(0.01f, 0.25f)
         lerpState(currentState, targetState, rate)
-        
+
         val drawState = currentState.copy(
             bodyOffsetY = currentState.bodyOffsetY + floatOffset,
             antennaGlow = currentState.antennaGlow + glowOffset
         )
         onUpdateState(drawState)
-        
+
         if (isSleeping) {
             updateZzzParticles()
         }
-        
+
         Choreographer.getInstance().postFrameCallback(this)
     }
     
@@ -231,24 +238,37 @@ class IdleAnimationEngine(
 
     private fun fallAsleep() {
         isSleeping = true
+        wakeIdleRunnable?.let { handler.removeCallbacks(it) }
+        sleepIdleRunnable?.let { handler.removeCallbacks(it) }
         targetState.animationName = "Lie_Down"
         targetState.animationPlayOnce = true
-        handler.postDelayed({
-            targetState.animationName = "Lie_Idle"
-            targetState.animationPlayOnce = false
-        }, 2500)
+        sleepIdleRunnable = Runnable {
+            if (isSleeping) {
+                targetState.animationName = "Lie_Idle"
+                targetState.animationPlayOnce = false
+            }
+        }
+        handler.postDelayed(sleepIdleRunnable!!, 2500)
     }
-    
+
     fun wakeUp() {
         if (!isSleeping) return
         isSleeping = false
+        sleepIdleRunnable?.let { handler.removeCallbacks(it) }
+        wakeIdleRunnable?.let { handler.removeCallbacks(it) }
+        particles.clear()
+        onDrawZzz(emptyList())
         lastInteractionTime = System.currentTimeMillis()
+        BrainInput.lastInteractionTimeMs = lastInteractionTime
         targetState.animationName = "Lie_StandUp"
         targetState.animationPlayOnce = true
-        handler.postDelayed({
-            targetState.animationName = "Idle_A"
-            targetState.animationPlayOnce = false
-        }, 2500)
+        wakeIdleRunnable = Runnable {
+            if (!isSleeping && targetState.animationName == "Lie_StandUp") {
+                targetState.animationName = "Idle_A"
+                targetState.animationPlayOnce = false
+            }
+        }
+        handler.postDelayed(wakeIdleRunnable!!, 2500)
     }
     
     val particles = mutableListOf<ZzzParticle>()

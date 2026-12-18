@@ -5,10 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
-import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayOutputStream
@@ -20,25 +22,42 @@ object ScreenshotHelper {
     private var mediaProjection: MediaProjection? = null
     private var projectionIntentData: Intent? = null
     private var projectionResultCode: Int = Activity.RESULT_CANCELED
+    private var callbackRegistered = false
+
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            mediaProjection = null
+            projectionIntentData = null
+            projectionResultCode = Activity.RESULT_CANCELED
+            callbackRegistered = false
+        }
+    }
+
+    fun createScreenCaptureIntent(context: Context): Intent? {
+        if (mediaProjectionManager == null) {
+            mediaProjectionManager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        }
+        return mediaProjectionManager?.createScreenCaptureIntent()
+    }
 
     fun requestPermission(activity: Activity, requestCode: Int) {
         if (hasPermission()) return
-
-        if (mediaProjectionManager == null) {
-            mediaProjectionManager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        }
-        
-        mediaProjectionManager?.let { manager ->
-            activity.startActivityForResult(manager.createScreenCaptureIntent(), requestCode)
+        createScreenCaptureIntent(activity)?.let { intent ->
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, requestCode)
         }
     }
 
     fun hasPermission(): Boolean {
-        return projectionIntentData != null && projectionResultCode == Activity.RESULT_OK
+        return (projectionIntentData != null && projectionResultCode == Activity.RESULT_OK) || mediaProjection != null
     }
 
     fun onPermissionResult(resultCode: Int, data: Intent?) {
         if (resultCode == Activity.RESULT_OK && data != null) {
+            try { mediaProjection?.unregisterCallback(projectionCallback) } catch (_: Exception) {}
+            try { mediaProjection?.stop() } catch (_: Exception) {}
+            mediaProjection = null
+            callbackRegistered = false
             projectionResultCode = resultCode
             projectionIntentData = data
         }
@@ -56,12 +75,31 @@ object ScreenshotHelper {
             }
 
             if (mediaProjection == null) {
-                mediaProjection = mediaProjectionManager?.getMediaProjection(projectionResultCode, projectionIntentData!!)
+                val data = projectionIntentData
+                if (data != null && projectionResultCode == Activity.RESULT_OK) {
+                    mediaProjection = try {
+                        mediaProjectionManager?.getMediaProjection(projectionResultCode, data)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    callbackRegistered = false
+                }
             }
 
             val projection = mediaProjection ?: run {
+                projectionIntentData = null
+                projectionResultCode = Activity.RESULT_CANCELED
                 continuation.resume(null)
                 return@suspendCancellableCoroutine
+            }
+
+            val mainHandler = Handler(Looper.getMainLooper())
+            if (!callbackRegistered) {
+                try {
+                    projection.registerCallback(projectionCallback, mainHandler)
+                    callbackRegistered = true
+                } catch (_: Exception) {
+                }
             }
 
             val screenWidth = ScreenMetrics.getScreenWidth(context)
@@ -69,17 +107,7 @@ object ScreenshotHelper {
             val densityDpi = context.resources.displayMetrics.densityDpi
 
             val imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
-            
-            var virtualDisplay = projection.createVirtualDisplay(
-                "ScreenCapture",
-                screenWidth,
-                screenHeight,
-                densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader.surface,
-                null,
-                null
-            )
+            var virtualDisplay: VirtualDisplay? = null
 
             imageReader.setOnImageAvailableListener({ reader ->
                 var finalBitmap: Bitmap? = null
@@ -91,12 +119,12 @@ object ScreenshotHelper {
                         val pixelStride = planes[0].pixelStride
                         val rowStride = planes[0].rowStride
                         val rowPadding = rowStride - pixelStride * screenWidth
-                        
+
                         val tmpBitmap = Bitmap.createBitmap(screenWidth + rowPadding / pixelStride, screenHeight, Bitmap.Config.ARGB_8888)
                         tmpBitmap.copyPixelsFromBuffer(buffer)
-                        
+
                         val croppedBitmap = Bitmap.createBitmap(tmpBitmap, 0, 0, screenWidth, screenHeight)
-                        
+
                         finalBitmap = if (croppedBitmap.width > 800) {
                             val ratio = 800f / croppedBitmap.width
                             val height = (croppedBitmap.height * ratio).toInt()
@@ -104,7 +132,7 @@ object ScreenshotHelper {
                         } else {
                             croppedBitmap
                         }
-                        
+
                         image.close()
                     }
                 } catch (e: Exception) {
@@ -114,15 +142,41 @@ object ScreenshotHelper {
                     virtualDisplay = null
                     reader.setOnImageAvailableListener(null, null)
                     reader.close()
-                    
+
                     if (continuation.isActive) {
                         continuation.resume(finalBitmap)
                     }
                 }
-            }, null)
-            
+            }, mainHandler)
+
+            try {
+                virtualDisplay = projection.createVirtualDisplay(
+                    "ScreenCapture",
+                    screenWidth,
+                    screenHeight,
+                    densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    imageReader.surface,
+                    null,
+                    mainHandler
+                )
+            } catch (e: Exception) {
+                e.printStackTrace()
+                imageReader.setOnImageAvailableListener(null, null)
+                imageReader.close()
+                mediaProjection = null
+                projectionIntentData = null
+                projectionResultCode = Activity.RESULT_CANCELED
+                callbackRegistered = false
+                if (continuation.isActive) {
+                    continuation.resume(null)
+                }
+                return@suspendCancellableCoroutine
+            }
+
             continuation.invokeOnCancellation {
                 virtualDisplay?.release()
+                imageReader.setOnImageAvailableListener(null, null)
                 imageReader.close()
             }
         }

@@ -1,14 +1,27 @@
 package com.devenlucaz.doscom.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import com.devenlucaz.doscom.data.dataStore
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.devenlucaz.doscom.data.SettingsRepository
+import com.devenlucaz.doscom.data.dataStore
+import com.devenlucaz.doscom.mode.CompanionMode
+import com.devenlucaz.doscom.mode.ModeManager
+import com.devenlucaz.doscom.observation.RepeatDetector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class DosComAccessibilityService : AccessibilityService() {
+
+    private var serviceScope: CoroutineScope? = null
+
+    @Volatile
+    private var passiveObservationEnabled: Boolean = true
 
     companion object {
         private const val TAG = "DosComAccessibility"
@@ -23,25 +36,33 @@ class DosComAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        ModeManager.warmup(this)
+        serviceScope?.cancel()
+        serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scope ->
+            scope.launch {
+                applicationContext.dataStore.data.collect { prefs ->
+                    passiveObservationEnabled = prefs[SettingsRepository.PASSIVE_OBSERVATION] ?: true
+                }
+            }
+        }
         Log.d(TAG, "DosComAccessibilityService connected successfully")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        val currentMode = com.devenlucaz.doscom.mode.ModeManager.getMode(this)
-        
-        val passiveObservation = runBlocking { 
-            this@DosComAccessibilityService.dataStore.data.first()[SettingsRepository.PASSIVE_OBSERVATION] ?: true 
-        }
-        
-        if (currentMode == com.devenlucaz.doscom.mode.CompanionMode.AWARE && passiveObservation) {
+        val currentMode = ModeManager.getMode(this)
+        if (currentMode == CompanionMode.AWARE && passiveObservationEnabled) {
             val pkg = event.packageName?.toString() ?: ""
             val node = event.source
-            val viewId = node?.viewIdResourceName
+            val viewId = try {
+                node?.viewIdResourceName
+            } finally {
+                node?.recycle()
+            }
             if (pkg.isNotEmpty() && !viewId.isNullOrEmpty()) {
-                com.devenlucaz.doscom.observation.RepeatDetector.onEvent(pkg, viewId) {
-                    val intent = android.content.Intent("com.devenlucaz.doscom.REPEAT_TRIGGER")
-                    androidx.localbroadcastmanager.content.LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+                RepeatDetector.onEvent(pkg, viewId) {
+                    val intent = Intent("com.devenlucaz.doscom.REPEAT_TRIGGER")
+                    LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
                 }
             }
         }
@@ -53,6 +74,8 @@ class DosComAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        serviceScope?.cancel()
+        serviceScope = null
         if (instance == this) {
             instance = null
             Log.d(TAG, "DosComAccessibilityService disconnected")

@@ -82,6 +82,8 @@ object ScreenReader {
             if (foundNode != null) {
                 val rect = android.graphics.Rect()
                 foundNode.getBoundsInScreen(rect)
+                foundNode.recycle()
+                com.devenlucaz.doscom.brain.BrainInput.recordVisualDetection(true)
                 return TargetResult(
                     x = rect.centerX(),
                     y = rect.centerY(),
@@ -99,6 +101,7 @@ object ScreenReader {
         if (screenshot != null) {
             val visionResult = LocalVisionEngine.analyze(screenshot, query)
             if (visionResult != null && visionResult.found) {
+                com.devenlucaz.doscom.brain.BrainInput.recordVisualDetection(true)
                 val normX = if (visionResult.xPercent > 1f) visionResult.xPercent / 100f else visionResult.xPercent
                 val normY = if (visionResult.yPercent > 1f) visionResult.yPercent / 100f else visionResult.yPercent
                 val rawX = (com.devenlucaz.doscom.utils.ScreenMetrics.getScreenWidth(context) * normX).toInt()
@@ -115,6 +118,7 @@ object ScreenReader {
             }
         }
 
+        com.devenlucaz.doscom.brain.BrainInput.recordVisualDetection(false)
         return null
     }
 
@@ -124,18 +128,27 @@ object ScreenReader {
         val texts = mutableListOf<String>()
         val pkgName = rootNode.packageName?.toString() ?: "Unknown"
 
-        fun traverse(node: android.view.accessibility.AccessibilityNodeInfo?) {
-            if (node == null) return
+        fun traverse(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 25 || texts.size >= 40) return
             val text = node.text?.toString() ?: node.contentDescription?.toString()
             if (!text.isNullOrBlank()) {
                 texts.add(text)
             }
             for (i in 0 until node.childCount) {
-                traverse(node.getChild(i))
+                val child = node.getChild(i)
+                if (child != null) {
+                    traverse(child, depth + 1)
+                    child.recycle()
+                }
             }
         }
-        traverse(rootNode)
-        
+        try {
+            traverse(rootNode, 0)
+        } finally {
+            rootNode.recycle()
+        }
+
+        com.devenlucaz.doscom.brain.BrainInput.recordVisualDetection(texts.isNotEmpty())
         var contextStr = "App: $pkgName, Visible: ${texts.joinToString(", ")}"
         if (contextStr.length > 500) {
             contextStr = contextStr.substring(0, 497) + "..."

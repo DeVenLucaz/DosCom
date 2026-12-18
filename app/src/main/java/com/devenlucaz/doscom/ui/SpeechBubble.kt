@@ -22,6 +22,8 @@ class SpeechBubble @JvmOverloads constructor(
     private val textView: TextView
     private var isAboveRobot = true
     var onBubbleClick: (() -> Unit)? = null
+    private var autoDismissRunnable: Runnable? = null
+    private var isDismissed = false
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#CC0D0D1A") // 80% opacity
@@ -116,43 +118,57 @@ class SpeechBubble @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        
+
         val slideOffset = if (isAboveRobot) 50f else -50f
         translationY = slideOffset
         alpha = 0f
-        
+
         animate()
             .translationY(0f)
             .alpha(1f)
             .setDuration(200)
             .start()
 
-        postDelayed({
+        autoDismissRunnable = Runnable {
+            if (isDismissed) return@Runnable
             animate()
                 .alpha(0f)
                 .setDuration(150)
                 .setListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
-                        try {
-                            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                            windowManager.removeView(this@SpeechBubble)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
+                        removeSelf()
                     }
                 })
                 .start()
-        }, 4000)
-        
-        setOnClickListener {
-            onBubbleClick?.invoke()
-            animate().cancel()
-            try {
-                val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                windowManager.removeView(this)
-            } catch (e: Exception) {
-                e.printStackTrace()
+        }
+        postDelayed(autoDismissRunnable!!, 4000)
+
+        if (onBubbleClick != null) {
+            setOnClickListener {
+                if (isDismissed) return@setOnClickListener
+                onBubbleClick?.invoke()
+                removeSelf()
             }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        autoDismissRunnable?.let { removeCallbacks(it) }
+        autoDismissRunnable = null
+        animate().cancel()
+    }
+
+    private fun removeSelf() {
+        if (isDismissed) return
+        isDismissed = true
+        autoDismissRunnable?.let { removeCallbacks(it) }
+        autoDismissRunnable = null
+        animate().cancel()
+        try {
+            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            windowManager.removeView(this)
+        } catch (_: Exception) {
         }
     }
 }

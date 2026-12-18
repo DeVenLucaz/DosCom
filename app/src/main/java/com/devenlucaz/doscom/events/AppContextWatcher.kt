@@ -12,21 +12,38 @@ enum class AppCategory {
 
 class AppContextWatcher(private val context: Context) {
     private var lastPackage = ""
-    private var isRunning = false
+    @Volatile var lastAppLabel: String = "your phone"
+        private set
+    @Volatile private var isRunning = false
+    private var watcherThread: Thread? = null
     private val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
 
     fun start() {
+        if (isRunning) return
         isRunning = true
-        Thread {
+        watcherThread = Thread {
             while (isRunning) {
-                checkApp()
-                Thread.sleep(1000)
+                try {
+                    checkApp()
+                    Thread.sleep(1000)
+                } catch (_: InterruptedException) {
+                    break
+                } catch (_: Exception) {
+                    // UsageStats access may not be granted yet; back off quietly
+                    try {
+                        Thread.sleep(5000)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
             }
-        }.start()
+        }.apply { start() }
     }
 
     fun stop() {
         isRunning = false
+        watcherThread?.interrupt()
+        watcherThread = null
     }
 
     private fun checkApp() {
@@ -43,11 +60,23 @@ class AppContextWatcher(private val context: Context) {
         
         if (currentApp != lastPackage && currentApp.isNotEmpty()) {
             lastPackage = currentApp
+            lastAppLabel = resolveAppLabel(currentApp)
             val category = categorizeApp(currentApp)
             val intent = Intent("APP_CONTEXT_CHANGED").apply {
                 putExtra("category", category.name)
+                putExtra("appName", lastAppLabel)
             }
             LocalBroadcastManager.getInstance(context).sendBroadcast(intent)
+        }
+    }
+
+    private fun resolveAppLabel(pkg: String): String {
+        return try {
+            val pm = context.packageManager
+            val info = pm.getApplicationInfo(pkg, 0)
+            pm.getApplicationLabel(info).toString()
+        } catch (_: Exception) {
+            pkg.substringAfterLast('.')
         }
     }
 

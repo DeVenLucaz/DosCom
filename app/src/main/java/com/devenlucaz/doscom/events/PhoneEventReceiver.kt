@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import com.devenlucaz.doscom.character.PropType
 
@@ -28,65 +29,81 @@ class PhoneEventReceiver(
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
         }
-        context.registerReceiver(this, filter)
+        ContextCompat.registerReceiver(context, this, filter, ContextCompat.RECEIVER_EXPORTED)
     }
 
     fun unregister(context: Context) {
-        try { context.unregisterReceiver(this) } catch (e: Exception) {}
+        handler.removeCallbacksAndMessages(null)
+        try { context.unregisterReceiver(this) } catch (_: Exception) {}
     }
 
     override fun onReceive(context: Context?, intent: Intent?) {
         when (intent?.action) {
             Intent.ACTION_POWER_CONNECTED -> {
+                handler.removeCallbacksAndMessages(null)
                 if (isLowBattery) {
-                    engine.targetState.bodyOffsetY = 15f
-                    engine.targetState.eyesHalf = true
-                    handler.postDelayed({ doChargeSequence() }, 1000)
+                    isLowBattery = false
+                    engine.targetState.animationName = "Hit_A"
+                    engine.targetState.animationPlayOnce = true
+                    handler.postDelayed({ doChargeSequence() }, 1200)
                 } else {
                     doChargeSequence()
                 }
             }
             Intent.ACTION_POWER_DISCONNECTED -> {
+                handler.removeCallbacksAndMessages(null)
                 engine.targetState.activeProp = PropType.NONE
-                engine.targetState.eyesWide = true
-                handler.postDelayed({ engine.targetState.eyesWide = false }, 1000)
+                engine.targetState.animationName = "Sit_Floor_StandUp"
+                engine.targetState.animationPlayOnce = true
+                handler.postDelayed({
+                    engine.targetState.animationName = "Idle_A"
+                    engine.targetState.animationPlayOnce = false
+                }, 1500)
             }
             Intent.ACTION_BATTERY_CHANGED -> {}
             Intent.ACTION_BATTERY_LOW -> {
                 isLowBattery = true
-                engine.targetState.mouthExpression = 2 
-                engine.targetState.bodyOffsetY = 5f
-                engine.targetState.eyesHalf = true
+                engine.targetState.animationName = "Hit_A"
+                engine.targetState.animationPlayOnce = true
+                handler.postDelayed({
+                    engine.targetState.animationName = "Crouching"
+                    engine.targetState.animationPlayOnce = false
+                }, 1200)
             }
             Intent.ACTION_HEADSET_PLUG -> {
                 val state = intent.getIntExtra("state", 0)
                 if (state == 1) {
                     engine.targetState.activeProp = PropType.BOOMBOX
-                    engine.targetState.bodyOffsetY = -10f
-                    handler.postDelayed({ engine.targetState.bodyOffsetY = 0f }, 300)
+                    engine.targetState.animationName = "Cheering"
+                    engine.targetState.animationPlayOnce = false
                 } else {
                     engine.targetState.activeProp = PropType.NONE
+                    engine.targetState.animationName = "Idle_A"
+                    engine.targetState.animationPlayOnce = false
                 }
             }
             Intent.ACTION_SCREEN_OFF -> {
-                engine.targetState.eyesClosed = true
-                engine.targetState.bodyOffsetY = 10f
+                engine.targetState.animationName = "Lie_Idle"
+                engine.targetState.animationPlayOnce = false
             }
             Intent.ACTION_SCREEN_ON -> {
-                engine.targetState.eyesClosed = false
-                engine.targetState.eyesWide = true
-                engine.targetState.bodyOffsetY = 0f
-                handler.postDelayed({ engine.targetState.eyesWide = false }, 1000)
+                engine.targetState.animationName = "Waving"
+                engine.targetState.animationPlayOnce = true
+                handler.postDelayed({
+                    engine.targetState.animationName = "Idle_A"
+                    engine.targetState.animationPlayOnce = false
+                }, 2000)
             }
         }
     }
 
     private fun doChargeSequence() {
         onWalkToBottom()
+        engine.targetState.animationName = "Sit_Floor_Down"
+        engine.targetState.animationPlayOnce = true
         handler.postDelayed({
-            engine.targetState.leftLegAngle = -90f
-            engine.targetState.rightLegAngle = -90f
-            engine.targetState.mouthExpression = 1
-        }, 1000)
+            engine.targetState.animationName = "Sit_Floor_Idle"
+            engine.targetState.animationPlayOnce = false
+        }, 1800)
     }
 }

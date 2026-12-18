@@ -37,11 +37,14 @@ class SettingsRepository @Inject constructor(
     val mascotScale: Flow<Int> = dataStore.data.map { it[MASCOT_SCALE] ?: 7 }
     val ghostMode: Flow<Int> = dataStore.data.map { it[GHOST_MODE] ?: 0 }
     val animSpeed: Flow<Int> = dataStore.data.map { it[ANIM_SPEED] ?: 2 }
-    val sleepTimer: Flow<Int> = dataStore.data.map { it[SLEEP_TIMER] ?: 0 }
+    val sleepTimer: Flow<Int> = dataStore.data.map { it[SLEEP_TIMER] ?: 1 }
     val lastCrash: Flow<Boolean> = dataStore.data.map { it[LAST_CRASH] ?: false }
     val passiveObservation: Flow<Boolean> = dataStore.data.map { it[PASSIVE_OBSERVATION] ?: true }
     val onboardingComplete: Flow<Boolean> = dataStore.data.map { it[ONBOARDING_COMPLETE] ?: false }
     val companionMode: Flow<String> = dataStore.data.map { it[COMPANION_MODE] ?: "ALIVE" }
+    val birthdayMonth: Flow<Int> = dataStore.data.map { it[BIRTHDAY_MONTH] ?: 0 }
+    val birthdayDay: Flow<Int> = dataStore.data.map { it[BIRTHDAY_DAY] ?: 0 }
+    val installDate: Flow<String?> = dataStore.data.map { it[INSTALL_DATE] }
 
     suspend fun setMascotScale(scale: Int) {
         dataStore.edit { it[MASCOT_SCALE] = scale }
@@ -73,5 +76,32 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setCompanionMode(mode: String) {
         dataStore.edit { it[COMPANION_MODE] = mode }
+    }
+
+    suspend fun setBirthday(month: Int, day: Int) {
+        dataStore.edit {
+            it[BIRTHDAY_MONTH] = month
+            it[BIRTHDAY_DAY] = day
+        }
+    }
+
+    suspend fun ensureInstallDate(dateStr: String) {
+        dataStore.edit {
+            if (it[INSTALL_DATE] == null) {
+                it[INSTALL_DATE] = dateStr
+            }
+        }
+    }
+
+    suspend fun resetAllSettings() {
+        dataStore.edit { prefs ->
+            val wasOnboarded = prefs[ONBOARDING_COMPLETE] ?: true
+            val existingInstallDate = prefs[INSTALL_DATE]
+            prefs.clear()
+            prefs[ONBOARDING_COMPLETE] = wasOnboarded
+            if (existingInstallDate != null) {
+                prefs[INSTALL_DATE] = existingInstallDate
+            }
+        }
     }
 }

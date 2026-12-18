@@ -65,34 +65,44 @@ class DosCombrain {
     var lastRightSpikes = FloatArray(rightSize)
     var lastConsciousSpikes = FloatArray(consciousSize)
     
+    @Volatile
     var lastConfidence = 0f
 
-    fun think(inputs: FloatArray, duration: Int = 150): IntArray {
+    private val lock = Any()
+
+    private fun normalizeInputs(inputs: FloatArray): FloatArray {
+        if (inputs.size == inputSize) return inputs
+        val normalized = FloatArray(inputSize)
+        System.arraycopy(inputs, 0, normalized, 0, minOf(inputs.size, inputSize))
+        return normalized
+    }
+
+    fun think(inputs: FloatArray, duration: Int = 150): IntArray = synchronized(lock) {
+        val safeInputs = normalizeInputs(inputs)
         val spikeCounts = FloatArray(consciousSize)
-        
+
         var subSpikes = lastSubSpikes
         var leftSpikes = lastLeftSpikes
         var rightSpikes = lastRightSpikes
         var conSpikes = lastConsciousSpikes
-        
+
+        val conInputs = FloatArray(subSize + leftSize + rightSize)
         for (t in 0 until duration) {
-            subSpikes = subCore.update(inputs, subSpikes)
-            leftSpikes = leftCore.update(inputs, leftSpikes)
-            rightSpikes = rightCore.update(inputs, rightSpikes)
-            
-            // Combine inputs for conscious core
-            val conInputs = FloatArray(subSize + leftSize + rightSize)
+            subSpikes = subCore.update(safeInputs, subSpikes)
+            leftSpikes = leftCore.update(safeInputs, leftSpikes)
+            rightSpikes = rightCore.update(safeInputs, rightSpikes)
+
             System.arraycopy(subSpikes, 0, conInputs, 0, subSize)
             System.arraycopy(leftSpikes, 0, conInputs, subSize, leftSize)
             System.arraycopy(rightSpikes, 0, conInputs, subSize + leftSize, rightSize)
-            
+
             conSpikes = consciousCore.update(conInputs, conSpikes)
-            
+
             for (i in 0 until consciousSize) {
                 spikeCounts[i] += conSpikes[i]
             }
         }
-        
+
         lastSubSpikes = subSpikes
         lastLeftSpikes = leftSpikes
         lastRightSpikes = rightSpikes
@@ -111,7 +121,7 @@ class DosCombrain {
         lastConfidence = maxOutputScore
 
         val decisions = IntArray(3)
-        
+
         // 0: bestIdle (0..5)
         var bestIdle = 0
         var maxIdle = -Float.MAX_VALUE
@@ -139,40 +149,52 @@ class DosCombrain {
         return decisions
     }
 
-    fun learn(inputs: FloatArray, targetOutputs: IntArray, reward: Float, epochs: Int = 20) {
+    fun learn(inputs: FloatArray, targetOutputs: IntArray, reward: Float, epochs: Int = 20) = synchronized(lock) {
+        val safeInputs = normalizeInputs(inputs)
         val spikeCounts = FloatArray(consciousSize)
         var subSpikes = lastSubSpikes
         var leftSpikes = lastLeftSpikes
         var rightSpikes = lastRightSpikes
         var conSpikes = lastConsciousSpikes
-        
+
+        val conInputs = FloatArray(subSize + leftSize + rightSize)
         for (t in 0 until 150) {
-            subSpikes = subCore.update(inputs, subSpikes)
-            leftSpikes = leftCore.update(inputs, leftSpikes)
-            rightSpikes = rightCore.update(inputs, rightSpikes)
-            
-            val conInputs = FloatArray(subSize + leftSize + rightSize)
+            subSpikes = subCore.update(safeInputs, subSpikes)
+            leftSpikes = leftCore.update(safeInputs, leftSpikes)
+            rightSpikes = rightCore.update(safeInputs, rightSpikes)
+
             System.arraycopy(subSpikes, 0, conInputs, 0, subSize)
             System.arraycopy(leftSpikes, 0, conInputs, subSize, leftSize)
             System.arraycopy(rightSpikes, 0, conInputs, subSize + leftSize, rightSize)
-            
+
             conSpikes = consciousCore.update(conInputs, conSpikes)
-            
+
             for (i in 0 until consciousSize) {
                 spikeCounts[i] += conSpikes[i]
             }
         }
-        
+
+        lastSubSpikes = subSpikes
+        lastLeftSpikes = leftSpikes
+        lastRightSpikes = rightSpikes
+        lastConsciousSpikes = conSpikes
+
         val lr = 0.01f * reward
         for (epoch in 0 until epochs) {
             for (h in 0 until consciousSize) {
                 if (spikeCounts[h] > 0) {
                     for (o in 0 until outputSize) {
-                        val wasSelected = (o == targetOutputs[0] || o == targetOutputs[1] || o == targetOutputs[2])
+                        var wasSelected = false
+                        for (t in targetOutputs) {
+                            if (t == o) {
+                                wasSelected = true
+                                break
+                            }
+                        }
                         if (wasSelected) {
-                            decisionLayer[h][o] += lr
+                            decisionLayer[h][o] = (decisionLayer[h][o] + lr).coerceIn(-5f, 5f)
                         } else {
-                            decisionLayer[h][o] -= lr * 0.1f 
+                            decisionLayer[h][o] = (decisionLayer[h][o] - lr * 0.1f).coerceIn(-5f, 5f)
                         }
                     }
                 }
@@ -201,7 +223,7 @@ class DosCombrain {
         }
     }
 
-    fun save(context: Context) {
+    fun save(context: Context) = synchronized(lock) {
         try {
             val json = JSONObject()
             json.put("version", 4)
@@ -220,18 +242,23 @@ class DosCombrain {
             saveWeights(json, "decisionLayer", decisionLayer)
 
             val file = File(context.filesDir, "brain.json")
-            file.writeText(json.toString())
+            val tmpFile = File(context.filesDir, "brain.json.tmp")
+            tmpFile.writeText(json.toString())
+            if (!tmpFile.renameTo(file)) {
+                file.writeText(json.toString())
+                tmpFile.delete()
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    fun load(context: Context): Boolean {
+    fun load(context: Context): Boolean = synchronized(lock) {
         val file = File(context.filesDir, "brain.json")
-        if (!file.exists()) return false
-        return try {
+        if (!file.exists()) return@synchronized false
+        return@synchronized try {
             val json = JSONObject(file.readText())
-            if (!json.has("version") || json.getInt("version") != 4) return false
+            if (!json.has("version") || json.getInt("version") != 4) return@synchronized false
 
             loadWeights(json, "sub_wIn", subCore.weightsIn)
             loadWeights(json, "sub_rec", subCore.recurrent)
@@ -250,7 +277,7 @@ class DosCombrain {
         }
     }
 
-    fun reset(context: Context) {
+    fun reset(context: Context) = synchronized(lock) {
         val file = File(context.filesDir, "brain.json")
         if (file.exists()) {
             file.delete()
@@ -267,5 +294,14 @@ class DosCombrain {
         for (i in 0 until consciousSize) {
             for (j in 0 until outputSize) { decisionLayer[i][j] = gaussian() * 0.1f }
         }
+        subCore.membrane.fill(subCore.vRest)
+        leftCore.membrane.fill(leftCore.vRest)
+        rightCore.membrane.fill(rightCore.vRest)
+        consciousCore.membrane.fill(consciousCore.vRest)
+        lastSubSpikes = FloatArray(subSize)
+        lastLeftSpikes = FloatArray(leftSize)
+        lastRightSpikes = FloatArray(rightSize)
+        lastConsciousSpikes = FloatArray(consciousSize)
+        lastConfidence = 0f
     }
 }

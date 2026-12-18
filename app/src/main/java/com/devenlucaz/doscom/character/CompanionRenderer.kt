@@ -8,9 +8,12 @@ import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import kotlin.math.abs
 
 class CompanionRenderer @JvmOverloads constructor(
     context: Context,
@@ -21,24 +24,42 @@ class CompanionRenderer @JvmOverloads constructor(
     var state = AnimationState()
         set(value) {
             field = value
-            update3DModelState()
+            update3DModelState(force = false)
         }
 
     var zzzParticles = listOf<com.devenlucaz.doscom.animation.ZzzParticle>()
         set(value) {
+            if (field.isEmpty() && value.isEmpty()) return
             field = value
             invalidate()
         }
-        
+
     var antennaColor: Int = Color.WHITE
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isPageLoaded) {
+                applyColors()
+            }
+        }
 
     private val zzzTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#4000E5FF")
+        color = Color.parseColor("#8000E5FF")
         textSize = 40f
         textAlign = Paint.Align.CENTER
     }
 
     val webView: WebView = WebView(context)
+    private var isPageLoaded = false
+    private var isReleased = false
+
+    private var lastScaleX = Float.NaN
+    private var lastScaleY = Float.NaN
+    private var lastRotationZ = Float.NaN
+    private var lastRotationY = Float.NaN
+    private var lastOffsetY = Float.NaN
+    private var lastAnimName = ""
+    private var lastPlayOnce = false
 
     init {
         setWillNotDraw(false)
@@ -47,17 +68,18 @@ class CompanionRenderer @JvmOverloads constructor(
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
-        // Fix 1: Instantly intercept ALL touches. The WebView gets ZERO touches.
-        // This flawlessly restores Drag, Double-Tap, and Triple-Tap to the OverlayService!
         return true
     }
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
-        // Fix 3: Restore the cute Zzz sleep particles on a transparent canvas over the 3D model!
-        zzzParticles.forEach { p ->
-            zzzTextPaint.alpha = p.alpha
-            canvas.drawText("Z", p.x, p.y, zzzTextPaint)
+        if (zzzParticles.isEmpty()) return
+        val cx = width / 2f
+        val baseY = height * 0.25f
+        zzzParticles.forEachIndexed { idx, p ->
+            zzzTextPaint.alpha = p.alpha.coerceIn(0, 255)
+            val driftX = (idx - 1) * 14f
+            canvas.drawText("Z", cx + p.x + driftX, baseY + p.y, zzzTextPaint)
         }
     }
 
@@ -65,7 +87,7 @@ class CompanionRenderer @JvmOverloads constructor(
     private fun setupWebView() {
         webView.setBackgroundColor(Color.TRANSPARENT)
         webView.setLayerType(LAYER_TYPE_HARDWARE, null)
-        
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -78,12 +100,12 @@ class CompanionRenderer @JvmOverloads constructor(
         }
 
         webView.webChromeClient = object : WebChromeClient() {}
-        
+
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,
-                request: android.webkit.WebResourceRequest
-            ): android.webkit.WebResourceResponse? {
+                request: WebResourceRequest
+            ): WebResourceResponse? {
                 val urlStr = request.url.toString()
                 if (urlStr.startsWith("https://appassets.local/")) {
                     val filename = urlStr.removePrefix("https://appassets.local/")
@@ -96,10 +118,10 @@ class CompanionRenderer @JvmOverloads constructor(
                     }
                     return try {
                         val stream = context.assets.open(filename)
-                        android.webkit.WebResourceResponse(mime, "UTF-8", stream).apply {
+                        WebResourceResponse(mime, "UTF-8", stream).apply {
                             responseHeaders = mapOf("Access-Control-Allow-Origin" to "*")
                         }
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         null
                     }
                 }
@@ -107,8 +129,10 @@ class CompanionRenderer @JvmOverloads constructor(
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
+                if (isReleased) return
+                isPageLoaded = true
                 applyColors()
-                update3DModelState()
+                update3DModelState(force = true)
             }
         }
 
@@ -116,38 +140,70 @@ class CompanionRenderer @JvmOverloads constructor(
     }
 
     private fun applyColors() {
+        if (isReleased || !isPageLoaded) return
         val bodyColor = "#0A0E1A"
-        val eyeColor = "#00FFFF"
+        val eyeColor = if (antennaColor == Color.WHITE) {
+            "#00FFFF"
+        } else {
+            String.format("#%06X", 0xFFFFFF and antennaColor)
+        }
         webView.evaluateJavascript("window.applyColors('$bodyColor', '$eyeColor');", null)
     }
 
-    private var lastAnimName = ""
-    private var lastPlayOnce = false
+    private fun update3DModelState(force: Boolean) {
+        if (isReleased || !isPageLoaded) return
 
-    private fun update3DModelState() {
-        val targetScale = state.scale * 1.5f 
-        val scaleX = Math.abs(targetScale * state.scaleX)
+        val targetScale = state.scale * 1.5f
+        val scaleX = abs(targetScale * state.scaleX)
         val scaleY = targetScale
         val rotationZ = state.bodyRotation
         val rotationY = state.bodyRotationY
+        val offsetY = state.bodyOffsetY
         val animationName = state.animationName
         val playOnce = state.animationPlayOnce
-        
-        // Only re-send animation command when it actually changes
-        val animChanged = animationName != lastAnimName || playOnce != lastPlayOnce
-        lastAnimName = animationName
-        lastPlayOnce = playOnce
 
-        val animJs = if (animChanged) {
-            if (playOnce) {
-                "window.playOnce('$animationName');"
-            } else {
-                "window.updateAnimation('$animationName');"
-            }
-        } else {
-            ""
+        val transformChanged = force ||
+            lastScaleX.isNaN() ||
+            abs(scaleX - lastScaleX) > 0.004f ||
+            abs(scaleY - lastScaleY) > 0.004f ||
+            abs(rotationZ - lastRotationZ) > 0.25f ||
+            abs(rotationY - lastRotationY) > 0.25f ||
+            abs(offsetY - lastOffsetY) > 0.5f
+
+        val animChanged = force || animationName != lastAnimName || playOnce != lastPlayOnce
+
+        if (!transformChanged && !animChanged) return
+
+        val jsBuilder = StringBuilder()
+        if (transformChanged) {
+            lastScaleX = scaleX
+            lastScaleY = scaleY
+            lastRotationZ = rotationZ
+            lastRotationY = rotationY
+            lastOffsetY = offsetY
+            jsBuilder.append("window.updateTransforms($scaleX, $scaleY, $rotationZ, $rotationY, $offsetY);")
         }
-        
-        webView.evaluateJavascript("window.updateTransforms($scaleX, $scaleY, $rotationZ, $rotationY); $animJs", null)
+
+        if (animChanged) {
+            lastAnimName = animationName
+            lastPlayOnce = playOnce
+            val safeAnim = animationName.replace("'", "")
+            if (playOnce) {
+                jsBuilder.append(" window.playOnce('$safeAnim');")
+            } else {
+                jsBuilder.append(" window.updateAnimation('$safeAnim');")
+            }
+        }
+
+        webView.evaluateJavascript(jsBuilder.toString(), null)
+    }
+
+    fun release() {
+        if (isReleased) return
+        isReleased = true
+        isPageLoaded = false
+        removeView(webView)
+        webView.stopLoading()
+        webView.destroy()
     }
 }

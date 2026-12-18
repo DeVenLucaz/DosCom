@@ -20,36 +20,28 @@ object DiscoverySystem {
     val collection = mutableListOf<Discovery>()
     private val handler = Handler(Looper.getMainLooper())
 
+    fun cancelAll() {
+        handler.removeCallbacksAndMessages(null)
+    }
+
     fun triggerDiscovery(engine: IdleAnimationEngine, onUserReaction: (Boolean) -> Unit) {
+        handler.removeCallbacksAndMessages(null)
         val discovery = possibleDiscoveries.random()
-        
+        collection.add(discovery)
+
         engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.NONE
-        engine.targetState.eyesWide = true
-        engine.targetState.leftArmAngle = 0f
-        engine.targetState.rightArmAngle = 0f
-        
+        engine.targetState.animationName = "PickUp"
+        engine.targetState.animationPlayOnce = true
+
         handler.postDelayed({
-            engine.targetState.bodyOffsetY = -15f
-            engine.targetState.leftArmAngle = -160f
-            engine.targetState.rightArmAngle = -160f
-            
+            engine.targetState.animationName = "Cheering"
+            engine.targetState.animationPlayOnce = true
             handler.postDelayed({
-                engine.targetState.bodyOffsetY = 0f
-                var reacted = false
-                
-                // Usually we'd wait 4s and if !reacted, do disappointed animation
-                handler.postDelayed({
-                    if (!reacted) {
-                        engine.targetState.eyesHalf = true
-                        engine.targetState.bodyOffsetY = 5f
-                        handler.postDelayed({
-                            engine.targetState.eyesHalf = false
-                            engine.targetState.bodyOffsetY = 0f
-                        }, 2000)
-                    }
-                }, 4000)
-            }, 1000)
-        }, 500)
+                engine.targetState.animationName = "Idle_A"
+                engine.targetState.animationPlayOnce = false
+                onUserReaction(true)
+            }, 3000)
+        }, 1200)
     }
 
     fun showCollection() {
