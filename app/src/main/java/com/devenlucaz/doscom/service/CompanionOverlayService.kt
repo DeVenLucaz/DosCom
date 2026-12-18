@@ -37,6 +37,8 @@ import com.devenlucaz.doscom.animation.WanderBounds
 import com.devenlucaz.doscom.animation.WanderEngine
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.PersonalityEvent
+import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.character.AnimationQueue
 import com.devenlucaz.doscom.character.CompanionRenderer
 import com.devenlucaz.doscom.character.PropType
@@ -170,9 +172,27 @@ class CompanionOverlayService : Service() {
     }
 
     private fun modeToAntennaColor(mode: CompanionMode): Int = when (mode) {
-        CompanionMode.ALIVE -> Color.WHITE
+        CompanionMode.ALIVE -> Color.parseColor("#00FFFF")
         CompanionMode.AWAKE -> Color.parseColor("#00B4FF")
         CompanionMode.AWARE -> Color.parseColor("#00FF88")
+    }
+
+    private fun applyCompanionModeVisuals(mode: CompanionMode) {
+        val is3D = (mode == CompanionMode.AWARE)
+        if (::overlayView.isInitialized) {
+            overlayView.antennaColor = modeToAntennaColor(mode)
+            overlayView.renderMode = if (is3D) {
+                CompanionRenderer.RenderMode.MODEL_3D
+            } else {
+                CompanionRenderer.RenderMode.SPRITE_2D
+            }
+        }
+        if (::idleEngine.isInitialized) {
+            idleEngine.isModel3DMode = is3D
+        }
+        if (::appContextWatcher.isInitialized) {
+            appContextWatcher.setPaused(mode == CompanionMode.ALIVE)
+        }
     }
 
     private fun scheduleResetToIdle(delayMs: Long, scheduleNextWander: Boolean = false) {
@@ -347,9 +367,7 @@ class CompanionOverlayService : Service() {
                 settingsRepo.companionMode.collect { modeName ->
                     val mode = runCatching { CompanionMode.valueOf(modeName) }.getOrDefault(CompanionMode.ALIVE)
                     withContext(Dispatchers.Main) {
-                        if (::overlayView.isInitialized) {
-                            overlayView.antennaColor = modeToAntennaColor(mode)
-                        }
+                        applyCompanionModeVisuals(mode)
                         updateForegroundNotification()
                     }
                 }
@@ -387,9 +405,8 @@ class CompanionOverlayService : Service() {
         val density = resources.displayMetrics.density
         val paddedSizePx = (160 * density).toInt()
 
-        overlayView = CompanionRenderer(this).apply {
-            antennaColor = modeToAntennaColor(ModeManager.getMode(this@CompanionOverlayService))
-        }
+        val initialMode = ModeManager.getMode(this)
+        overlayView = CompanionRenderer(this)
 
         idleEngine = IdleAnimationEngine(
             context = this,
@@ -406,8 +423,10 @@ class CompanionOverlayService : Service() {
             targetState.scaleX = 1f
             currentState.scale = defaultScale
             currentState.scaleX = 1f
+            isModel3DMode = (initialMode == CompanionMode.AWARE)
         }
         idleEngine.sleepTimerMs = 5 * 60 * 1000L
+        applyCompanionModeVisuals(initialMode)
 
         val screenWidth = ScreenMetrics.getScreenWidth(this)
         val screenHeight = ScreenMetrics.getScreenHeight(this)
@@ -432,7 +451,12 @@ class CompanionOverlayService : Service() {
             getScale = { getCurrentScale() }
         ).apply {
             onWanderFinished = {
-                RoutineEngine.chooseNextActivity(this@CompanionOverlayService, this, idleEngine)
+                RoutineEngine.chooseNextActivity(this@CompanionOverlayService, this, idleEngine) { discovery ->
+                    val mode = ModeManager.getMode(this@CompanionOverlayService)
+                    if (mode != CompanionMode.ALIVE) {
+                        showSpeechBubble("Found ${discovery.emoji} ${discovery.name}!", layoutParams.x, layoutParams.y)
+                    }
+                }
             }
         }
 
@@ -466,6 +490,7 @@ class CompanionOverlayService : Service() {
         fun handleSingleTap() {
             BrainInput.recordInteraction()
             idleEngine.interact()
+            PersonalityGrowth.record(PersonalityEvent.TOY_PLAYED, this@CompanionOverlayService)
 
             if (BirthdaySystem.isDosComBirthday(this@CompanionOverlayService)) {
                 idleEngine.targetState.bodyRotationY = 0f
@@ -479,7 +504,17 @@ class CompanionOverlayService : Service() {
                 if (idleEngine.targetState.activeProp == PropType.GIFT_BOX) {
                     idleEngine.targetState.activeProp = PropType.NONE
                     val toy = ToyBoxSystem.selectToy(this@CompanionOverlayService)
-                    ToyBoxSystem.startToyActivity(toy, idleEngine)
+                    ToyBoxSystem.startToyActivity(
+                        toy = toy,
+                        engine = idleEngine,
+                        context = this@CompanionOverlayService,
+                        onDiscovery = { discovery ->
+                            if (ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE) {
+                                showSpeechBubble("Found ${discovery.emoji} ${discovery.name}!", layoutParams.x, layoutParams.y)
+                            }
+                        },
+                        onComplete = { wanderEngine.scheduleWander() }
+                    )
                 } else if (idleEngine.targetState.activeProp == PropType.TINY_CAKE) {
                     idleEngine.targetState.bodyRotationY = 0f
                     idleEngine.targetState.antennaGlow = 1.45f
@@ -527,7 +562,7 @@ class CompanionOverlayService : Service() {
             BrainInput.recordInteraction()
             idleEngine.interact()
             val newMode = ModeManager.cycleMode(this@CompanionOverlayService)
-            overlayView.antennaColor = modeToAntennaColor(newMode)
+            applyCompanionModeVisuals(newMode)
             idleEngine.targetState.bodyRotationY = 0f
             idleEngine.targetState.bodyOffsetY = -14f * density
             idleEngine.targetState.antennaGlow = 1.75f
@@ -690,6 +725,7 @@ class CompanionOverlayService : Service() {
                             tapActionRunnable?.let { handler.removeCallbacks(it) }
                             tapCount = 0
                             transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
+                            MimeEngine.cancel()
                             BrainInput.recordInteraction()
 
                             if (idleEngine.isSleeping) {
@@ -793,6 +829,7 @@ class CompanionOverlayService : Service() {
         phoneEventReceiver.register(this)
 
         appContextWatcher = com.devenlucaz.doscom.events.AppContextWatcher(this)
+        appContextWatcher.setPaused(initialMode == CompanionMode.ALIVE)
         appContextWatcher.start()
 
         timeReactionEngine = com.devenlucaz.doscom.events.TimeReactionEngine(this, idleEngine, windowManager)
@@ -890,6 +927,7 @@ class CompanionOverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
+        MimeEngine.cancel()
         RoutineEngine.stopAll()
         ToyBoxSystem.cancelAll()
         try { LocalBroadcastManager.getInstance(this).unregisterReceiver(notificationReceiver) } catch (e: Exception) { e.printStackTrace() }
@@ -1201,6 +1239,7 @@ class CompanionOverlayService : Service() {
     private fun handleQuery(query: String, screenshot: Bitmap?) {
         val currentMode = ModeManager.getMode(this)
         BrainInput.recordInteraction()
+        PersonalityGrowth.record(PersonalityEvent.CHAT_INITIATED, this)
         idleEngine.interact()
         layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         updateRobotLayout()

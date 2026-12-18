@@ -1,12 +1,10 @@
 package com.devenlucaz.doscom.animation
 
 import android.graphics.PointF
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
+import android.view.Choreographer
 import com.devenlucaz.doscom.character.CompanionRenderer
 import com.devenlucaz.doscom.personality.UserMood
-import kotlin.math.abs
-import kotlin.math.hypot
 
 enum class MimeType {
     SLIDE
@@ -15,19 +13,22 @@ enum class MimeType {
 object MimeEngine {
 
     var animSpeedMultiplier: Float = 1.0f
+    private var activeCallback: Choreographer.FrameCallback? = null
 
     fun selectMime(
         fromX: Float, fromY: Float,
         toX: Float, toY: Float,
         currentMood: UserMood,
         currentHour: Int
-    ): MimeType {
-        // Since we migrated to the 3D model, we no longer need the 2D sprite 
-        // skateboard/rocket logic. We simply return SLIDE for all interpolation.
-        return MimeType.SLIDE
+    ): MimeType = MimeType.SLIDE
+
+    fun cancel() {
+        activeCallback?.let {
+            Choreographer.getInstance().removeFrameCallback(it)
+        }
+        activeCallback = null
     }
 
-    // Since we need to update window layout parameters, we accept an onUpdate callback
     fun executeMime(
         mime: MimeType,
         fromPos: PointF,
@@ -36,29 +37,30 @@ object MimeEngine {
         onUpdate: (Float, Float) -> Unit,
         onComplete: () -> Unit
     ) {
-        val handler = Handler(Looper.getMainLooper())
-        val duration = 1500L
-        val frames = 30
-        val delayPerFrame = duration / frames
+        cancel()
+        val durationMs = (1100f / animSpeedMultiplier.coerceIn(0.25f, 3.0f)).toLong().coerceIn(350L, 2500L)
+        val startMs = SystemClock.uptimeMillis()
 
-        var currentFrame = 0
+        val callback = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (activeCallback !== this) return
+                val elapsed = SystemClock.uptimeMillis() - startMs
+                val rawT = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                // Smooth cubic ease-in-out at display refresh rate
+                val eased = rawT * rawT * (3f - 2f * rawT)
+                val cx = fromPos.x + (toPos.x - fromPos.x) * eased
+                val cy = fromPos.y + (toPos.y - fromPos.y) * eased
+                onUpdate(cx, cy)
 
-        val runnable = object : Runnable {
-            override fun run() {
-                val progress = currentFrame.toFloat() / frames
-                val currentX = fromPos.x + (toPos.x - fromPos.x) * progress
-                val currentY = fromPos.y + (toPos.y - fromPos.y) * progress
-
-                onUpdate(currentX, currentY)
-
-                if (currentFrame < frames) {
-                    currentFrame++
-                    handler.postDelayed(this, delayPerFrame)
+                if (rawT < 1f) {
+                    Choreographer.getInstance().postFrameCallback(this)
                 } else {
+                    activeCallback = null
                     onComplete()
                 }
             }
         }
-        handler.post(runnable)
+        activeCallback = callback
+        Choreographer.getInstance().postFrameCallback(callback)
     }
 }

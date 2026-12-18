@@ -51,7 +51,7 @@
                         android:layout_marginEnd="4dp">
                         <View android:id="@+id/render_cardAlive" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp"/>
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ALIVE" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pure companion" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Eco 2D pet" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
                     </LinearLayout>
 
                     <LinearLayout
@@ -65,7 +65,7 @@
                         android:layout_marginHorizontal="4dp">
                         <View android:id="@+id/render_cardAwake" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp"/>
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AWAKE" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Can speak" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2D pet + chat" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
                     </LinearLayout>
 
                     <LinearLayout
@@ -79,7 +79,7 @@
                         android:layout_marginStart="4dp">
                         <View android:id="@+id/render_cardAware" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp"/>
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AWARE" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Notices screen" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3D + sees screen" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
                     </LinearLayout>
 
                 </LinearLayout>
@@ -156,7 +156,15 @@
 
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ghost Mode" android:textColor="#FFFFFF"/>
-                <Spinner android:id="@+id/spinnerGhostMode" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <Spinner android:id="@+id/spinnerGhostMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp"/>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchPassiveObservation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Passive Screen Nudges (AWARE)"
+                    android:textColor="#FFFFFF"
+                    android:checked="true"/>
             </LinearLayout>
         </LinearLayout>
 
@@ -191,6 +199,13 @@
                     <Spinner android:id="@+id/spinnerBirthMonth" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
                     <Spinner android:id="@+id/spinnerBirthDay" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
                 </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnViewDiscoveries"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ToyBox Discoveries (0)"
+                    android:layout_marginBottom="10dp"/>
 
                 <Button
                     android:id="@+id/btnResetBrain"

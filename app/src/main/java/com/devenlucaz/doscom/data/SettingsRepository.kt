@@ -32,6 +32,8 @@ class SettingsRepository @Inject constructor(
         val HOME_CORNER_X = intPreferencesKey("home_corner_x")
         val HOME_CORNER_Y = intPreferencesKey("home_corner_y")
         val EMOTION_MEMORY = stringPreferencesKey("emotion_memory")
+        val DISCOVERIES = stringPreferencesKey("discoveries")
+        val PERSONALITY_WEIGHTS = stringPreferencesKey("personality_weights")
     }
 
     val mascotScale: Flow<Int> = dataStore.data.map { it[MASCOT_SCALE] ?: 7 }

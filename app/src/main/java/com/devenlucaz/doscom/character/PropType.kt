@@ -1,10 +1,31 @@
 package com.devenlucaz.doscom.character
 
-enum class PropType {
-    NONE, PARTY_HAT, SUNGLASSES, PILOT_HAT,
-    DETECTIVE_HAT, PIRATE_HAT, OVERSIZED_GLASSES,
-    BOOK, FISHING_ROD, TREASURE_MAP, MAGNIFYING_GLASS,
-    BOOMBOX, TINY_PHONE, TINY_CAKE, PARTY_HORN,
-    CARDBOARD_SWORD, BINOCULARS, UMBRELLA,
-    FLASHLIGHT, ABACUS, GIFT_BOX
+enum class PropType(val atlasIndex: Int, val isHeadgear: Boolean = false) {
+    NONE(-1),
+    FISHING_ROD(0),
+    TREASURE_MAP(1),
+    MAGNIFYING_GLASS(2),
+    CARDBOARD_SWORD(3),
+    BINOCULARS(4),
+    BOOK(5),
+    BOOMBOX(6),
+    ABACUS(7),
+    TINY_CAKE(8),
+    GIFT_BOX(9),
+    PARTY_HAT(10, isHeadgear = true),
+    PILOT_HAT(11, isHeadgear = true),
+    SUNGLASSES(4, isHeadgear = true),
+    DETECTIVE_HAT(11, isHeadgear = true),
+    PIRATE_HAT(10, isHeadgear = true),
+    OVERSIZED_GLASSES(4, isHeadgear = true),
+    PARTY_HORN(10),
+    TINY_PHONE(6),
+    UMBRELLA(0),
+    FLASHLIGHT(2),
+    DISCOVERY_FOSSIL(12),
+    DISCOVERY_COIN(13),
+    DISCOVERY_ROCK(14),
+    DISCOVERY_ARTIFACT(15),
+    DISCOVERY_BUG(16),
+    DISCOVERY_GEM(17)
 }

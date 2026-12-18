@@ -5,6 +5,12 @@ import android.os.Handler
 import android.os.Looper
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.PersonalityEvent
+import com.devenlucaz.doscom.brain.PersonalityGrowth
+import com.devenlucaz.doscom.brain.PersonalityType
+import com.devenlucaz.doscom.character.PropType
+import com.devenlucaz.doscom.systems.Discovery
+import com.devenlucaz.doscom.systems.ToyBoxSystem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -74,6 +80,8 @@ object RoutineEngine {
         val wasRunning = isActivityRunning
         isActivityRunning = false
         handler.removeCallbacksAndMessages(null)
+        ToyBoxSystem.cancelAll()
+        idleEngine.targetState.activeProp = PropType.NONE
         wanderEngine.cancelWander()
 
         val inputs = pendingRewardInputs
@@ -106,18 +114,25 @@ object RoutineEngine {
         isActivityRunning = false
         pendingRewardInputs = null
         pendingRewardOutputs = null
+        ToyBoxSystem.cancelAll()
         handler.removeCallbacksAndMessages(null)
     }
 
-    fun chooseNextActivity(context: Context, wanderEngine: WanderEngine, idleEngine: IdleAnimationEngine) {
+    fun chooseNextActivity(
+        context: Context,
+        wanderEngine: WanderEngine,
+        idleEngine: IdleAnimationEngine,
+        onDiscoveryFound: ((Discovery) -> Unit)? = null
+    ) {
         handler.removeCallbacksAndMessages(null)
         if (idleEngine.isSleeping) {
             isActivityRunning = false
-            handler.postDelayed({ chooseNextActivity(context, wanderEngine, idleEngine) }, 30000)
+            handler.postDelayed({ chooseNextActivity(context, wanderEngine, idleEngine, onDiscoveryFound) }, 30000)
             return
         }
 
         val appContext = context.applicationContext
+        PersonalityGrowth.record(PersonalityEvent.IDLE_OBSERVED, appContext)
         scope.launch {
             BrainManager.init(appContext)
             val inputs = BrainInput.buildInputs(appContext)
@@ -126,6 +141,25 @@ object RoutineEngine {
 
             withContext(Dispatchers.Main) {
                 if (idleEngine.isSleeping) return@withContext
+
+                val dominant = PersonalityGrowth.getDominantType()
+                val toyChance = if (dominant == PersonalityType.PLAYFUL || dominant == PersonalityType.EXPLORER) 0.30f else 0.22f
+                if (Random.nextFloat() < toyChance) {
+                    isActivityRunning = true
+                    val toy = ToyBoxSystem.selectToy(appContext)
+                    ToyBoxSystem.startToyActivity(
+                        toy = toy,
+                        engine = idleEngine,
+                        context = appContext,
+                        onDiscovery = onDiscoveryFound,
+                        onComplete = {
+                            if (!idleEngine.isSleeping) {
+                                idleThenWander(wanderEngine, idleEngine)
+                            }
+                        }
+                    )
+                    return@withContext
+                }
 
                 val useBrain = confidence > 15f
                 val category = if (useBrain) {

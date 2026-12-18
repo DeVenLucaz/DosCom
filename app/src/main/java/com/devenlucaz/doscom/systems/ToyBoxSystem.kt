@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
+import com.devenlucaz.doscom.brain.PersonalityEvent
+import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.character.PropType
 import kotlin.random.Random
 
@@ -16,8 +18,8 @@ object ToyBoxSystem {
             r < 20 -> PropType.FISHING_ROD
             r < 35 -> PropType.TREASURE_MAP
             r < 55 -> PropType.MAGNIFYING_GLASS
-            r < 65 -> PropType.CARDBOARD_SWORD
-            r < 80 -> PropType.BINOCULARS
+            r < 68 -> PropType.CARDBOARD_SWORD
+            r < 82 -> PropType.BINOCULARS
             else -> PropType.BOOK
         }
     }
@@ -27,8 +29,19 @@ object ToyBoxSystem {
         DiscoverySystem.cancelAll()
     }
 
-    fun startToyActivity(toy: PropType, engine: IdleAnimationEngine) {
-        handler.removeCallbacksAndMessages(null)
+    fun startToyActivity(
+        toy: PropType,
+        engine: IdleAnimationEngine,
+        context: Context? = null,
+        onDiscovery: ((Discovery) -> Unit)? = null,
+        onComplete: (() -> Unit)? = null
+    ) {
+        cancelAll()
+        context?.let { PersonalityGrowth.record(PersonalityEvent.TOY_PLAYED, it) }
+
+        val speed = engine.animSpeedMultiplier.coerceIn(0.25f, 3f)
+        fun scaledMs(ms: Long): Long = (ms / speed).toLong().coerceAtLeast(350L)
+
         when (toy) {
             PropType.BOOK -> {
                 engine.targetState.activeProp = PropType.BOOK
@@ -39,11 +52,14 @@ object ToyBoxSystem {
                     engine.targetState.activeProp = PropType.NONE
                     engine.targetState.bodyRotationY = 0f
                     engine.targetState.animationName = "Idle_A"
-                }, 4000)
+                    onComplete?.invoke()
+                }, scaledMs(4500L))
             }
             PropType.MAGNIFYING_GLASS -> {
                 engine.targetState.activeProp = PropType.MAGNIFYING_GLASS
-                DiscoverySystem.triggerDiscovery(engine) { }
+                DiscoverySystem.triggerDiscovery(engine, context, onDiscovery) {
+                    onComplete?.invoke()
+                }
             }
             PropType.TREASURE_MAP -> {
                 engine.targetState.activeProp = PropType.TREASURE_MAP
@@ -56,8 +72,9 @@ object ToyBoxSystem {
                         engine.targetState.activeProp = PropType.NONE
                         engine.targetState.bodyRotationY = 0f
                         engine.targetState.animationName = "Idle_A"
-                    }, 3000)
-                }, 2200)
+                        onComplete?.invoke()
+                    }, scaledMs(3000L))
+                }, scaledMs(2200L))
             }
             PropType.FISHING_ROD -> {
                 engine.targetState.activeProp = PropType.FISHING_ROD
@@ -75,9 +92,10 @@ object ToyBoxSystem {
                             engine.targetState.bodyRotationY = 0f
                             engine.targetState.animationName = "Idle_A"
                             engine.targetState.animationPlayOnce = false
-                        }, 3300)
-                    }, 4000)
-                }, 2000)
+                            onComplete?.invoke()
+                        }, scaledMs(3300L))
+                    }, scaledMs(4000L))
+                }, scaledMs(2000L))
             }
             PropType.CARDBOARD_SWORD -> {
                 engine.targetState.activeProp = toy
@@ -89,7 +107,8 @@ object ToyBoxSystem {
                     engine.targetState.bodyRotationY = 0f
                     engine.targetState.animationName = "Idle_A"
                     engine.targetState.animationPlayOnce = false
-                }, 1200)
+                    onComplete?.invoke()
+                }, scaledMs(1250L))
             }
             else -> {
                 engine.targetState.activeProp = toy
@@ -99,7 +118,8 @@ object ToyBoxSystem {
                 handler.postDelayed({
                     engine.targetState.activeProp = PropType.NONE
                     engine.targetState.animationName = "Idle_A"
-                }, 4000)
+                    onComplete?.invoke()
+                }, scaledMs(4000L))
             }
         }
     }

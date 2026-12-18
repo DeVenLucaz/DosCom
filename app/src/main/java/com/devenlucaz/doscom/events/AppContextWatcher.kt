@@ -15,8 +15,13 @@ class AppContextWatcher(private val context: Context) {
     @Volatile var lastAppLabel: String = "your phone"
         private set
     @Volatile private var isRunning = false
+    @Volatile private var isPaused = false
     private var watcherThread: Thread? = null
     private val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+
+    fun setPaused(paused: Boolean) {
+        isPaused = paused
+    }
 
     fun start() {
         if (isRunning) return
@@ -24,8 +29,12 @@ class AppContextWatcher(private val context: Context) {
         watcherThread = Thread {
             while (isRunning) {
                 try {
+                    if (isPaused) {
+                        Thread.sleep(3000)
+                        continue
+                    }
                     checkApp()
-                    Thread.sleep(1000)
+                    Thread.sleep(1500)
                 } catch (_: InterruptedException) {
                     break
                 } catch (_: Exception) {

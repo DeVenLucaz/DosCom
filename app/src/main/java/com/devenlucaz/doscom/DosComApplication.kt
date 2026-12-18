@@ -2,11 +2,13 @@ package com.devenlucaz.doscom
 
 import android.app.Application
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.mode.ModeManager
 import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.systems.BirthdaySystem
+import com.devenlucaz.doscom.systems.DiscoverySystem
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,6 +25,8 @@ class DosComApplication : Application() {
         TouchModeManager.warmup(this)
         EmotionalMemory.warmup(this)
         BirthdaySystem.warmup(this)
+        DiscoverySystem.warmup(this)
+        PersonalityGrowth.warmup(this)
         BrainManager.initAsync(this)
 
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()

@@ -17,10 +17,12 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import androidx.lifecycle.lifecycleScope
 import com.devenlucaz.doscom.BuildConfig
 import com.devenlucaz.doscom.R
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.mode.CompanionMode
 import com.devenlucaz.doscom.mode.ModeManager
@@ -28,6 +30,7 @@ import com.devenlucaz.doscom.mode.TouchMode
 import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.service.ServiceManager
+import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.utils.PermissionHelper
 import com.devenlucaz.doscom.utils.ScreenshotHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -83,7 +86,7 @@ class SettingsActivity : AppCompatActivity() {
         val renderAwake = findViewById<View>(R.id.render_cardAwake)
         val renderAware = findViewById<View>(R.id.render_cardAware)
 
-        renderAlive?.background = createOrbDrawable(Color.WHITE)
+        renderAlive?.background = createOrbDrawable(Color.parseColor("#00FFFF"))
         renderAwake?.background = createOrbDrawable(Color.parseColor("#00B4FF"))
         renderAware?.background = createOrbDrawable(Color.parseColor("#00FF88"))
 
@@ -135,6 +138,7 @@ class SettingsActivity : AppCompatActivity() {
         // Behavior Section
         val spinnerSleepTimer = findViewById<Spinner>(R.id.spinnerSleepTimer)
         val spinnerGhostMode = findViewById<Spinner>(R.id.spinnerGhostMode)
+        val switchPassiveObservation = findViewById<SwitchCompat>(R.id.switchPassiveObservation)
 
         val sleepAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, arrayOf("1min", "5min", "10min", "Never"))
         sleepAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -147,6 +151,7 @@ class SettingsActivity : AppCompatActivity() {
         // Personality Section
         val spinnerMonth = findViewById<Spinner>(R.id.spinnerBirthMonth)
         val spinnerDay = findViewById<Spinner>(R.id.spinnerBirthDay)
+        val btnViewDiscoveries = findViewById<Button>(R.id.btnViewDiscoveries)
         val btnResetBrain = findViewById<Button>(R.id.btnResetBrain)
         val tvInstallDate = findViewById<TextView>(R.id.tvInstallDate)
 
@@ -192,9 +197,16 @@ class SettingsActivity : AppCompatActivity() {
         spinnerMonth.onItemSelectedListener = birthdaySelectedListener
         spinnerDay.onItemSelectedListener = birthdaySelectedListener
 
+        switchPassiveObservation.setOnCheckedChangeListener { _, isChecked ->
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch { settingsRepo.setPassiveObservation(isChecked) }
+        }
+
         lifecycleScope.launch {
+            DiscoverySystem.ensureLoaded(this@SettingsActivity)
             seekMascotSize.progress = settingsRepo.mascotScale.first()
             seekAnimSpeed.progress = settingsRepo.animSpeed.first()
+            switchPassiveObservation.isChecked = settingsRepo.passiveObservation.first()
 
             val sleepPos = settingsRepo.sleepTimer.first().coerceIn(0, 3)
             val ghostPos = settingsRepo.ghostMode.first().coerceIn(0, 2)
@@ -207,6 +219,7 @@ class SettingsActivity : AppCompatActivity() {
             spinnerDay.setSelection(savedDay, false)
 
             spinnersReady = true
+            btnViewDiscoveries.text = "ToyBox Discoveries (${DiscoverySystem.getCollectionSnapshot().size})"
 
             val existingInstallDate = settingsRepo.installDate.first()
             val displayDate = if (existingInstallDate == null) {
@@ -219,6 +232,19 @@ class SettingsActivity : AppCompatActivity() {
             tvInstallDate.text = "DosCom has been with you since $displayDate"
         }
 
+        btnViewDiscoveries.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("ToyBox Discoveries")
+                .setMessage(DiscoverySystem.formatCollectionSummary())
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Clear") { _, _ ->
+                    DiscoverySystem.clear(this)
+                    btnViewDiscoveries.text = "ToyBox Discoveries (0)"
+                    Toast.makeText(this, "Discoveries cleared", Toast.LENGTH_SHORT).show()
+                }
+                .show()
+        }
+
         btnResetBrain.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Reset Brain?")
@@ -228,6 +254,7 @@ class SettingsActivity : AppCompatActivity() {
                         withContext(Dispatchers.IO) {
                             BrainManager.brain.reset(this@SettingsActivity)
                         }
+                        PersonalityGrowth.reset(this@SettingsActivity)
                         Toast.makeText(this@SettingsActivity, "Brain Reset Successfully!", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -273,12 +300,16 @@ class SettingsActivity : AppCompatActivity() {
                         spinnersReady = false
                         settingsRepo.resetAllSettings()
                         EmotionalMemory.reset(this@SettingsActivity)
+                        PersonalityGrowth.reset(this@SettingsActivity)
+                        DiscoverySystem.clear(this@SettingsActivity)
                         ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
                         TouchModeManager.setMode(this@SettingsActivity, TouchMode.INTERACTIVE)
 
                         updateModeUI(CompanionMode.ALIVE)
                         seekMascotSize.progress = 7
                         seekAnimSpeed.progress = 2
+                        switchPassiveObservation.isChecked = true
+                        btnViewDiscoveries.text = "ToyBox Discoveries (0)"
                         spinnerSleepTimer.setSelection(1, false)
                         spinnerGhostMode.setSelection(0, false)
                         spinnerMonth.setSelection(0, false)
@@ -300,7 +331,7 @@ class SettingsActivity : AppCompatActivity() {
         cardAware.background = unselectedBg
 
         when (mode) {
-            CompanionMode.ALIVE -> cardAlive.background = createBorderDrawable(Color.WHITE)
+            CompanionMode.ALIVE -> cardAlive.background = createBorderDrawable(Color.parseColor("#00FFFF"))
             CompanionMode.AWAKE -> cardAwake.background = createBorderDrawable(Color.parseColor("#00B4FF"))
             CompanionMode.AWARE -> cardAware.background = createBorderDrawable(Color.parseColor("#00FF88"))
         }

@@ -134,6 +134,7 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun buildStep1(layout: LinearLayout, dp: (Int) -> Int) {
         val renderer = CompanionRenderer(this).apply {
+            renderMode = CompanionRenderer.RenderMode.MODEL_3D
             layoutParams = LinearLayout.LayoutParams(dp(100), dp(100)).apply {
                 bottomMargin = dp(32)
             }
@@ -195,9 +196,9 @@ class OnboardingActivity : AppCompatActivity() {
         layout.addView(sub2)
 
         val modes = listOf(
-            Triple(CompanionMode.ALIVE, "🐾 ALIVE", "A living digital pet."),
-            Triple(CompanionMode.AWAKE, "💬 AWAKE", "A pet that talks natively."),
-            Triple(CompanionMode.AWARE, "🧠 AWARE", "A pet that sees your screen.")
+            Triple(CompanionMode.ALIVE, "🐾 ALIVE", "Light 2D eco companion."),
+            Triple(CompanionMode.AWAKE, "💬 AWAKE", "2D pet that chats & reacts."),
+            Triple(CompanionMode.AWARE, "🧠 AWARE", "Full 3D + sees your screen.")
         )
 
         for ((mode, name, desc) in modes) {
@@ -601,15 +602,20 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun buildStep9(layout: LinearLayout, dp: (Int) -> Int) {
+        val mode = ModeManager.getMode(this)
         val renderer = CompanionRenderer(this).apply {
+            renderMode = if (mode == CompanionMode.AWARE) CompanionRenderer.RenderMode.MODEL_3D else CompanionRenderer.RenderMode.SPRITE_2D
+            antennaColor = when (mode) {
+                CompanionMode.ALIVE -> Color.WHITE
+                CompanionMode.AWAKE -> Color.parseColor("#00B4FF")
+                CompanionMode.AWARE -> Color.parseColor("#00FF88")
+            }
             layoutParams = LinearLayout.LayoutParams(dp(100), dp(100)).apply {
                 bottomMargin = dp(32)
             }
         }
         activeRenderer = renderer
         layout.addView(renderer)
-
-        val mode = ModeManager.getMode(this)
         val msg = when (mode) {
             CompanionMode.ALIVE -> "I'm home. \uD83D\uDC3E"
             CompanionMode.AWAKE -> "ready to chat \uD83D\uDCAC"

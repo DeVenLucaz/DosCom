@@ -2,9 +2,18 @@ package com.devenlucaz.doscom.character
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.webkit.WebChromeClient
@@ -14,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import kotlin.math.abs
+import kotlin.math.sin
 
 class CompanionRenderer @JvmOverloads constructor(
     context: Context,
@@ -21,10 +31,78 @@ class CompanionRenderer @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
+    enum class RenderMode {
+        SPRITE_2D,
+        MODEL_3D
+    }
+
+    companion object {
+        private const val SPRITE_COLS = 8
+        private const val SPRITE_CELL = 128
+        private const val PROP_COLS = 6
+        private const val PROP_CELL = 128
+
+        @Volatile private var cachedBodySheet: Bitmap? = null
+        @Volatile private var cachedEyeSheet: Bitmap? = null
+        @Volatile private var cachedPropSheet: Bitmap? = null
+
+        private fun ensureBitmaps(context: Context) {
+            if (cachedBodySheet != null && cachedEyeSheet != null && cachedPropSheet != null) return
+            synchronized(this) {
+                val assets = context.applicationContext.assets
+                if (cachedBodySheet == null) {
+                    cachedBodySheet = runCatching {
+                        assets.open("doscom_sprite_body.png").use { BitmapFactory.decodeStream(it) }
+                    }.getOrNull()
+                }
+                if (cachedEyeSheet == null) {
+                    cachedEyeSheet = runCatching {
+                        assets.open("doscom_sprite_eyes.png").use { BitmapFactory.decodeStream(it) }
+                    }.getOrNull()
+                }
+                if (cachedPropSheet == null) {
+                    cachedPropSheet = runCatching {
+                        assets.open("toy_props_sheet.png").use { BitmapFactory.decodeStream(it) }
+                    }.getOrNull()
+                }
+            }
+        }
+    }
+
+    var renderMode: RenderMode = RenderMode.SPRITE_2D
+        set(value) {
+            if (field == value) return
+            field = value
+            applyRenderMode()
+        }
+
     var state = AnimationState()
         set(value) {
+            val animChanged = value.animationName != field.animationName ||
+                value.animationPlayOnce != field.animationPlayOnce ||
+                value.activeProp != field.activeProp
+            val spriteTransformChanged = renderMode == RenderMode.SPRITE_2D && (
+                abs(value.scale - field.scale) > 0.004f ||
+                    abs(value.bodyOffsetY - field.bodyOffsetY) > 0.5f ||
+                    abs(value.bodyOffsetX - field.bodyOffsetX) > 0.5f ||
+                    abs(value.bodyRotation - field.bodyRotation) > 0.25f ||
+                    abs(value.bodyRotationY - field.bodyRotationY) > 0.25f ||
+                    abs(value.antennaGlow - field.antennaGlow) > 0.04f
+                )
             field = value
-            update3DModelState(force = false)
+            if (renderMode == RenderMode.MODEL_3D) {
+                update3DModelState(force = false)
+                if (animChanged && value.activeProp != PropType.NONE) {
+                    invalidate()
+                }
+            } else {
+                if (animChanged || spriteTransformChanged) {
+                    if (animChanged) {
+                        spriteFrame = 0
+                    }
+                    invalidate()
+                }
+            }
         }
 
     var zzzParticles = listOf<com.devenlucaz.doscom.animation.ZzzParticle>()
@@ -38,8 +116,12 @@ class CompanionRenderer @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            if (isPageLoaded) {
+            cachedFilterColor = Color.TRANSPARENT
+            eyePaint.colorFilter = null
+            if (renderMode == RenderMode.MODEL_3D && isPageLoaded) {
                 applyColors()
+            } else {
+                invalidate()
             }
         }
 
@@ -48,8 +130,21 @@ class CompanionRenderer @JvmOverloads constructor(
         textSize = 40f
         textAlign = Paint.Align.CENTER
     }
+    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val propPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(65, 6, 12, 28)
+    }
 
-    val webView: WebView = WebView(context)
+    private val srcRect = Rect()
+    private val dstRect = RectF()
+    private val propSrcRect = Rect()
+    private val propDstRect = RectF()
+    private val shadowRect = RectF()
+
+    var webView: WebView? = null
+        private set
     private var isPageLoaded = false
     private var isReleased = false
 
@@ -63,18 +158,208 @@ class CompanionRenderer @JvmOverloads constructor(
     private var lastAnimName = ""
     private var lastPlayOnce = false
 
+    private var cachedFilterColor: Int = Color.TRANSPARENT
+    private var spriteFrame = 0
+    private var lastSpriteRow = -1
+    private val spriteHandler = Handler(Looper.getMainLooper())
+    private var isAttached = false
+
+    private val spriteTickRunnable = object : Runnable {
+        override fun run() {
+            if (isReleased || !isAttached || renderMode != RenderMode.SPRITE_2D) return
+            val row = resolveSpriteRow(state.animationName, state.bodyRotationY)
+            if (row != lastSpriteRow) {
+                lastSpriteRow = row
+                spriteFrame = 0
+            } else if (state.animationPlayOnce) {
+                if (spriteFrame < SPRITE_COLS - 1) {
+                    spriteFrame++
+                }
+            } else {
+                spriteFrame = (spriteFrame + 1) % SPRITE_COLS
+            }
+            invalidate()
+
+            val speed = state.animationSpeed.coerceIn(0.25f, 3.0f)
+            val intervalMs = when {
+                row == 9 -> 250L // Sleep (~4 fps)
+                row == 0 || row == 1 || row == 8 -> (110f / speed).toLong().coerceIn(55L, 260L)
+                else -> (72f / speed).toLong().coerceIn(32L, 180L)
+            }
+            spriteHandler.postDelayed(this, intervalMs)
+        }
+    }
+
     init {
         setWillNotDraw(false)
-        setupWebView()
-        addView(webView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        ensureBitmaps(context)
+        applyRenderMode()
     }
 
-    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
-        return true
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isAttached = true
+        if (renderMode == RenderMode.SPRITE_2D) {
+            startSpriteTicker()
+        }
     }
+
+    override fun onDetachedFromWindow() {
+        isAttached = false
+        stopSpriteTicker()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean = true
 
     override fun dispatchDraw(canvas: Canvas) {
+        if (renderMode == RenderMode.SPRITE_2D) {
+            drawSprite2D(canvas)
+        }
         super.dispatchDraw(canvas)
+        drawActiveProp(canvas)
+        drawZzzOverlay(canvas)
+    }
+
+    private fun resolvedEyeColor(): Int =
+        if (antennaColor == Color.WHITE) Color.CYAN else antennaColor
+
+    private fun resolvedEyeHex(): String =
+        if (antennaColor == Color.WHITE) "#00FFFF" else String.format("#%06X", 0xFFFFFF and antennaColor)
+
+    private fun applyRenderMode() {
+        if (isReleased) return
+        if (renderMode == RenderMode.MODEL_3D) {
+            stopSpriteTicker()
+            ensureWebView()
+        } else {
+            destroyWebView()
+            if (isAttached) {
+                startSpriteTicker()
+            }
+        }
+        invalidate()
+    }
+
+    private fun startSpriteTicker() {
+        spriteHandler.removeCallbacks(spriteTickRunnable)
+        if (!isReleased && isAttached && renderMode == RenderMode.SPRITE_2D) {
+            spriteHandler.post(spriteTickRunnable)
+        }
+    }
+
+    private fun stopSpriteTicker() {
+        spriteHandler.removeCallbacks(spriteTickRunnable)
+    }
+
+    private fun resolveSpriteRow(animName: String, yawDeg: Float): Int {
+        return when {
+            animName == "Idle_B" -> 1
+            animName.startsWith("Walking") || animName == "Sneaking" -> if (yawDeg < 0f) 3 else 2
+            animName.startsWith("Running") -> if (yawDeg < 0f) 5 else 4
+            animName == "Waving" || animName == "Interact" -> 6
+            animName == "Cheering" || animName.startsWith("Ranged_Magic") -> 7
+            animName.startsWith("Sit_Floor") || animName.startsWith("Sit_Chair") ||
+                animName == "Crouching" || animName == "PickUp" -> 8
+            animName.startsWith("Lie_") || animName.contains("Floor") -> 9
+            animName.startsWith("Jump_") || animName.startsWith("Dodge_") || animName == "Throw" -> 10
+            animName.startsWith("Hit_") || animName.startsWith("Death_") -> 11
+            animName.startsWith("Work") || animName == "Pickaxing" || animName == "Hammering" ||
+                animName == "Digging" || animName.startsWith("Fishing_") ||
+                animName.startsWith("Holding_") || animName.startsWith("Melee_") -> 12
+            animName == "Push_Ups" || animName == "Sit_Ups" -> 13
+            else -> 0
+        }
+    }
+
+    private fun drawSprite2D(canvas: Canvas) {
+        val body = cachedBodySheet ?: return
+        val eyes = cachedEyeSheet
+
+        val row = resolveSpriteRow(state.animationName, state.bodyRotationY)
+        val col = spriteFrame.coerceIn(0, SPRITE_COLS - 1)
+        srcRect.set(
+            col * SPRITE_CELL,
+            row * SPRITE_CELL,
+            (col + 1) * SPRITE_CELL,
+            (row + 1) * SPRITE_CELL
+        )
+
+        val scale = state.scale.coerceIn(0.25f, 1.05f)
+        val drawSize = minOf(width, height).toFloat() * scale
+        val cx = width / 2f + state.bodyOffsetX
+        val cy = height / 2f + state.bodyOffsetY
+        val half = drawSize / 2f
+
+        // Soft ground shadow oval when grounded (skipped when mid-jump or sleeping)
+        if (row != 9 && row != 10) {
+            val shadowW = drawSize * 0.24f
+            val shadowH = drawSize * 0.045f
+            val footY = cy + drawSize * 0.35f
+            shadowRect.set(cx - shadowW, footY - shadowH, cx + shadowW, footY + shadowH)
+            canvas.drawOval(shadowRect, shadowPaint)
+        }
+
+        dstRect.set(cx - half, cy - half, cx + half, cy + half)
+        canvas.save()
+        if (abs(state.bodyRotation) > 0.25f) {
+            canvas.rotate(state.bodyRotation, cx, cy)
+        }
+        canvas.drawBitmap(body, srcRect, dstRect, spritePaint)
+
+        if (eyes != null) {
+            val targetColor = resolvedEyeColor()
+            if (cachedFilterColor != targetColor) {
+                cachedFilterColor = targetColor
+                eyePaint.colorFilter = PorterDuffColorFilter(targetColor, PorterDuff.Mode.SRC_IN)
+            }
+            val glowAlpha = (state.antennaGlow.coerceIn(0.35f, 1.5f) * 210f).toInt().coerceIn(90, 255)
+            eyePaint.alpha = glowAlpha
+            canvas.drawBitmap(eyes, srcRect, dstRect, eyePaint)
+        }
+        canvas.restore()
+    }
+
+    private fun drawActiveProp(canvas: Canvas) {
+        val prop = state.activeProp
+        if (prop == PropType.NONE || prop.atlasIndex < 0) return
+        val propSheet = cachedPropSheet ?: return
+
+        val idx = prop.atlasIndex
+        val col = idx % PROP_COLS
+        val row = idx / PROP_COLS
+        propSrcRect.set(
+            col * PROP_CELL,
+            row * PROP_CELL,
+            (col + 1) * PROP_CELL,
+            (row + 1) * PROP_CELL
+        )
+
+        val density = resources.displayMetrics.density
+        val scale = state.scale.coerceIn(0.25f, 1.05f)
+        val dim = minOf(width, height).toFloat()
+        val propSize = dim * 0.26f * scale
+        val cx = width / 2f + state.bodyOffsetX
+        val cy = height / 2f + state.bodyOffsetY
+        val bobY = (sin(SystemClock.uptimeMillis() / 220.0) * 2.5 * density).toFloat()
+
+        val px: Float
+        val py: Float
+        if (prop.isHeadgear) {
+            px = cx + dim * 0.03f * scale
+            py = cy - dim * 0.38f * scale + bobY * 0.4f
+        } else {
+            val side = if (state.bodyRotationY < 0f) -1f else 1f
+            px = cx + side * dim * 0.29f * scale
+            py = cy - dim * 0.04f * scale + bobY
+        }
+
+        val half = propSize / 2f
+        propDstRect.set(px - half, py - half, px + half, py + half)
+        canvas.drawBitmap(propSheet, propSrcRect, propDstRect, propPaint)
+    }
+
+    private fun drawZzzOverlay(canvas: Canvas) {
         if (zzzParticles.isEmpty()) return
         val cx = width / 2f
         val headOffsetY = height * (0.5f - 0.34f * state.scale.coerceIn(0.4f, 1.05f))
@@ -87,11 +372,13 @@ class CompanionRenderer @JvmOverloads constructor(
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        webView.setBackgroundColor(Color.TRANSPARENT)
-        webView.setLayerType(LAYER_TYPE_HARDWARE, null)
+    private fun ensureWebView() {
+        if (webView != null || isReleased) return
+        val wv = WebView(context)
+        wv.setBackgroundColor(Color.TRANSPARENT)
+        wv.setLayerType(LAYER_TYPE_HARDWARE, null)
 
-        webView.settings.apply {
+        wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = true
@@ -102,9 +389,9 @@ class CompanionRenderer @JvmOverloads constructor(
             allowUniversalAccessFromFileURLs = true
         }
 
-        webView.webChromeClient = object : WebChromeClient() {}
+        wv.webChromeClient = object : WebChromeClient() {}
 
-        webView.webViewClient = object : WebViewClient() {
+        wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest
@@ -132,31 +419,54 @@ class CompanionRenderer @JvmOverloads constructor(
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (isReleased) return
+                if (isReleased || view != webView) return
                 isPageLoaded = true
                 applyColors()
                 update3DModelState(force = true)
             }
         }
 
-        webView.loadUrl("https://appassets.local/companion.html")
+        isPageLoaded = false
+        resetLast3DState()
+        webView = wv
+        addView(wv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        wv.loadUrl("https://appassets.local/companion.html")
+    }
+
+    private fun destroyWebView() {
+        val wv = webView ?: return
+        isPageLoaded = false
+        resetLast3DState()
+        removeView(wv)
+        wv.stopLoading()
+        wv.destroy()
+        webView = null
+    }
+
+    private fun resetLast3DState() {
+        lastScaleX = Float.NaN
+        lastScaleY = Float.NaN
+        lastRotationZ = Float.NaN
+        lastRotationY = Float.NaN
+        lastOffsetY = Float.NaN
+        lastTimeScale = Float.NaN
+        lastGlow = Float.NaN
+        lastAnimName = ""
+        lastPlayOnce = false
     }
 
     private fun applyColors() {
+        val wv = webView ?: return
         if (isReleased || !isPageLoaded) return
         val bodyColor = "#0A0E1A"
-        val eyeColor = if (antennaColor == Color.WHITE) {
-            "#00FFFF"
-        } else {
-            String.format("#%06X", 0xFFFFFF and antennaColor)
-        }
-        webView.evaluateJavascript("window.applyColors('$bodyColor', '$eyeColor');", null)
+        val eyeColor = resolvedEyeHex()
+        wv.evaluateJavascript("window.applyColors('$bodyColor', '$eyeColor');", null)
     }
 
     private fun update3DModelState(force: Boolean) {
-        if (isReleased || !isPageLoaded) return
+        val wv = webView ?: return
+        if (isReleased || !isPageLoaded || renderMode != RenderMode.MODEL_3D) return
 
-        // Uniform 1:1 proportions calibrated to DosCom.glb bounds (no 2D scaleX squash or 1.5x clip overflow)
         val uniformScale = state.scale.coerceIn(0.25f, 1.05f)
         val scaleX = uniformScale
         val scaleY = uniformScale
@@ -205,15 +515,13 @@ class CompanionRenderer @JvmOverloads constructor(
             }
         }
 
-        webView.evaluateJavascript(jsBuilder.toString(), null)
+        wv.evaluateJavascript(jsBuilder.toString(), null)
     }
 
     fun release() {
         if (isReleased) return
         isReleased = true
-        isPageLoaded = false
-        removeView(webView)
-        webView.stopLoading()
-        webView.destroy()
+        stopSpriteTicker()
+        destroyWebView()
     }
 }

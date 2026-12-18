@@ -16,6 +16,8 @@ class IdleAnimationEngine(
     private val onDrawZzz: (List<ZzzParticle>) -> Unit
 ) : Choreographer.FrameCallback {
 
+    var isModel3DMode: Boolean = false
+
     var animSpeedMultiplier: Float = 1f
         set(value) {
             field = value
@@ -65,11 +67,9 @@ class IdleAnimationEngine(
         if (!isRunning) return
         frameCount++
 
-        var floatOffset = 0f
         var glowOffset = 0f
         if (!isSleeping && targetState.animationName == "Idle_A") {
-            floatOffset = (Math.sin(frameCount * 0.05) * 1.5 * density).toFloat()
-            glowOffset = (Math.sin(frameCount * 0.04) * 0.15).toFloat()
+            glowOffset = (Math.sin(frameCount * 0.04) * 0.14).toFloat()
         }
 
         val elapsed = System.currentTimeMillis() - lastInteractionTime
@@ -78,16 +78,31 @@ class IdleAnimationEngine(
         }
 
         targetState.animationSpeed = animSpeedMultiplier
-        val rate = (0.04f * animSpeedMultiplier).coerceIn(0.015f, 0.25f)
+        val rate = (0.06f * animSpeedMultiplier).coerceIn(0.02f, 0.30f)
         lerpState(currentState, targetState, rate)
 
-        val drawState = currentState.copy(
-            bodyOffsetY = currentState.bodyOffsetY + floatOffset,
-            antennaGlow = (currentState.antennaGlow + glowOffset).coerceIn(0.15f, 2.5f)
-        )
-        onUpdateState(drawState)
+        // Avoid waking WebGL JS bridge on every vsync when resting in 3D Idle_A (Idle_A already breathes natively)
+        val shouldEmit = if (isModel3DMode && targetState.animationName == "Idle_A") {
+            frameCount % 6L == 0L || kotlin.math.abs(targetState.bodyOffsetY - currentState.bodyOffsetY) > 0.5f ||
+                kotlin.math.abs(targetState.bodyRotation - currentState.bodyRotation) > 0.25f
+        } else {
+            !isSleeping || frameCount % 4L == 0L
+        }
 
-        if (isSleeping) {
+        if (shouldEmit) {
+            val floatOffset = if (!isModel3DMode && !isSleeping && targetState.animationName == "Idle_A") {
+                (Math.sin(frameCount * 0.05) * 1.2 * density).toFloat()
+            } else {
+                0f
+            }
+            val drawState = currentState.copy(
+                bodyOffsetY = currentState.bodyOffsetY + floatOffset,
+                antennaGlow = (currentState.antennaGlow + glowOffset).coerceIn(0.15f, 2.5f)
+            )
+            onUpdateState(drawState)
+        }
+
+        if (isSleeping && frameCount % 3L == 0L) {
             updateZzzParticles()
         }
 
