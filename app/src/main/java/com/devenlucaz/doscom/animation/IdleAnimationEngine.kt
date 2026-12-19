@@ -34,6 +34,8 @@ class IdleAnimationEngine(
     val currentState = AnimationState()
     val targetState = AnimationState()
 
+    var onBeforeSleep: ((onReadyToSleep: () -> Unit) -> Unit)? = null
+
     private val handler = Handler(Looper.getMainLooper())
     private var sleepIdleRunnable: Runnable? = null
     private var wakeIdleRunnable: Runnable? = null
@@ -163,22 +165,41 @@ class IdleAnimationEngine(
     }
 
     private fun fallAsleep() {
+        if (isSleeping) return
         isSleeping = true
         wakeIdleRunnable?.let { handler.removeCallbacks(it) }
         sleepIdleRunnable?.let { handler.removeCallbacks(it) }
-        targetState.bodyRotationY = -35f
-        targetState.antennaGlow = 0.45f
-        targetState.animationName = "Lie_Down"
-        targetState.animationPlayOnce = true
-        sleepIdleRunnable = Runnable {
+
+        val enterSleepPose = {
             if (isSleeping) {
-                targetState.animationName = "Lie_Idle"
-                targetState.animationPlayOnce = false
+                targetState.activeProp = com.devenlucaz.doscom.character.PropType.NONE
+                targetState.bodyRotationY = 0f
+                targetState.bodyRotation = 0f
+                targetState.bodyOffsetY = 0f
+                targetState.antennaGlow = 0.30f
+                targetState.animationName = "Lie_Down"
+                targetState.animationPlayOnce = true
+                sleepIdleRunnable = Runnable {
+                    if (isSleeping) {
+                        targetState.animationName = "Lie_Idle"
+                        targetState.animationPlayOnce = false
+                    }
+                }
+                val lieDownMs = if (isModel3DMode) {
+                    (3050f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong()
+                } else {
+                    150L
+                }
+                handler.postDelayed(sleepIdleRunnable!!, lieDownMs)
             }
         }
-        // Lie_Down in DosCom.glb is 3.000s
-        val lieDownMs = (3050f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong()
-        handler.postDelayed(sleepIdleRunnable!!, lieDownMs)
+
+        val prepare = onBeforeSleep
+        if (prepare != null) {
+            prepare.invoke(enterSleepPose)
+        } else {
+            enterSleepPose()
+        }
     }
 
     fun wakeUp() {

@@ -136,8 +136,11 @@
 
         window.updateTransforms = function(scaleX, scaleY, rotationDeg, rotationYDeg, offsetYPx, timeScale, glow) {
             const yOffset = offsetYPx || 0;
+            const isLying = viewer.animationName === 'Lie_Idle' || viewer.animationName === 'Lie_Down';
+            const orbitYaw = (isLying && Math.abs(rotationYDeg) < 1) ? -52 : -rotationYDeg;
+            const orbitPitch = isLying ? 76 : 90;
             viewer.style.transform = `translateY(${yOffset}px) scale(${scaleX}, ${scaleY}) rotateZ(${rotationDeg}deg)`;
-            viewer.cameraOrbit = `${-rotationYDeg}deg 90deg auto`;
+            viewer.cameraOrbit = `${orbitYaw}deg ${orbitPitch}deg auto`;
             if (typeof timeScale === 'number' && Math.abs(timeScale - savedTimeScale) > 0.01) {
                 savedTimeScale = timeScale;
                 if (viewer.model) viewer.timeScale = savedTimeScale;

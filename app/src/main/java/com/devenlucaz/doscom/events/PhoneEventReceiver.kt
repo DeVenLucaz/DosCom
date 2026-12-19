@@ -13,7 +13,7 @@ import com.devenlucaz.doscom.character.PropType
 
 class PhoneEventReceiver(
     private val engine: IdleAnimationEngine,
-    private val onWalkToBottom: () -> Unit
+    private val onWalkToBottom: (onArrived: () -> Unit) -> Unit
 ) : BroadcastReceiver() {
 
     private var isLowBattery = false
@@ -44,10 +44,13 @@ class PhoneEventReceiver(
         when (intent?.action) {
             Intent.ACTION_POWER_CONNECTED -> {
                 handler.removeCallbacksAndMessages(null)
-                engine.targetState.bodyRotationY = 0f
+                if (engine.isSleeping) {
+                    engine.wakeUp()
+                }
                 engine.targetState.antennaGlow = 1.25f
                 if (isLowBattery) {
                     isLowBattery = false
+                    engine.targetState.bodyRotationY = 0f
                     engine.targetState.animationName = "Hit_A"
                     engine.targetState.animationPlayOnce = true
                     handler.postDelayed({ doChargeSequence() }, scaledMs(750L))
@@ -58,29 +61,36 @@ class PhoneEventReceiver(
             Intent.ACTION_POWER_DISCONNECTED -> {
                 handler.removeCallbacksAndMessages(null)
                 engine.targetState.activeProp = PropType.NONE
+                if (engine.isSleeping) return
                 engine.targetState.bodyRotationY = 0f
                 engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Sit_Floor_StandUp"
                 engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
-                    engine.targetState.animationName = "Idle_A"
-                    engine.targetState.animationPlayOnce = false
+                    if (!engine.isSleeping) {
+                        engine.targetState.animationName = "Idle_A"
+                        engine.targetState.animationPlayOnce = false
+                    }
                 }, scaledMs(1200L))
             }
             Intent.ACTION_BATTERY_CHANGED -> {}
             Intent.ACTION_BATTERY_LOW -> {
                 isLowBattery = true
+                if (engine.isSleeping) return
                 engine.targetState.bodyRotationY = 0f
                 engine.targetState.antennaGlow = 0.55f
                 engine.targetState.animationName = "Hit_A"
                 engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
-                    engine.targetState.animationName = "Crouching"
-                    engine.targetState.animationPlayOnce = false
+                    if (!engine.isSleeping) {
+                        engine.targetState.animationName = "Crouching"
+                        engine.targetState.animationPlayOnce = false
+                    }
                 }, scaledMs(750L))
             }
             Intent.ACTION_HEADSET_PLUG -> {
                 val state = intent.getIntExtra("state", 0)
+                if (engine.isSleeping) return
                 if (state == 1) {
                     engine.targetState.activeProp = PropType.BOOMBOX
                     engine.targetState.bodyRotationY = 0f
@@ -95,19 +105,24 @@ class PhoneEventReceiver(
                 }
             }
             Intent.ACTION_SCREEN_OFF -> {
-                engine.targetState.bodyRotationY = -35f
-                engine.targetState.antennaGlow = 0.45f
-                engine.targetState.animationName = "Lie_Idle"
-                engine.targetState.animationPlayOnce = false
+                if (!engine.isSleeping) {
+                    engine.targetState.bodyRotationY = 0f
+                    engine.targetState.antennaGlow = 0.35f
+                    engine.targetState.animationName = "Lie_Idle"
+                    engine.targetState.animationPlayOnce = false
+                }
             }
             Intent.ACTION_SCREEN_ON -> {
+                if (engine.isSleeping) return
                 engine.targetState.bodyRotationY = 0f
                 engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Waving"
                 engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
-                    engine.targetState.animationName = "Idle_A"
-                    engine.targetState.animationPlayOnce = false
+                    if (!engine.isSleeping) {
+                        engine.targetState.animationName = "Idle_A"
+                        engine.targetState.animationPlayOnce = false
+                    }
                 }, scaledMs(2200L))
             }
         }
@@ -115,13 +130,17 @@ class PhoneEventReceiver(
 
     private fun doChargeSequence() {
         val speed = engine.animSpeedMultiplier.coerceIn(0.25f, 3f)
-        onWalkToBottom()
-        engine.targetState.bodyRotationY = -20f
-        engine.targetState.animationName = "Sit_Floor_Down"
-        engine.targetState.animationPlayOnce = true
-        handler.postDelayed({
-            engine.targetState.animationName = "Sit_Floor_Idle"
-            engine.targetState.animationPlayOnce = false
-        }, (1050f / speed).toLong().coerceAtLeast(350L))
+        onWalkToBottom {
+            if (engine.isSleeping) return@onWalkToBottom
+            engine.targetState.bodyRotationY = -20f
+            engine.targetState.animationName = "Sit_Floor_Down"
+            engine.targetState.animationPlayOnce = true
+            handler.postDelayed({
+                if (!engine.isSleeping) {
+                    engine.targetState.animationName = "Sit_Floor_Idle"
+                    engine.targetState.animationPlayOnce = false
+                }
+            }, (1050f / speed).toLong().coerceAtLeast(350L))
+        }
     }
 }

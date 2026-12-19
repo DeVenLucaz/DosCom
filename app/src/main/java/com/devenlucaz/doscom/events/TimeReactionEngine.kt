@@ -133,11 +133,12 @@ class TimeReactionEngine(
             Settings.Global.AIRPLANE_MODE_ON, 0
         ) != 0
         if (isAirplaneMode) {
+            if (engine.isSleeping) return
             engine.targetState.activeProp = com.devenlucaz.doscom.character.PropType.PILOT_HAT
             engine.targetState.animationName = "Idle_B"
             engine.targetState.animationPlayOnce = true
             handler.postDelayed({
-                if (engine.targetState.animationName == "Idle_B") {
+                if (!engine.isSleeping && engine.targetState.animationName == "Idle_B") {
                     engine.targetState.animationName = "Idle_A"
                     engine.targetState.animationPlayOnce = false
                 }
@@ -254,7 +255,7 @@ class TimeReactionEngine(
                 wasKeyboardOpen = isOpen
 
                 val mode = com.devenlucaz.doscom.mode.ModeManager.getMode(context)
-                if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE) return@OnGlobalLayoutListener
+                if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE || engine.isSleeping) return@OnGlobalLayoutListener
 
                 if (isOpen) {
                     engine.targetState.bodyOffsetY = -12f * density

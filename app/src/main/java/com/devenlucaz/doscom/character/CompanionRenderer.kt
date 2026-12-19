@@ -56,7 +56,7 @@ class CompanionRenderer @JvmOverloads constructor(
         @Volatile private var cachedPropSheet: Bitmap? = null
 
         private fun getRowBitmaps(context: Context, row: Int): RowBitmaps? {
-            val safeRow = row.coerceIn(0, 13)
+            val safeRow = row.coerceIn(0, 19)
             spriteRowCache.get(safeRow)?.let { return it }
             synchronized(spriteRowCache) {
                 spriteRowCache.get(safeRow)?.let { return it }
@@ -201,7 +201,9 @@ class CompanionRenderer @JvmOverloads constructor(
 
             val speed = state.animationSpeed.coerceIn(0.25f, 3.0f)
             val intervalMs = when {
-                row == 9 -> 190L // Calm sleeping rhythm across 12 frames
+                row == 9 -> 150L // Gentle calm sleeping chest breathing across 12 frames
+                row == 14 || row == 15 -> (55f / speed).toLong().coerceIn(28L, 120L)
+                row == 18 || row == 19 -> (78f / speed).toLong().coerceIn(40L, 170L)
                 row == 0 || row == 1 || row == 8 -> (90f / speed).toLong().coerceIn(45L, 220L)
                 else -> (62f / speed).toLong().coerceIn(28L, 160L)
             }
@@ -276,18 +278,21 @@ class CompanionRenderer @JvmOverloads constructor(
     private fun resolveSpriteRow(animName: String, yawDeg: Float): Int {
         return when {
             animName == "Idle_B" -> 1
-            animName.startsWith("Walking") || animName == "Sneaking" -> if (yawDeg < 0f) 3 else 2
+            animName == "Climb_Ladder" -> if (yawDeg < 0f) 15 else 14
+            animName == "Sneaking" -> if (yawDeg < 0f) 19 else 18
+            animName.startsWith("Walking") -> if (yawDeg < 0f) 3 else 2
             animName.startsWith("Running") -> if (yawDeg < 0f) 5 else 4
             animName == "Waving" || animName == "Interact" -> 6
             animName == "Cheering" || animName.startsWith("Ranged_Magic") -> 7
             animName.startsWith("Sit_Floor") || animName.startsWith("Sit_Chair") ||
                 animName == "Crouching" || animName == "PickUp" -> 8
             animName.startsWith("Lie_") || animName.contains("Floor") -> 9
-            animName.startsWith("Jump_") || animName.startsWith("Dodge_") || animName == "Throw" -> 10
-            animName.startsWith("Hit_") || animName.startsWith("Death_") -> 11
+            animName.startsWith("Jump_") -> 10
+            animName.startsWith("Dodge_") || animName.startsWith("Hit_") || animName.startsWith("Death_") || animName == "Throw" -> 11
+            animName.startsWith("Melee_") -> 16
+            animName.startsWith("Fishing_") -> 17
             animName.startsWith("Work") || animName == "Pickaxing" || animName == "Hammering" ||
-                animName == "Digging" || animName.startsWith("Fishing_") ||
-                animName.startsWith("Holding_") || animName.startsWith("Melee_") -> 12
+                animName == "Digging" || animName.startsWith("Holding_") -> 12
             animName == "Push_Ups" || animName == "Sit_Ups" -> 13
             else -> 0
         }
@@ -495,7 +500,7 @@ class CompanionRenderer @JvmOverloads constructor(
         val offsetY = state.bodyOffsetY
         val timeScale = state.animationSpeed.coerceIn(0.25f, 3.0f)
         val glow = state.antennaGlow.coerceIn(0.15f, 2.5f)
-        val animationName = state.animationName
+        val animationName = if (state.animationName == "Climb_Ladder") "Sneaking" else state.animationName
         val playOnce = state.animationPlayOnce
 
         val transformChanged = force ||

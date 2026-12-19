@@ -84,6 +84,7 @@ class CompanionOverlayService : Service() {
 
     private var semiGhostView: View? = null
     private var semiGhostLayoutParams: WindowManager.LayoutParams? = null
+    private var ladderView: com.devenlucaz.doscom.ui.LadderOverlayView? = null
     private var initialPinchDist = 0f
     private var isPinching = false
     private var initialScaleForPinch = 1f
@@ -257,7 +258,7 @@ class CompanionOverlayService : Service() {
     private val reactionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val reactionType = intent?.getStringExtra("reactionType") ?: return
-            if (!::idleEngine.isInitialized) return
+            if (!::idleEngine.isInitialized || idleEngine.isSleeping) return
             if (reactionType == "positive") {
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 1.45f
@@ -276,7 +277,7 @@ class CompanionOverlayService : Service() {
 
     private val repeatReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
+            if (!::idleEngine.isInitialized || !::layoutParams.isInitialized || idleEngine.isSleeping) return
             idleEngine.targetState.animationName = "Waving"
             idleEngine.targetState.animationPlayOnce = true
             showSpeechBubble("psst... you good? 👀", layoutParams.x, layoutParams.y) {
@@ -458,6 +459,27 @@ class CompanionOverlayService : Service() {
             currentState.scale = defaultScale
             currentState.scaleX = 1f
             isModel3DMode = (initialMode == CompanionMode.AWARE)
+            onBeforeSleep = { onReadyToSleep ->
+                RoutineEngine.stopAll()
+                transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
+                appReactionResetRunnable?.let { handler.removeCallbacks(it) }
+                val bounds = getWanderBounds()
+                val dropPx = bounds.floorY - layoutParams.y
+                if (dropPx > 20f * density && ::wanderEngine.isInitialized) {
+                    val midX = (bounds.minX + bounds.maxX) / 2
+                    val wallX = if (layoutParams.x <= midX) bounds.minX else bounds.maxX
+                    wanderEngine.walkTo(
+                        destX = wallX,
+                        destY = bounds.floorY,
+                        allowWhileSleeping = true
+                    ) {
+                        onReadyToSleep()
+                    }
+                } else {
+                    if (::wanderEngine.isInitialized) wanderEngine.cancelWander()
+                    onReadyToSleep()
+                }
+            }
         }
         idleEngine.sleepTimerMs = 5 * 60 * 1000L
         applyCompanionModeVisuals(initialMode)
@@ -482,7 +504,14 @@ class CompanionOverlayService : Service() {
             setRotationY = { rot ->
                 idleEngine.targetState.bodyRotationY = rot
             },
-            getScale = { getCurrentScale() }
+            getScale = { getCurrentScale() },
+            isSleepingCheck = { ::idleEngine.isInitialized && idleEngine.isSleeping },
+            onStartLadderClimb = { wallX, startY, endY, isLeftWall ->
+                showWallLadder(wallX, startY, endY, isLeftWall)
+            },
+            onStopLadderClimb = {
+                hideWallLadder()
+            }
         ).apply {
             onWanderFinished = {
                 val bounds = getWanderBounds()
@@ -860,15 +889,16 @@ class CompanionOverlayService : Service() {
         windowManager.addView(overlayView, layoutParams)
         startIdleBehaviors()
 
-        phoneEventReceiver = com.devenlucaz.doscom.events.PhoneEventReceiver(idleEngine) {
-            val floorY = getWanderBounds().floorY
-            val animator = ValueAnimator.ofInt(layoutParams.y, floorY)
-            animator.duration = 500
-            animator.addUpdateListener { anim ->
-                layoutParams.y = anim.animatedValue as Int
-                updateRobotLayout()
+        phoneEventReceiver = com.devenlucaz.doscom.events.PhoneEventReceiver(idleEngine) { onArrived ->
+            val bounds = getWanderBounds()
+            val floorY = bounds.floorY
+            if ((floorY - layoutParams.y) > 20f * resources.displayMetrics.density) {
+                wanderEngine.walkTo(destX = layoutParams.x, destY = floorY) {
+                    onArrived()
+                }
+            } else {
+                onArrived()
             }
-            animator.start()
         }
         phoneEventReceiver.register(this)
 
@@ -982,6 +1012,7 @@ class CompanionOverlayService : Service() {
         try { if (::appContextWatcher.isInitialized) appContextWatcher.stop() } catch (e: Exception) { e.printStackTrace() }
         try { if (::timeReactionEngine.isInitialized) timeReactionEngine.stop() } catch (e: Exception) { e.printStackTrace() }
         try { stopIdleBehaviors() } catch (e: Exception) { e.printStackTrace() }
+        try { hideWallLadder(immediate = true) } catch (_: Exception) {}
         try { serviceScope.cancel() } catch (e: Exception) { e.printStackTrace() }
         try {
             if (::overlayView.isInitialized) {
@@ -996,6 +1027,55 @@ class CompanionOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? {
         return null
+    }
+
+    private fun showWallLadder(wallX: Int, startY: Int, endY: Int, isLeftWall: Boolean) {
+        hideWallLadder(immediate = true)
+        if (!::windowManager.isInitialized || !::overlayView.isInitialized) return
+        val density = resources.displayMetrics.density
+        val fallbackSizePx = (160 * density).toInt()
+        val viewW = if (overlayView.width > 0) overlayView.width else fallbackSizePx
+        val viewH = if (overlayView.height > 0) overlayView.height else fallbackSizePx
+        val bottomPad = getBottomVisualPadPx(viewH)
+        val screenWidth = ScreenMetrics.getScreenWidth(this)
+
+        val ladderTop = (startY + viewH / 2 - (36 * density).toInt()).coerceAtLeast(0)
+        val ladderBottom = (endY + viewH - bottomPad).coerceAtLeast(ladderTop + (80 * density).toInt())
+        val ladderW = (38 * density).toInt()
+        val ladderH = ladderBottom - ladderTop
+
+        val view = com.devenlucaz.doscom.ui.LadderOverlayView(this, isLeftWall)
+        val params = WindowManager.LayoutParams(
+            ladderW,
+            ladderH,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = if (isLeftWall) 0 else (screenWidth - ladderW)
+            y = ladderTop
+        }
+        try {
+            windowManager.addView(view, params)
+            ladderView = view
+            view.animate().alpha(1f).setDuration(180L).start()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hideWallLadder(immediate: Boolean = false) {
+        val view = ladderView ?: return
+        ladderView = null
+        if (immediate) {
+            try { windowManager.removeView(view) } catch (_: Exception) {}
+        } else {
+            view.animate().alpha(0f).setDuration(180L).withEndAction {
+                try { windowManager.removeView(view) } catch (_: Exception) {}
+            }.start()
+        }
     }
 
     private fun snapToNearestEdge() {
@@ -1496,6 +1576,7 @@ class CompanionOverlayService : Service() {
 
     private fun handleNotificationReaction(reactionType: String) {
         if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
+        if (idleEngine.isSleeping) return
         when (reactionType) {
             DosComNotificationListener.REACTION_WAVE -> {
                 idleEngine.interact()
@@ -1525,6 +1606,7 @@ class CompanionOverlayService : Service() {
 
     private fun handleAppCategoryReaction(categoryName: String) {
         if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
+        if (idleEngine.isSleeping) return
         val category = runCatching { AppCategory.valueOf(categoryName) }.getOrDefault(AppCategory.OTHER)
         BrainInput.recordAppSwitch(category)
 

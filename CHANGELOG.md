@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.1] - 2026-12-19
+### Fixed & Improved
+- **Side-Back Sleep Pose & Closed Eyelids (`body_r09.webp`, `eyes_r09.webp`, `companion.html`)**: Replaced prone open-eyed `Lie_Idle` sleep pose with a cozy one-sided-back reclining breathing loop and calm closed sleeping eyelids (`︶ ︶`); tuned 3D `AWARE` camera framing when lying down.
+- **No More "Sleeping While Standing" (`IdleAnimationEngine.kt`, `WanderEngine.kt`, `CompanionOverlayService.kt`, `PhoneEventReceiver.kt`, `TimeReactionEngine.kt`)**: Locked idle wander, unlock/screen-on resets, app-switch reactions, and keyboard/airplane checks while sleeping so `Zzz` never triggers upright; DosCom now climbs down to the bottom floor before lying down if sleepy on a high side bezel.
+- **2-Phase Wall-Ladder Climb → Bottom Walk (`LadderOverlayView.kt`, `WanderEngine.kt`, `ClimbEngine.kt`, `CompanionOverlayService.kt`)**: Added a holographic vertical wall ladder along the screen bezel and dedicated `Climb_Ladder` sprite rows (`r14`, `r15`). When descending from an elevated bezel (wander, charging, bedtime), DosCom climbs straight down the wall ladder first, hops off, and walks horizontally along the bottom.
+- **Airborne Kick, Tool & Sneak Sprites (`r10..r19`, `CompanionRenderer.kt`)**: Replaced the stiff T-pose `Jump_Idle` with a playful dangling kick (`r10`), upgraded `Working_A` to full-body `Hammering` (`r12`), and added dedicated sprite rows for Sword chop (`r16`), Fishing reel (`r17`), and Silent Mode `Sneaking` (`r18`/`r19`).
+
 ## [3.9.0] - 2026-12-18
 ### Added
 - **Spark Core Brain Expansion (`DosCombrain.kt`, `BrainInput.kt`, `brain.json` v5)**: Expanded SNN topology to 24 real telemetry inputs → specialized Subconscious (32), Left Logic (56), Right Creative (56) cores → Conscious Core (80) → 22 outputs (Chill, Work, Magic, 6 specific ToyBox props, and Home Corner nap). Replaced hardcoded `0.5f` activity/session placeholders and wired all 4 `PersonalityGrowth` traits including `TALKATIVE`.
