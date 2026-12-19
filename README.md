@@ -1,110 +1,98 @@
-# DosCom > *STILL IN PROGRESS/DEVELOPMENT.*
-
+# DosCom · v3.9.1
 
 > *"DosCom" is not an assistant pretending to be alive.*
-> *It is a tiny living creature that occasionally helps."*
+> *It is a tiny living creature that occasionally helps.*
 
-DosCom is a free Android companion that lives on your screen as a floating overlay. It is not a chatbot with a face. It is a creature first — curious, playful, emotionally present — that happens to occasionally be useful.
+DosCom is a free Android companion (Astro-ink-drop) that lives on your screen as a floating overlay. It is not a chatbot with a face. It is a creature first — curious, playful, emotionally present — that learns your habits and quietly adapts.
 
-It reacts to your phone, notices what you're doing, entertains itself when you're busy, and remembers how interactions make it feel. The AI is invisible infrastructure. You should never think "the AI detected something." You should think "it noticed."
+It reacts to your phone, notices what app you're using, learns when to stay quiet, climbs down a wall ladder before roaming the bottom, entertains itself with cutout ToyBox props, and remembers how interactions make it feel.
 
 ---
 
 ## Install
 
-> **You must install DosCom through [Obtainium](https://github.com/ImranR98/Obtainium) — not by downloading the APK directly.**
+> **Recommended: Install DosCom through [Obtainium](https://github.com/ImranR98/Obtainium) or ADB.**
 >
-> Android blocks Accessibility Service for APKs sideloaded directly from a browser or file manager. Obtainium installs apps the same way F-Droid does — Android treats it as a proper app source and the restriction is lifted. AWARE mode will not work without this.
+> Android 13+ blocks Accessibility Service by default for APKs installed manually via browser/file manager (`Restricted setting`). Obtainium + Shizuku / ADB lifts the restriction cleanly — or on ColorOS/Android 13+, tap **Accessibility → DosCom** once, then open **App Info → ⋮ → Allow restricted settings**. You can also use **Screen Vision (OCR)** without Accessibility.
 
-**Step 1 — Install Obtainium**
-Download and install Obtainium from [obtainium.imranr.dev](https://obtainium.imranr.dev) or its [GitHub Releases](https://github.com/ImranR98/Obtainium/releases).
+**Step 1 — Install Obtainium (or grab the APK from Releases)**
+Download Obtainium from [obtainium.imranr.dev](https://obtainium.imranr.dev) or add the latest APK from [GitHub Releases](https://github.com/DeVenLucaz/DosCom/releases/latest).
 
-**Step 2 — Add DosCom**
-Open Obtainium → Add App → paste this URL:
+**Step 2 — Add DosCom in Obtainium**
+Open Obtainium → Add App → paste:
 ```
 https://github.com/DeVenLucaz/DosCom
 ```
 
 **Step 3 — Install and run**
-Install the latest release through Obtainium, open DosCom, and complete onboarding.
+Complete onboarding (`Display over other apps` + optional Usage Access, Screen Vision, Notifications, Accessibility).
 
-> **Min Android:** 10 (API 29) · **Target:** Android 13+
+> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~8.2 MB
 
 ---
 
 ## The Three Modes
 
-Switch modes by **double tapping** DosCom. Triple tap opens Settings.
+Switch modes anytime by **double tapping** DosCom. **Triple tap** opens Settings. **Long press** opens Reactions & Chat. **Pinch** resizes.
 
-### ALIVE 🐾
-Overlay permission only. No API. No accessibility. No mic.
+### ALIVE 🐾 (Eco 2D)
+Overlay permission only. Ultra-light `384px` `2x`-SSAA WebP sprite animation engine.
+Pure living companion — wanders, climbs wall ladders, uses ToyBox props, reacts to phone sensors, and sleeps with zero utility pressure.
 
-The creature exists. It animates, reacts to phone events, entertains itself, and notices the world around it. Pure companion. Zero utility pressure.
+Antenna / eyes glow **cyan**.
 
-Antenna glows **white**.
+### AWAKE 💬 (2D + Chat & Caretaker)
+Everything in ALIVE, plus **Spark Core Offline Speech** and **Gentle Caretaker**.
+Speaks naturally using app awareness, mood, session length, ML Kit unbundled **Smart Reply** (`~200 KB`), and an optional **local AI / `llamdrop` (`localhost:8080`)** link in Settings.
 
-### AWAKE 💬
-Everything in ALIVE, plus a Gemini API key.
+Antenna / eyes glow **sky blue**.
 
-The creature can speak. Rarely. In toddler language. Not an assistant — just a creature that sometimes has something to say. Gemini drives the voice. Invisibly.
+### AWARE 🧠 (Full 3D + Screen Sense)
+Everything in AWAKE, rendered using the custom-sculpted **Astro-ink-drop 3D model** (`DosCom.glb`, `132` animations via hardware-accelerated `<model-viewer>`), plus on-device **Screen Vision (OCR)** and optional Accessibility pointing so DosCom can find elements on screen and read visible text.
 
-Antenna glows **blue**.
-
-### AWARE 🧠
-Everything in AWAKE, plus Accessibility permission.
-
-The creature has an extra sense. It notices what app is open, reacts to what's on screen, and occasionally points at things like a toddler going "look! look!" Accessibility is a sense, not a feature.
-
-Antenna glows **green**.
+Antenna / eyes glow **emerald green**.
 
 ---
 
 ## What DosCom Does
 
-### It moves like a creature
-DosCom travels across your screen using a mime movement system — it selects a style based on distance, direction, mood, and time of day. Walk, slide, staircase, skateboard, tightrope, balloon, rocket, moonwalk. 1% random moonwalk regardless of all other conditions.
+### Hybrid 2D/3D Astro-ink-drop Visuals
+- **3D Model (`AWARE`):** Custom sculpted `DosCom.glb` with spiral galaxy torso emittance and `132` skeletal animations.
+- **HD Sprite Sheets (`ALIVE` / `AWAKE`):** `20` ultra-crisp `384×384` `2x`-SSAA WebP rows (`12` frames each) covering idle, walk, run, airborne dangling kick, wall-ladder climbs, sword chop, fishing reel, hammering, sneaking, waving, cheering, sitting, and side-back sleeping with closed crescent eyelids.
+- **Cutout ToyBox Sprites:** `256×256` lossless WebP cutouts for every handheld toy, headgear, and discovery item.
 
-It climbs edges. It slips sometimes (15% chance per 5 cycles). It occasionally stops mid-climb to rest and decides whether to continue or slide back down.
+### Moves Like a Creature
+- **Wall-Ladder Descent → Bottom Walk:** When perched high on a screen edge, DosCom spawns a glowing holographic wall ladder (`LadderOverlayView`) along the bezel, climbs straight down rung-by-rung, steps onto the floor, and walks or runs horizontally across the bottom.
+- **Home Corner (`HomeCornerSystem`):** Learns where you prefer to park it (`DataStore`) and walks back to rest in your favorite corner.
 
-### It has a life when nothing is happening
-A full idle animation catalog runs continuously when DosCom isn't busy: subtle body bob, blinking, antenna glow pulse, and random sub-animations — stretches, sneezes, hiccups, yawns, coin flips, phone checks. Sleep kicks in after your configured timer. Zzz particles float upward. It wakes instantly on any touch.
+### It Has a Life & Toys When Idle
+- Explores 6 ToyBox items — **Fishing Rod**, **Magnifying Glass** (persisted discoveries: Ancient Fossil, Pirate Coin, Strange Rock, Mystery Artifact, Tiny Bug, Shiny Gem), **Treasure Map** (walks screen waypoints before digging), **Cardboard Sword**, **Binoculars**, and **Book** (lulls DosCom into a reading nap).
+- Sleeps peacefully reclined on its side/back with closed crescent eyes and rising `Zzz` particles; wakes immediately on tap or drag.
 
-### It reacts to your phone
-- **Charging:** sprints to the bottom, sits down, mimes plugging in, shows a battery bar on its chest
-- **Low battery:** collapses, recovers, then runs to charge
-- **Headphones:** pulls out a boombox, dances while connected
-- **Screenshot:** photobombs
-- **Keyboard open:** peeks over the top
-- **Silent mode:** moves in exaggerated tiptoe
-- **Airplane mode:** puts on a pilot hat
-- **Shake:** grabs the nearest edge and glares
-- **Walking detected:** bounces in rhythm with your steps
+### It Reacts to Your Phone & Cares About Pace
+- **Charging:** Climbs down to the floor and sits cheerfully.
+- **Headphones:** Pulls out a boombox and dances.
+- **Screenshots:** Waves (`"Caught in 4K!"`).
+- **Keyboard open:** Peeks above the keyboard edge.
+- **Silent mode:** Switches to crouching **Sneaking** tiptoes.
+- **Airplane mode:** Puts on aviator goggles (`PILOT_HAT`).
+- **Shake / Steps:** Reacts to hard shakes (`Dodge_Backward` against bezel) and bounces rhythmically when walking steps are detected.
+- **Gentle Caretaker:** Cooldown-protected check-ins for late-night scrolling, long sessions, and low battery (`<= 15%`).
 
-### It has toys
-When bored, DosCom pulls out toys from its toy box — fishing rod, magnifying glass, treasure map, sword, binoculars, book. Each toy has its own full animation sequence. The book can put it to sleep. The map sends it on a systematic screen exploration. The magnifying glass triggers a discovery sequence where it finds imaginary artifacts and holds them up for you to react to.
+### Spark Core Brain & Quiet Mode (`DosCombrain.kt`, `brain.json` v5)
+Every install grows an individual offline **4-Core Spiking Neural Network** (`Leaky Integrate-and-Fire` in pure Kotlin):
+- `24` live telemetry inputs (no hardcoded stubs — battery, charging, time, live activity, session minutes, emotional sentiment, all 4 `PersonalityGrowth` traits including `TALKATIVE`, drag velocity, OCR detection, mood, app categories, quiet bias, caretaker flag).
+- Masked specialization across **Subconscious (32)**, **Left Logic (56)**, and **Right Creative (56)** cores feeding into **Conscious (80)** → **`22` behavioral outputs** (Chill, Work, Magic, specific ToyBox props, Home Corner nap).
+- **Per-App Quiet Mode (`AppPreferenceMemory`):** Learns which apps you quickly shoo/dismiss DosCom in (or explicitly tell it `"be quiet"`), automatically softening opacity and tucking out of the way next time you open those apps.
 
-### It has a brain
-Every install of DosCom has a unique Spiking Neural Network (Leaky Integrate-and-Fire) that makes behavioral decisions — which toy to pick, which mime to use, how often to trigger discoveries. The brain learns from your reactions and saves its weights. No two DosComs behave identically over time.
-
-### It remembers how it feels
-DosCom tracks a persistent emotional sentiment score. Positive reactions make it more confident and energetic. Negative reactions make it quieter and more withdrawn. It recovers — toddlers forgive fast. Long press DosCom to open the reaction box.
-
-### It knows your birthday
-Set your birthday in Settings and DosCom runs a full day persona: midnight confetti, morning gift box, afternoon tiny cake, evening party hat at a slight tilt. DosCom also has its own birthday (install date). It eats the whole cake itself and gets embarrassed if you tap it that day.
-
----
-
-## The Robot
-
-DosCom is drawn entirely in code using Android Canvas. No image assets. No spritesheets. Chibi proportions, silver color scheme, expressive face system — open/closed/wide eyes, pupil direction, happy/worried/neutral mouth, blush, tongue, and props all rendered live every frame.
-
-Pinch to resize. The scale preference saves between sessions.
+### Emotion & Birthdays
+Tracks decayed persistent sentiment (`EmotionalMemory`) and celebrates both your birthday (set in Settings) and DosCom's own install anniversary with party hats, gift boxes, and tiny cake.
 
 ---
 
 ## Tech Stack
 
-Kotlin · Canvas · WindowManager · AccessibilityService · Gemini API · Spiking Neural Network (pure Kotlin LIF) · SharedPreferences · Choreographer · GitHub Actions CI/CD
+Kotlin · Custom 3D `DosCom.glb` (`<model-viewer>`) · `2x`-SSAA WebP Sprites · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN (pure Kotlin LIF v5) · Jetpack `DataStore` · Dagger Hilt · `Choreographer` · GitHub Actions CI/CD
 
 ---
 
@@ -116,32 +104,7 @@ cd DosCom
 ./gradlew assembleRelease
 ```
 
-Requires: Android Studio, JDK 17, Android SDK 34+. CI builds on every push to `main`. Signed release builds on version tags.
-
----
-
-## Status
-
-| Phase | Description | Status |
-|---|---|---|
-| 1 | Mode system + Settings | ✅ Complete |
-| 2a | Static robot drawing | ✅ Complete |
-| 2b | Animation state + limbs | ✅ Complete |
-| 3 | Position-aware poses | ✅ Complete |
-| 4 | Climb + mime movement | ✅ Complete |
-| 5 | Idle animations + sleep | ✅ Complete |
-| 6 | Toy box + self entertainment | ✅ Complete |
-| 7 | Phone event reactions | ✅ Complete |
-| 8 | DosCom Brain (SNN) | ✅ Complete |
-| 9 | Emotional memory + reactions | ✅ Complete |
-| 10 | Birthday system | ✅ Complete |
-| 11 | Glassmorphism UI | ✅ Complete |
-| 12 | AWAKE mode (Gemini voice) | ✅ Complete |
-| 13 | AWARE mode (screen sense) | ✅ Complete |
-| 14 | Touch modes + pinch resize | ✅ Complete |
-| 15 | Onboarding V2 | ✅ Complete |
-| 16 | Final polish | ✅ Complete |
-| — | **V2 Testing** | 🔄 In progress |
+Requires: Android SDK 34+, JDK 17. CI builds release APKs on every push to `main`.
 
 ---
 
@@ -149,9 +112,10 @@ Requires: Android Studio, JDK 17, Android SDK 34+. CI builds on every push to `m
 
 | Project | What it does |
 |---|---|
-| 💣 **[MINEPATH](https://github.com/DeVenLucaz/minepath)** | Browser minesweeper survival game. One chicken. One minefield. No second chances. |
-| 🦙 **[llamdrop](https://github.com/DeVenLucaz/llamdrop)** | Run local AI on any device — Android, Linux, Raspberry Pi. Reads your hardware, picks the right model, runs it. |
-| 🟢 **[Vernux](https://github.com/DeVenLucaz/Vernux)** | Natural language interface for Termux. Type what you want in plain English. 700+ commands, offline AI fallback. |
+| 💣 **[MINEPATH](https://github.com/DeVenLucaz/minepath)** | Browser & Android minesweeper survival game. One chicken. One minefield. |
+| 🦙 **[llamdrop](https://github.com/DeVenLucaz/llamdrop)** | Run local AI on any device — Android, Linux, Raspberry Pi. |
+| 🟢 **[Vernux](https://github.com/DeVenLucaz/Vernux)** | Offline natural-language CLI for Termux & Linux with 4-tier safety shield. |
+| 🤖 **[Lok.AI](https://github.com/DeVenLucaz/Lok.AI)** | Native Android local GGUF app powered by C++ JNI + `llama.cpp`. |
 
 ---
 
@@ -164,7 +128,7 @@ Source Available — All Rights Reserved.
 ## Built By
 
 **DeVen — [DeVenLucaz](https://github.com/DeVenLucaz)**
-Independent creator. Pune, India.
-Building games, tools, music, and interactive fiction entirely on Android.
+Independent builder. Pune, India.
+Creating Android apps, local AI tools, games, and fiction directly from a phone in Termux.
 
 *There is a tiny creature living inside my phone.*
