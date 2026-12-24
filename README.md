@@ -27,7 +27,7 @@ https://github.com/DeVenLucaz/DosCom
 **Step 3 — Install and run**
 Complete onboarding (`Display over other apps` + optional Usage Access, Screen Vision, Notifications, Accessibility).
 
-> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~7.5 MB (core APK)
+> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~8.3 MB (core APK)
 
 ---
 
