@@ -2,11 +2,14 @@ package com.devenlucaz.doscom.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.graphics.Rect
 import android.content.Intent
 import android.graphics.Path
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.devenlucaz.doscom.animation.ShimejiPhysics
+import com.devenlucaz.doscom.vernux.ActionSafetyShield
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.data.dataStore
@@ -116,6 +119,75 @@ class DosComAccessibilityService : AccessibilityService() {
             if (hit) return true
         }
         return false
+    }
+
+    /**
+     * Scans the active app's UI tree for wide horizontal cards, players, toolbars, or chat bars
+     * where DosCom can perch playfully in AWARE mode. Skips protected banking/UPI apps & passwords.
+     */
+    fun findPerchLedges(
+        screenWidth: Int,
+        screenHeight: Int,
+        statusBarHeight: Int,
+        minWidthPx: Int
+    ): List<ShimejiPhysics.LedgeRect> {
+        val root = rootInActiveWindow ?: return emptyList()
+        val ledges = ArrayList<ShimejiPhysics.LedgeRect>()
+        val rect = Rect()
+        try {
+            val pkg = root.packageName?.toString().orEmpty()
+            if (ActionSafetyShield.isProtectedApp(pkg)) return emptyList()
+
+            fun collect(node: AccessibilityNodeInfo?, depth: Int) {
+                if (node == null || depth > 10 || ledges.size >= 18) return
+                if (!node.isVisibleToUser || node.isPassword) return
+                node.getBoundsInScreen(rect)
+                val w = rect.width()
+                val h = rect.height()
+                val cls = node.className?.toString().orEmpty()
+                val looksLikeSurface = node.isClickable || node.isScrollable ||
+                    cls.contains("Card", ignoreCase = true) ||
+                    cls.contains("Toolbar", ignoreCase = true) ||
+                    cls.contains("EditText", ignoreCase = true) ||
+                    cls.contains("FrameLayout", ignoreCase = true) ||
+                    cls.contains("LinearLayout", ignoreCase = true) ||
+                    cls.contains("Surface", ignoreCase = true)
+
+                val topInWindow = rect.top - statusBarHeight
+                val maxPerchY = (screenHeight - statusBarHeight) * 0.85f
+                if (looksLikeSurface &&
+                    w >= minWidthPx &&
+                    w <= (screenWidth * 0.98f).toInt() &&
+                    h >= (28 * resources.displayMetrics.density).toInt() &&
+                    h <= (screenHeight * 0.65f).toInt() &&
+                    topInWindow >= (72 * resources.displayMetrics.density).toInt() &&
+                    topInWindow <= maxPerchY.toInt()
+                ) {
+                    ledges.add(
+                        ShimejiPhysics.LedgeRect(
+                            left = rect.left.coerceAtLeast(0),
+                            top = topInWindow,
+                            right = rect.right.coerceAtMost(screenWidth),
+                            bottom = rect.bottom - statusBarHeight
+                        )
+                    )
+                }
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    try {
+                        collect(child, depth + 1)
+                    } finally {
+                        child.recycle()
+                    }
+                }
+            }
+            collect(root, 0)
+        } catch (_: Exception) {
+            return emptyList()
+        } finally {
+            root.recycle()
+        }
+        return ledges.distinctBy { "${it.left / 24}_${it.top / 20}_${it.right / 24}" }
     }
 
     fun performScroll(down: Boolean): Boolean {

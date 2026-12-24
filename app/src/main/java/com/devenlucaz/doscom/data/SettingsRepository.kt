@@ -37,6 +37,8 @@ class SettingsRepository @Inject constructor(
         val APP_PREFERENCES = stringPreferencesKey("app_preferences")
         val SMART_REPLY_ENABLED = booleanPreferencesKey("smart_reply_enabled")
         val CARETAKER_ENABLED = booleanPreferencesKey("caretaker_enabled")
+        val CHIRPS_ENABLED = booleanPreferencesKey("chirps_enabled")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val CUSTOM_AI_ENABLED = booleanPreferencesKey("custom_ai_enabled")
         val CUSTOM_AI_URL = stringPreferencesKey("custom_ai_url")
         val CUSTOM_AI_MODEL = stringPreferencesKey("custom_ai_model")
@@ -57,6 +59,8 @@ class SettingsRepository @Inject constructor(
     val installDate: Flow<String?> = dataStore.data.map { it[INSTALL_DATE] }
     val smartReplyEnabled: Flow<Boolean> = dataStore.data.map { it[SMART_REPLY_ENABLED] ?: true }
     val caretakerEnabled: Flow<Boolean> = dataStore.data.map { it[CARETAKER_ENABLED] ?: true }
+    val chirpsEnabled: Flow<Boolean> = dataStore.data.map { it[CHIRPS_ENABLED] ?: false }
+    val hapticsEnabled: Flow<Boolean> = dataStore.data.map { it[HAPTICS_ENABLED] ?: true }
     val customAiEnabled: Flow<Boolean> = dataStore.data.map { it[CUSTOM_AI_ENABLED] ?: false }
     val customAiUrl: Flow<String> = dataStore.data.map { it[CUSTOM_AI_URL] ?: DEFAULT_LOCAL_AI_URL }
     val customAiModel: Flow<String> = dataStore.data.map { it[CUSTOM_AI_MODEL] ?: "" }
@@ -115,6 +119,14 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setCaretakerEnabled(enabled: Boolean) {
         dataStore.edit { it[CARETAKER_ENABLED] = enabled }
+    }
+
+    suspend fun setChirpsEnabled(enabled: Boolean) {
+        dataStore.edit { it[CHIRPS_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        dataStore.edit { it[HAPTICS_ENABLED] = enabled }
     }
 
     suspend fun setCustomAiConfig(enabled: Boolean, url: String, model: String, key: String) {

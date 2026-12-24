@@ -13,7 +13,8 @@ import com.devenlucaz.doscom.character.PropType
 
 class PhoneEventReceiver(
     private val engine: IdleAnimationEngine,
-    private val onWalkToBottom: (onArrived: () -> Unit) -> Unit
+    private val onWalkToBottom: (onArrived: () -> Unit) -> Unit,
+    private val onComfortSignal: ((signal: String) -> Unit)? = null
 ) : BroadcastReceiver() {
 
     private var isLowBattery = false
@@ -47,6 +48,7 @@ class PhoneEventReceiver(
                 if (engine.isSleeping) {
                     engine.wakeUp()
                 }
+                onComfortSignal?.invoke("charging")
                 engine.targetState.antennaGlow = 1.25f
                 if (isLowBattery) {
                     isLowBattery = false
@@ -76,6 +78,7 @@ class PhoneEventReceiver(
             Intent.ACTION_BATTERY_CHANGED -> {}
             Intent.ACTION_BATTERY_LOW -> {
                 isLowBattery = true
+                onComfortSignal?.invoke("low_battery")
                 if (engine.isSleeping) return
                 engine.targetState.bodyRotationY = 0f
                 engine.targetState.antennaGlow = 0.55f
@@ -113,6 +116,7 @@ class PhoneEventReceiver(
                 }
             }
             Intent.ACTION_SCREEN_ON -> {
+                onComfortSignal?.invoke("screen_on")
                 if (engine.isSleeping) return
                 engine.targetState.bodyRotationY = 0f
                 engine.targetState.antennaGlow = 1f

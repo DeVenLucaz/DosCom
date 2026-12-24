@@ -11,10 +11,14 @@ import com.devenlucaz.doscom.data.dataStore
 import com.devenlucaz.doscom.personality.ConversationHistory
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.personality.UserMood
+import com.devenlucaz.doscom.systems.BirthdaySystem
 import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.systems.HomeCornerSystem
+import com.devenlucaz.doscom.systems.ToddlerGrowthStage
 import com.devenlucaz.doscom.vernux.StyleTone
 import com.devenlucaz.doscom.vernux.VernuxStore
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import com.google.mlkit.nl.smartreply.SmartReply
 import com.google.mlkit.nl.smartreply.SmartReplyGenerator
 import com.google.mlkit.nl.smartreply.SmartReplySuggestionResult
@@ -173,10 +177,21 @@ object LocalSpeechEngine {
         val sentiment = appContext?.let { EmotionalMemory.getSentiment(it) } ?: 0f
 
         return when {
-            triggerLower.contains("hello") || triggerLower.contains("hi") || triggerLower == "hey" -> when {
-                isLateNight -> "Hii! Late night squad on $appName! 🌙"
-                mood == UserMood.FOCUSED -> "Hi! Keeping it chill while you focus on $appName."
-                else -> "Hi hi! Ready to hang out on $appName!"
+            triggerLower.contains("hello") || triggerLower.contains("hi") || triggerLower == "hey" -> {
+                val defaultMsg = when {
+                    isLateNight -> "Hii! Late night squad on $appName! 🌙"
+                    mood == UserMood.FOCUSED -> "Hi! Keeping it chill while you focus on $appName."
+                    else -> "Hi hi! Ready to hang out on $appName!"
+                }
+                if (appContext != null) {
+                    val days = runCatching {
+                        ChronoUnit.DAYS.between(BirthdaySystem.getInstallDate(appContext), LocalDate.now()).coerceAtLeast(0L)
+                    }.getOrDefault(14L)
+                    val stage = ToddlerGrowthStage.evaluateStage(days, BrainManager.brain.totalLearnSteps, VernuxStore.phraseMemory.size())
+                    ToddlerGrowthStage.flavorGreeting(stage, defaultMsg)
+                } else {
+                    defaultMsg
+                }
             }
             triggerLower.contains("what") && triggerLower.contains("doing") -> {
                 if (sessionMinutes >= 20) "Chilling with you on $appName for ${sessionMinutes}m! 👀"

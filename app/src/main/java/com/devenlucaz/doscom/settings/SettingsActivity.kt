@@ -32,9 +32,16 @@ import com.devenlucaz.doscom.mode.TouchMode
 import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.service.ServiceManager
+import com.devenlucaz.doscom.audio.SoundChirpEngine
+import com.devenlucaz.doscom.systems.BirthdaySystem
 import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.systems.HomeCornerSystem
+import com.devenlucaz.doscom.systems.ToddlerGrowthStage
+import com.devenlucaz.doscom.utils.HapticFeedbackHelper
+import com.devenlucaz.doscom.vernux.DosComIntentCatalog
 import com.devenlucaz.doscom.vernux.VernuxStore
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import com.devenlucaz.doscom.utils.PermissionHelper
 import com.devenlucaz.doscom.utils.ScreenshotHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -167,6 +174,9 @@ class SettingsActivity : AppCompatActivity() {
         tvBrainStatus = findViewById(R.id.tvBrainStatus)
         val switchSmartReply = findViewById<SwitchCompat>(R.id.switchSmartReply)
         val switchCaretaker = findViewById<SwitchCompat>(R.id.switchCaretaker)
+        val switchHaptics = findViewById<SwitchCompat>(R.id.switchHaptics)
+        val switchChirps = findViewById<SwitchCompat>(R.id.switchChirps)
+        val btnCommandCheatSheet = findViewById<Button>(R.id.btnCommandCheatSheet)
         val switchCustomAi = findViewById<SwitchCompat>(R.id.switchCustomAi)
         val panelCustomAi = findViewById<LinearLayout>(R.id.panelCustomAi)
         val btnPresetLlamdrop = findViewById<Button>(R.id.btnPresetLlamdrop)
@@ -232,6 +242,39 @@ class SettingsActivity : AppCompatActivity() {
             lifecycleScope.launch { settingsRepo.setCaretakerEnabled(isChecked) }
         }
 
+        switchHaptics.setOnCheckedChangeListener { _, isChecked ->
+            HapticFeedbackHelper.hapticsEnabled = isChecked
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch { settingsRepo.setHapticsEnabled(isChecked) }
+        }
+
+        switchChirps.setOnCheckedChangeListener { _, isChecked ->
+            SoundChirpEngine.chirpsEnabled = isChecked
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch { settingsRepo.setChirpsEnabled(isChecked) }
+            if (isChecked) SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HAPPY)
+        }
+
+        btnCommandCheatSheet.setOnClickListener {
+            val message = buildString {
+                for (domain in com.devenlucaz.doscom.vernux.IntentDomain.values()) {
+                    appendLine("▸ ${domain.name}")
+                    DosComIntentCatalog.PATTERNS
+                        .filter { it.domain == domain }
+                        .forEach { p ->
+                            appendLine("  • \"${p.example}\" — ${p.label}")
+                        }
+                    appendLine()
+                }
+                append("Tip: Tap \"Did you mean?\" bubbles so DosCom learns your slang locally!")
+            }
+            AlertDialog.Builder(this)
+                .setTitle("What Can I Tell DosCom?")
+                .setMessage(message)
+                .setPositiveButton("Got it", null)
+                .show()
+        }
+
         switchCustomAi.setOnCheckedChangeListener { _, isChecked ->
             panelCustomAi.visibility = if (isChecked) View.VISIBLE else View.GONE
             if (!spinnersReady) return@setOnCheckedChangeListener
@@ -273,6 +316,12 @@ class SettingsActivity : AppCompatActivity() {
             switchPassiveObservation.isChecked = settingsRepo.passiveObservation.first()
             switchSmartReply.isChecked = settingsRepo.smartReplyEnabled.first()
             switchCaretaker.isChecked = settingsRepo.caretakerEnabled.first()
+            val hapticsOn = settingsRepo.hapticsEnabled.first()
+            val chirpsOn = settingsRepo.chirpsEnabled.first()
+            switchHaptics.isChecked = hapticsOn
+            switchChirps.isChecked = chirpsOn
+            HapticFeedbackHelper.hapticsEnabled = hapticsOn
+            SoundChirpEngine.chirpsEnabled = chirpsOn
             val customEnabled = settingsRepo.customAiEnabled.first()
             switchCustomAi.isChecked = customEnabled
             panelCustomAi.visibility = if (customEnabled) View.VISIBLE else View.GONE
@@ -391,6 +440,10 @@ class SettingsActivity : AppCompatActivity() {
                         switchPassiveObservation.isChecked = true
                         switchSmartReply.isChecked = true
                         switchCaretaker.isChecked = true
+                        switchHaptics.isChecked = true
+                        switchChirps.isChecked = false
+                        HapticFeedbackHelper.hapticsEnabled = true
+                        SoundChirpEngine.chirpsEnabled = false
                         switchCustomAi.isChecked = false
                         panelCustomAi.visibility = View.GONE
                         etCustomAiUrl.setText(SettingsRepository.DEFAULT_LOCAL_AI_URL)
@@ -477,8 +530,16 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun refreshBrainStatus() {
+        val days = runCatching {
+            ChronoUnit.DAYS.between(BirthdaySystem.getInstallDate(this), LocalDate.now()).coerceAtLeast(0L)
+        }.getOrDefault(0L)
+        val stage = ToddlerGrowthStage.evaluateStage(
+            daysSinceInstall = days,
+            brainLessons = BrainManager.brain.totalLearnSteps,
+            learnedPhrases = VernuxStore.phraseMemory.size()
+        )
         tvBrainStatus?.text = buildString {
-            appendLine("Tier: Spark Core (Built-in · Tiny Offline Brain)")
+            appendLine("Tier: Spark Core · Stage: ${stage.displayName} (Day ${days + 1})")
             appendLine("Trait: ${PersonalityGrowth.getSummary()}")
             appendLine("Brain: ${BrainManager.brain.getTelemetrySummary()}")
             appendLine("Favorite Corner: ${HomeCornerSystem.getSummary()}")

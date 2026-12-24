@@ -106,6 +106,45 @@ object DosComIntentCatalog {
             brainOutputIndex = 5
         ),
         IntentPattern(
+            id = "creature_peekaboo",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "peek a boo", "peekaboo", "hide and seek", "play peek", "peek edge"
+            ),
+            label = "Play peek-a-boo",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Hides behind the screen edge and peeks one glowing eye out until tapped",
+            example = "peek a boo",
+            brainOutputIndex = 14
+        ),
+        IntentPattern(
+            id = "creature_chase",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "chase my finger", "play chase", "follow my finger", "catch my finger", "mini game"
+            ),
+            label = "Chase my finger",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Starts a 15-second bottom-bezel finger chase mini-game",
+            example = "chase my finger",
+            brainOutputIndex = 11
+        ),
+        IntentPattern(
+            id = "creature_twin",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "summon twin", "buddy twin", "spawn twin", "make a twin", "twin easter egg", "clone yourself"
+            ),
+            label = "Buddy twin (20s)",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Spawns a tiny temporary twin buddy for ~20s that high-fives and pops away",
+            example = "summon twin",
+            brainOutputIndex = 5
+        ),
+        IntentPattern(
             id = "creature_switch_mode",
             domain = IntentDomain.CREATURE,
             triggers = listOf(
@@ -432,11 +471,11 @@ object DosComIntentCatalog {
 
     fun formatCheatSheet(crisp: Boolean = false): String {
         return if (crisp) {
-            "Commands: nap · sword · fish · quiet · mode · torch on/off · battery · timer 10m · open <app> · calc 25% of 480 · copy otp · scroll down · back · find <word> · focus mode · bedtime · dev mode"
+            "Commands: nap · sword · fish · peekaboo · chase my finger · twin · quiet · mode · torch on/off · battery · timer 10m · open <app> · calc 25% of 480 · copy otp · scroll down · back · find <word> · focus mode · bedtime · dev mode"
         } else {
             buildString {
                 appendLine("Try telling me:")
-                appendLine("• Creature: nap, sword, fishing, quiet, switch mode")
+                appendLine("• Creature & Play: nap, sword, fishing, peek a boo, chase my finger, summon twin, quiet, switch mode")
                 appendLine("• Tools: torch on/off, battery, timer 10 min, open YouTube, 25% of 480, copy otp")
                 appendLine("• Screen: scroll down, go back, find search")
                 append("• Recipes: focus mode, bedtime, dev mode")

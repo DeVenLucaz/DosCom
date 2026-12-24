@@ -27,7 +27,9 @@ class WanderEngine(
     var isSleepingCheck: () -> Boolean = { false },
     var onStartLadderClimb: ((wallX: Int, startY: Int, endY: Int, isLeftWall: Boolean) -> Unit)? = null,
     var onStopLadderClimb: (() -> Unit)? = null,
-    var onWanderFinished: (() -> Unit)? = null
+    var onWanderFinished: (() -> Unit)? = null,
+    var onFootstep: ((x: Int, y: Int) -> Unit)? = null,
+    var onLadderRung: (() -> Unit)? = null
 ) : Choreographer.FrameCallback {
 
     private enum class MovePhase {
@@ -50,6 +52,8 @@ class WanderEngine(
     private var posX = 0f
     private var posY = 0f
     private var lastFrameNanos = 0L
+    private var lastFootstepX = Float.NaN
+    private var lastLadderRungY = Float.NaN
     // Calibrated in dp/sec to match DosCom.glb stride durations (Sneaking 2.13s, Walking_A 1.07s, Running_A 0.80s)
     private var baseSpeedDpPerSec = 55f
     var animSpeedMultiplier: Float = 1f
@@ -187,6 +191,7 @@ class WanderEngine(
     private fun startLadderPhase() {
         movePhase = MovePhase.CLIMB_LADDER
         posX = wallEdgeX.toFloat()
+        lastLadderRungY = posY
         setPos(wallEdgeX, posY.roundToInt())
         baseSpeedDpPerSec = 48f
         ClimbEngine.updateState(ClimbState.SLIDING_DOWN)
@@ -198,6 +203,7 @@ class WanderEngine(
     private fun startFloorWalkPhase() {
         movePhase = MovePhase.FLOOR_WALK
         baseSpeedDpPerSec = floorSpeedDp
+        lastFootstepX = posX
         setAnimation(floorAnim)
         val dx = finalDestX - posX
         if (abs(dx) > 4f * density) {
@@ -255,6 +261,10 @@ class WanderEngine(
                 } else {
                     posY += sign(dy) * stepPx
                     setPos(wallEdgeX, posY.roundToInt())
+                    if (lastLadderRungY.isNaN() || abs(posY - lastLadderRungY) >= 20f * density) {
+                        lastLadderRungY = posY
+                        onLadderRung?.invoke()
+                    }
                     Choreographer.getInstance().postFrameCallback(this)
                 }
             }
@@ -270,6 +280,10 @@ class WanderEngine(
                     posX += sign(dx) * stepPx
                     // Strictly keep Y pinned while walking horizontally along bottom/floor!
                     setPos(posX.roundToInt(), finalDestY)
+                    if (lastFootstepX.isNaN() || abs(posX - lastFootstepX) >= 26f * density) {
+                        lastFootstepX = posX
+                        onFootstep?.invoke(posX.roundToInt(), finalDestY)
+                    }
                     if (abs(dx) > 4f * density) {
                         setRotationY(if (dx < 0f) -90f else 90f)
                     }
