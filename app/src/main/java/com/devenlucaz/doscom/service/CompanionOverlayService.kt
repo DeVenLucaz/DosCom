@@ -1895,12 +1895,26 @@ class CompanionOverlayService : Service() {
     }
 
     private fun handleLocateRequest(query: String, screenshot: Bitmap?) {
-        showSpeechBubble("Let me look...", layoutParams.x, layoutParams.y)
+        val keywords = com.devenlucaz.doscom.screen.KeywordExtractor.extractKeywords(query).second
+        if (keywords.isBlank()) {
+            showSpeechBubble("Find what? Try \"find search\" or \"find settings\"!", layoutParams.x, layoutParams.y)
+            return
+        }
+        val accessibilityService = DosComAccessibilityService.instance
+        if (accessibilityService == null && screenshot == null) {
+            val msg = if (ScreenshotHelper.hasPermission()) {
+                "Screen capture missed — enable Accessibility or retry Screen Vision in Settings."
+            } else {
+                "Enable Accessibility or Screen Vision in Settings so I can see the screen! 👀"
+            }
+            showSpeechBubble(msg, layoutParams.x, layoutParams.y, autoDismissMs = 6000L)
+            return
+        }
+
+        showSpeechBubble("Looking for \"$keywords\"...", layoutParams.x, layoutParams.y)
 
         serviceScope.launch {
-            val accessibilityService = DosComAccessibilityService.instance
             val charSizePx = (80 * resources.displayMetrics.density).toInt()
-            
             val target = ScreenReader.findTarget(
                 this@CompanionOverlayService,
                 query,
@@ -1911,7 +1925,12 @@ class CompanionOverlayService : Service() {
 
             withContext(Dispatchers.Main) {
                 if (target == null) {
-                    showSpeechBubble("👀 not there...", layoutParams.x, layoutParams.y)
+                    val hint = if (accessibilityService == null) {
+                        "👀 Couldn't spot \"$keywords\" via OCR — enable Accessibility for sharper icon/button search!"
+                    } else {
+                        "👀 Couldn't spot \"$keywords\" on this screen."
+                    }
+                    showSpeechBubble(hint, layoutParams.x, layoutParams.y, autoDismissMs = 5000L)
                     idleEngine.targetState.bodyRotation = 15f
                     handler.postDelayed({
                         idleEngine.targetState.bodyRotation = -15f

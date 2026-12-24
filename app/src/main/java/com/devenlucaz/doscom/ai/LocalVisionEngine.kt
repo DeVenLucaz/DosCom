@@ -24,21 +24,47 @@ object LocalVisionEngine {
         try {
             val image = InputImage.fromBitmap(screenshot, 0)
             val result = recognizer.process(image).await()
-            
-            val queryLower = query.lowercase()
+
+            val queryLower = query.lowercase().trim()
+            if (queryLower.isEmpty()) {
+                return VisionResponse(false, 0f, 0f, "No target keyword to search on screen.")
+            }
+            val queryWords = queryLower.split(Regex("""\s+""")).filter { it.length >= 2 }
+
+            // 1. Exact phrase match on full line text (most precise)
             for (block in result.textBlocks) {
                 for (line in block.lines) {
-                    if (line.text.lowercase().contains(queryLower)) {
+                    val lineLow = line.text.lowercase()
+                    if (lineLow.contains(queryLower)) {
                         val box = line.boundingBox
                         if (box != null) {
                             val xPercent = box.centerX() / screenshot.width.toFloat()
                             val yPercent = box.centerY() / screenshot.height.toFloat()
                             BrainInput.recordVisualDetection(true)
-                            return VisionResponse(true, xPercent, yPercent, "Found matching text locally.", line.text)
+                            return VisionResponse(true, xPercent, yPercent, "Found \"${line.text.trim()}\" on screen!", line.text)
                         }
                     }
                 }
             }
+
+            // 2. Fallback: individual word match on OCR elements (e.g., "play store" -> "Play")
+            if (queryWords.isNotEmpty()) {
+                for (block in result.textBlocks) {
+                    for (line in block.lines) {
+                        for (element in line.elements) {
+                            val wordLow = element.text.lowercase().trim()
+                            if (wordLow.length >= 2 && queryWords.any { wordLow == it || wordLow.contains(it) }) {
+                                val box = element.boundingBox ?: line.boundingBox ?: continue
+                                val xPercent = box.centerX() / screenshot.width.toFloat()
+                                val yPercent = box.centerY() / screenshot.height.toFloat()
+                                BrainInput.recordVisualDetection(true)
+                                return VisionResponse(true, xPercent, yPercent, "Found \"${element.text.trim()}\" on screen!", element.text)
+                            }
+                        }
+                    }
+                }
+            }
+
             BrainInput.recordVisualDetection(false)
             return VisionResponse(false, 0f, 0f, "Could not find text '$query' on screen.")
         } catch (e: Exception) {

@@ -89,7 +89,7 @@ object ScreenReader {
                     y = rect.centerY(),
                     width = rect.width(),
                     height = rect.height(),
-                    explanation = "I found exactly what you're looking for natively.",
+                    explanation = "Found \"$keywords\" right here!",
                     source = "Accessibility"
                 )
             } else {
@@ -97,9 +97,10 @@ object ScreenReader {
             }
         }
 
-        // Layer 2: Fallback to Local Vision API
-        if (screenshot != null) {
-            val visionResult = LocalVisionEngine.analyze(screenshot, query)
+        // Layer 2: Fallback to Local Vision API using extracted keywords (not raw "find X"!)
+        val ocrQuery = keywords.ifBlank { query.trim() }
+        if (screenshot != null && ocrQuery.isNotBlank()) {
+            val visionResult = LocalVisionEngine.analyze(screenshot, ocrQuery)
             if (visionResult != null && visionResult.found) {
                 com.devenlucaz.doscom.brain.BrainInput.recordVisualDetection(true)
                 val normX = if (visionResult.xPercent > 1f) visionResult.xPercent / 100f else visionResult.xPercent
