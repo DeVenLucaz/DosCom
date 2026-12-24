@@ -110,7 +110,9 @@ object DosComIntentCatalog {
             domain = IntentDomain.CREATURE,
             triggers = listOf(
                 "switch mode", "change mode", "next mode", "cycle mode",
-                "mode {mode}", "go {mode} mode", "switch to {mode}", "be {mode}"
+                "alive mode", "awake mode", "aware mode",
+                "switch to alive", "switch to awake", "switch to aware",
+                "switch to {mode}"
             ),
             label = "Switch mode",
             baseSafety = SafetyTier.YELLOW_CONFIRM,

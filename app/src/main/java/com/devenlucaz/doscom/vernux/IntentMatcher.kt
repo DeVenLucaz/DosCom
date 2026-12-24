@@ -281,29 +281,42 @@ class IntentMatcher(
         var matched = 0f
         var hits = 0
         var unmatchedKw = 0
+        val usedTriggerTokens = HashSet<String>()
 
         for (kw in keywords) {
             if (kw in trigSet) {
-                matched += 1f
-                hits++
+                if (usedTriggerTokens.add(kw)) {
+                    matched += 1f
+                    hits++
+                }
                 continue
             }
             var bestWeighted = 0f
+            var bestTok: String? = null
             val fw = fuzzyMap[kw]
             if (!fw.isNullOrEmpty()) {
                 for (tt in trigSet) {
+                    if (tt in usedTriggerTokens) continue
                     val w = fw[tt] ?: 0f
-                    if (w > bestWeighted) bestWeighted = w
+                    if (w > bestWeighted) {
+                        bestWeighted = w
+                        bestTok = tt
+                    }
                 }
             } else if (kw.length == 2) {
                 for (tt in trigSet) {
+                    if (tt in usedTriggerTokens) continue
                     if (tt.length == 3) {
                         val r = fuzzyRatio(kw, tt)
-                        if (r >= 0.8f && r * 0.8f > bestWeighted) bestWeighted = r * 0.8f
+                        if (r >= 0.8f && r * 0.8f > bestWeighted) {
+                            bestWeighted = r * 0.8f
+                            bestTok = tt
+                        }
                     }
                 }
             }
-            if (bestWeighted > 0f) {
+            if (bestWeighted > 0f && bestTok != null) {
+                usedTriggerTokens.add(bestTok)
                 matched += bestWeighted
                 hits++
             } else {
@@ -341,8 +354,8 @@ class IntentMatcher(
         var score = maxOf(rawScore, normScore)
         val bestHits = maxOf(rawHits, normHits)
 
-        // Guard against a single stray word firing a multi-word no-arg command
-        if (!hasPlaceholders && ct.slotCount == 0 && ct.literalTokens.size >= 2 && keywords.size >= 2 && bestHits <= 1) {
+        // Guard against a single stray word firing a multi-word no-slot trigger
+        if (ct.slotCount == 0 && ct.literalTokens.size >= 2 && keywords.size >= 2 && bestHits <= 1) {
             score *= 0.65f
         }
         return score

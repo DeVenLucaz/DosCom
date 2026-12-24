@@ -81,6 +81,7 @@ class IntentMatcherTest {
 
         val nonTimerNoise = matcher.match("set potato banana zebra")
         assertFalse(nonTimerNoise.found)
+        assertFalse(matcher.match("dark mode").found)
 
         val modeSwitch = matcher.match("switch to aware mode")
         assertTrue(modeSwitch.found)
@@ -115,6 +116,7 @@ class IntentMatcherTest {
 
         val before = engine.process("bonk mode")
         assertFalse(before is VernuxDecision.ExecuteAuto)
+        assertFalse(before is VernuxDecision.NeedsConfirm)
 
         assertNotNull(engine.confirmSuggestion("bonk mode", sword))
 
