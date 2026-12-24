@@ -34,6 +34,7 @@ import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.systems.HomeCornerSystem
+import com.devenlucaz.doscom.vernux.VernuxStore
 import com.devenlucaz.doscom.utils.PermissionHelper
 import com.devenlucaz.doscom.utils.ScreenshotHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -82,6 +83,7 @@ class SettingsActivity : AppCompatActivity() {
         BrainManager.initAsync(this)
         AppPreferenceMemory.warmup(this)
         HomeCornerSystem.warmup(this)
+        VernuxStore.warmup(this)
 
         // Mode Section
         cardAlive = findViewById(R.id.cardAlive)
@@ -328,6 +330,7 @@ class SettingsActivity : AppCompatActivity() {
                         PersonalityGrowth.reset(this@SettingsActivity)
                         AppPreferenceMemory.reset(this@SettingsActivity)
                         HomeCornerSystem.reset(this@SettingsActivity)
+                        VernuxStore.reset(this@SettingsActivity)
                         refreshBrainStatus()
                         Toast.makeText(this@SettingsActivity, "Brain Reset Successfully!", Toast.LENGTH_SHORT).show()
                     }
@@ -377,6 +380,7 @@ class SettingsActivity : AppCompatActivity() {
                         PersonalityGrowth.reset(this@SettingsActivity)
                         AppPreferenceMemory.reset(this@SettingsActivity)
                         HomeCornerSystem.reset(this@SettingsActivity)
+                        VernuxStore.reset(this@SettingsActivity)
                         DiscoverySystem.clear(this@SettingsActivity)
                         ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
                         TouchModeManager.setMode(this@SettingsActivity, TouchMode.INTERACTIVE)
@@ -478,7 +482,8 @@ class SettingsActivity : AppCompatActivity() {
             appendLine("Trait: ${PersonalityGrowth.getSummary()}")
             appendLine("Brain: ${BrainManager.brain.getTelemetrySummary()}")
             appendLine("Favorite Corner: ${HomeCornerSystem.getSummary()}")
-            append("Quiet Apps: ${AppPreferenceMemory.getSummary()}")
+            appendLine("Quiet Apps: ${AppPreferenceMemory.getSummary()}")
+            append("Vernux: ${VernuxStore.getStatusSummary()}")
         }
     }
 

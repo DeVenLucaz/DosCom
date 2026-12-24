@@ -21,6 +21,7 @@ class SpeechBubble @JvmOverloads constructor(
 
     private val textView: TextView
     private var isAboveRobot = true
+    var autoDismissMs: Long = 4000L
     var onBubbleClick: (() -> Unit)? = null
     private var autoDismissRunnable: Runnable? = null
     private var isDismissed = false
@@ -141,7 +142,7 @@ class SpeechBubble @JvmOverloads constructor(
                 })
                 .start()
         }
-        postDelayed(autoDismissRunnable!!, 4000)
+        postDelayed(autoDismissRunnable!!, autoDismissMs)
 
         if (onBubbleClick != null) {
             setOnClickListener {

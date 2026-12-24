@@ -56,6 +56,16 @@ import com.devenlucaz.doscom.systems.HomeCornerSystem
 import com.devenlucaz.doscom.systems.ToyBoxSystem
 import com.devenlucaz.doscom.utils.ScreenMetrics
 import com.devenlucaz.doscom.utils.ScreenshotHelper
+import com.devenlucaz.doscom.vernux.ActionContext
+import com.devenlucaz.doscom.vernux.ActionSafetyShield
+import com.devenlucaz.doscom.vernux.DosComIntentCatalog
+import com.devenlucaz.doscom.vernux.IntentDomain
+import com.devenlucaz.doscom.vernux.IntentPattern
+import com.devenlucaz.doscom.vernux.OfflineMathEvaluator
+import com.devenlucaz.doscom.vernux.VernuxActionExecutor
+import com.devenlucaz.doscom.vernux.VernuxDecision
+import com.devenlucaz.doscom.vernux.VernuxResponseFormatter
+import com.devenlucaz.doscom.vernux.VernuxStore
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +133,24 @@ class CompanionOverlayService : Service() {
     private val conversationHistory = ConversationHistory()
     private val serviceStartTime = System.currentTimeMillis()
     private fun getSessionMinutes(): Int = ((System.currentTimeMillis() - serviceStartTime) / 60000).toInt()
+
+    private data class PendingVernuxAction(
+        val pattern: IntentPattern,
+        val params: Map<String, String>,
+        val originalQuery: String,
+        val screenshot: Bitmap?,
+        val createdAtMs: Long = System.currentTimeMillis()
+    )
+
+    private data class PendingVernuxSuggestion(
+        val originalQuery: String,
+        val candidates: List<IntentPattern>,
+        val screenshot: Bitmap?,
+        val createdAtMs: Long = System.currentTimeMillis()
+    )
+
+    @Volatile private var pendingAction: PendingVernuxAction? = null
+    @Volatile private var pendingSuggestion: PendingVernuxSuggestion? = null
 
     private val animationQueue = AnimationQueue()
     private lateinit var idleEngine: IdleAnimationEngine
@@ -331,6 +359,7 @@ class CompanionOverlayService : Service() {
             BrainInput.sessionStartTimeMs = serviceStartTime
             AppPreferenceMemory.warmup(this)
             HomeCornerSystem.warmup(this)
+            VernuxStore.warmup(this)
             BrainManager.initAsync(this)
 
             // Crash Recovery check
@@ -1258,9 +1287,16 @@ class CompanionOverlayService : Service() {
 
 
 
-    fun showSpeechBubble(text: String, dosComX: Int, dosComY: Int, onClick: (() -> Unit)? = null) {
+    fun showSpeechBubble(
+        text: String,
+        dosComX: Int,
+        dosComY: Int,
+        autoDismissMs: Long = 4000L,
+        onClick: (() -> Unit)? = null
+    ) {
         val speechBubble = com.devenlucaz.doscom.ui.SpeechBubble(this)
         speechBubble.setText(text)
+        speechBubble.autoDismissMs = autoDismissMs
         speechBubble.onBubbleClick = onClick
 
         val bubbleFlags = if (onClick != null) {
@@ -1378,17 +1414,178 @@ class CompanionOverlayService : Service() {
         }
     }
 
+    private fun buildActionContext(requestedTarget: String = ""): ActionContext {
+        val a11y = DosComAccessibilityService.instance
+        val pkg = a11y?.getForegroundPackageName()?.ifBlank {
+            if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else ""
+        } ?: if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else ""
+        val label = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else ""
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        val isLocked = km?.isKeyguardLocked == true
+        val hasPwd = a11y?.isPasswordFieldFocused() == true
+        val visible = if (a11y != null) ScreenReader.buildScreenContext(a11y) else ""
+        return ActionContext(
+            foregroundPackage = pkg,
+            foregroundLabel = label,
+            visibleTextSnippet = visible,
+            isPasswordFieldFocused = hasPwd,
+            isLockScreenActive = isLocked,
+            requestedTargetText = requestedTarget
+        )
+    }
+
+    private fun modeRank(mode: CompanionMode): Int = when (mode) {
+        CompanionMode.ALIVE -> 0
+        CompanionMode.AWAKE -> 1
+        CompanionMode.AWARE -> 2
+    }
+
     private fun handleQuery(query: String, screenshot: Bitmap?) {
         val currentMode = ModeManager.getMode(this)
         BrainInput.recordInteraction()
         PersonalityGrowth.record(PersonalityEvent.CHAT_INITIATED, this)
+        VernuxStore.init(this)
         idleEngine.interact()
         layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         updateRobotLayout()
 
+        val trimmed = query.trim()
+        val qLower = trimmed.lowercase()
+        val now = System.currentTimeMillis()
+
+        // Clear stale pending prompts (>30s)
+        pendingAction?.let { if (now - it.createdAtMs > 30_000L) pendingAction = null }
+        pendingSuggestion?.let { if (now - it.createdAtMs > 30_000L) pendingSuggestion = null }
+
+        // Handle quick confirmation replies ("yes", "ok", "y", "confirm", "no", "cancel")
+        pendingAction?.let { action ->
+            if (qLower in setOf("yes", "y", "ok", "okay", "confirm", "haan", "ha", "do it", "yep")) {
+                pendingAction = null
+                executeVernuxPattern(action.pattern, action.params, action.originalQuery, action.screenshot, learned = false)
+                return
+            }
+            if (qLower in setOf("no", "n", "cancel", "nah", "stop", "skip")) {
+                pendingAction = null
+                val msg = VernuxResponseFormatter.formatReply("Cancelled.", "Okay, skipping that!", VernuxStore.styleMemory)
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+                return
+            }
+        }
+
+        // Handle "Did you mean...?" selection replies ("1", "2", "3", "yes")
+        pendingSuggestion?.let { sugg ->
+            val pickedIdx = when (qLower) {
+                "1", "yes", "y", "haan", "yep", "ok" -> 0
+                "2" -> 1
+                "3" -> 2
+                else -> -1
+            }
+            if (pickedIdx in sugg.candidates.indices) {
+                pendingSuggestion = null
+                val chosen = sugg.candidates[pickedIdx]
+                VernuxStore.learnAliasAndSave(this, sugg.originalQuery, chosen)
+                val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, chosen)
+                val safety = ActionSafetyShield.evaluate(chosen, buildActionContext(params["target"].orEmpty()))
+                if (!safety.allowed) {
+                    showSpeechBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), layoutParams.x, layoutParams.y, autoDismissMs = 6000L)
+                } else {
+                    executeVernuxPattern(chosen, params, sugg.originalQuery, sugg.screenshot, learned = true)
+                }
+                return
+            }
+            if (qLower in setOf("no", "n", "cancel", "nevermind")) {
+                pendingSuggestion = null
+                return
+            }
+        }
+
         MoodEngine.detectFromChat(query)?.let { mood ->
             MoodEngine.currentMood = mood
             MoodEngine.applyMoodToAnimation(idleEngine)
+        }
+
+        // Run DosCom-Vernux deterministic offline intent matcher first
+        val actionCtx = if (currentMode == CompanionMode.AWARE) {
+            buildActionContext()
+        } else {
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            ActionContext(
+                foregroundPackage = if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else "",
+                foregroundLabel = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "",
+                isLockScreenActive = km?.isKeyguardLocked == true
+            )
+        }
+        val decision = VernuxStore.engine.process(trimmed, actionCtx)
+
+        when (decision) {
+            is VernuxDecision.Blocked -> {
+                VernuxStore.recordOutcomeAndSyncBrain(this, trimmed, wasCommand = true, reward = 0.0f)
+                showSpeechBubble(decision.message, layoutParams.x, layoutParams.y, autoDismissMs = 6500L)
+                return
+            }
+            is VernuxDecision.ExecuteAuto -> {
+                if (canRunInMode(decision.pattern, currentMode)) {
+                    executeVernuxPattern(decision.pattern, decision.params, trimmed, screenshot, learned = decision.matchedLearnedPhrase)
+                    return
+                }
+                val need = decision.pattern.minModeName
+                val msg = VernuxResponseFormatter.formatReply(
+                    crispText = "Switch to $need mode for ${decision.pattern.label.lowercase()}.",
+                    playfulText = "Double-tap me to enter $need mode first for ${decision.pattern.label.lowercase()}! ✨",
+                    style = VernuxStore.styleMemory
+                )
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y, autoDismissMs = 5500L)
+                return
+            }
+            is VernuxDecision.NeedsConfirm -> {
+                if (!canRunInMode(decision.pattern, currentMode)) {
+                    val need = decision.pattern.minModeName
+                    val msg = VernuxResponseFormatter.formatReply(
+                        crispText = "Switch to $need mode for ${decision.pattern.label.lowercase()}.",
+                        playfulText = "Switch me to $need mode first for ${decision.pattern.label.lowercase()}! ✨",
+                        style = VernuxStore.styleMemory
+                    )
+                    showSpeechBubble(msg, layoutParams.x, layoutParams.y, autoDismissMs = 5500L)
+                    return
+                }
+                val action = PendingVernuxAction(decision.pattern, decision.params, decision.originalQuery, screenshot)
+                pendingAction = action
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                showConfirmRing(layoutParams.x + viewW / 2, layoutParams.y + viewW / 2)
+                showSpeechBubble(decision.prompt, layoutParams.x, layoutParams.y, autoDismissMs = 7500L) {
+                    if (pendingAction === action) {
+                        pendingAction = null
+                        executeVernuxPattern(action.pattern, action.params, action.originalQuery, action.screenshot, learned = false)
+                    }
+                }
+                return
+            }
+            is VernuxDecision.DidYouMean -> {
+                if (currentMode == CompanionMode.ALIVE) {
+                    showSpeechBubble("...", layoutParams.x, layoutParams.y)
+                    return
+                }
+                val sugg = PendingVernuxSuggestion(decision.originalQuery, decision.candidates, screenshot)
+                pendingSuggestion = sugg
+                showSpeechBubble(decision.message, layoutParams.x, layoutParams.y, autoDismissMs = 7500L) {
+                    if (pendingSuggestion === sugg) {
+                        pendingSuggestion = null
+                        val first = sugg.candidates.first()
+                        VernuxStore.learnAliasAndSave(this, sugg.originalQuery, first)
+                        val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, first)
+                        val safety = ActionSafetyShield.evaluate(first, buildActionContext(params["target"].orEmpty()))
+                        if (!safety.allowed) {
+                            showSpeechBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), layoutParams.x, layoutParams.y, autoDismissMs = 6000L)
+                        } else {
+                            executeVernuxPattern(first, params, sugg.originalQuery, sugg.screenshot, learned = true)
+                        }
+                    }
+                }
+                return
+            }
+            VernuxDecision.NoMatch -> {
+                // Fall through to conversational Spark Core / Smart Reply / locate handling
+            }
         }
 
         if (currentMode == CompanionMode.ALIVE) {
@@ -1396,46 +1593,329 @@ class CompanionOverlayService : Service() {
             return
         }
 
-        val qLower = query.lowercase().trim()
         val isLocateRequest = qLower.startsWith("find") || qLower.startsWith("where is") || qLower.startsWith("show me") || qLower.startsWith("locate")
 
         if (isLocateRequest) {
-            // Locate request continues below
-        } else {
-            EmotionalMemory.recordPositive(this, 0.05f)
-            showSpeechBubble("Hmm...", layoutParams.x, layoutParams.y)
-
-            var screenCtx = ""
-            var passScreenshot: Bitmap? = null
-            if (currentMode == CompanionMode.AWARE) {
-                screenCtx = ScreenReader.buildScreenContext(DosComAccessibilityService.instance)
-                if (qLower.contains("can you see") || qLower.contains("look at this") || qLower.contains("show you") || qLower.contains("see this")) {
-                    passScreenshot = screenshot
-                }
-            }
-
-            val currentAppName = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "your phone"
-            serviceScope.launch {
-                val response = com.devenlucaz.doscom.ai.LocalSpeechEngine.speak(
-                    trigger = query,
-                    screenContext = screenCtx,
-                    history = conversationHistory,
-                    mood = MoodEngine.currentMood,
-                    appName = currentAppName,
-                    sessionMinutes = getSessionMinutes(),
-                    screenshot = passScreenshot,
-                    context = this@CompanionOverlayService
-                )
-
-                withContext(Dispatchers.Main) {
-                    showSpeechBubble(response, layoutParams.x, layoutParams.y)
-                    conversationHistory.addMessage("user", query)
-                    conversationHistory.addMessage("model", response)
-                }
-            }
+            handleLocateRequest(query, screenshot)
             return
         }
 
+        EmotionalMemory.recordPositive(this, 0.05f)
+        VernuxStore.recordOutcomeAndSyncBrain(this, trimmed, wasCommand = false)
+        showSpeechBubble("Hmm...", layoutParams.x, layoutParams.y)
+
+        var screenCtx = ""
+        var passScreenshot: Bitmap? = null
+        if (currentMode == CompanionMode.AWARE) {
+            screenCtx = ScreenReader.buildScreenContext(DosComAccessibilityService.instance)
+            if (qLower.contains("can you see") || qLower.contains("look at this") || qLower.contains("show you") || qLower.contains("see this")) {
+                passScreenshot = screenshot
+            }
+        }
+
+        val currentAppName = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "your phone"
+        serviceScope.launch {
+            val response = com.devenlucaz.doscom.ai.LocalSpeechEngine.speak(
+                trigger = query,
+                screenContext = screenCtx,
+                history = conversationHistory,
+                mood = MoodEngine.currentMood,
+                appName = currentAppName,
+                sessionMinutes = getSessionMinutes(),
+                screenshot = passScreenshot,
+                context = this@CompanionOverlayService
+            )
+
+            withContext(Dispatchers.Main) {
+                showSpeechBubble(response, layoutParams.x, layoutParams.y)
+                conversationHistory.addMessage("user", query)
+                conversationHistory.addMessage("model", response)
+            }
+        }
+    }
+
+    private fun canRunInMode(pattern: IntentPattern, mode: CompanionMode): Boolean {
+        val required = runCatching { CompanionMode.valueOf(pattern.minModeName) }.getOrDefault(CompanionMode.AWAKE)
+        return modeRank(mode) >= modeRank(required)
+    }
+
+    private fun executeVernuxPattern(
+        pattern: IntentPattern,
+        params: Map<String, String>,
+        originalQuery: String,
+        screenshot: Bitmap?,
+        learned: Boolean
+    ) {
+        val style = VernuxStore.styleMemory
+        // Re-check live safety context right before executing sensitive/automated actions (prevents TOCTOU switches)
+        if (pattern.isAutomatedScreenAction || pattern.isSensitiveDataCopy) {
+            val liveSafety = ActionSafetyShield.evaluate(pattern, buildActionContext(params["target"].orEmpty()))
+            if (!liveSafety.allowed) {
+                showSpeechBubble(VernuxResponseFormatter.formatBlocked(liveSafety, style), layoutParams.x, layoutParams.y, autoDismissMs = 6500L)
+                return
+            }
+        }
+        VernuxStore.recordOutcomeAndSyncBrain(
+            context = this,
+            rawQuery = originalQuery,
+            wasCommand = true,
+            brainOutputIndex = pattern.brainOutputIndex,
+            reward = if (learned) 0.65f else 0.45f
+        )
+        val appLabel = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "this app"
+        val learnedBadge = if (learned) " (learned!)" else ""
+
+        when (pattern.id) {
+            "creature_nap" -> {
+                RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+                idleEngine.triggerBookNap()
+                val msg = VernuxResponseFormatter.formatReply("Nap mode ✓$learnedBadge", "Curly nap time... zzz$learnedBadge", style, "😴")
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "creature_wake" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                idleEngine.targetState.animationName = "Waving"
+                idleEngine.targetState.animationPlayOnce = true
+                scheduleResetToIdle(2000, scheduleNextWander = true)
+                val msg = VernuxResponseFormatter.formatReply("Awake ✓$learnedBadge", "I'm up! Ready to play!$learnedBadge", style, "✨")
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "creature_sword", "creature_fish", "creature_book", "creature_explore" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+                val prop = when (pattern.id) {
+                    "creature_sword" -> PropType.CARDBOARD_SWORD
+                    "creature_fish" -> PropType.FISHING_ROD
+                    "creature_book" -> PropType.BOOK
+                    else -> PropType.MAGNIFYING_GLASS
+                }
+                val bounds = getWanderBounds()
+                ToyBoxSystem.startToyActivity(
+                    toy = prop,
+                    engine = idleEngine,
+                    context = this,
+                    wanderEngine = wanderEngine,
+                    exploreBounds = bounds.minX to bounds.maxX,
+                    onDiscovery = { d ->
+                        if (ModeManager.getMode(this) != CompanionMode.ALIVE) {
+                            showSpeechBubble("Found ${d.emoji} ${d.name}!", layoutParams.x, layoutParams.y)
+                        }
+                    },
+                    onSleepRequested = { idleEngine.triggerBookNap() },
+                    onComplete = { wanderEngine.scheduleWander() }
+                )
+                val (crisp, playful, emoji) = when (pattern.id) {
+                    "creature_sword" -> Triple("Sword ready ✓$learnedBadge", "En garde! Cardboard blade out!$learnedBadge", "⚔️")
+                    "creature_fish" -> Triple("Fishing ✓$learnedBadge", "Casting my line... wish me luck!$learnedBadge", "🎣")
+                    "creature_book" -> Triple("Reading ✓$learnedBadge", "Cozy book time!$learnedBadge", "📖")
+                    else -> Triple("Exploring ✓$learnedBadge", "Treasure hunt started!$learnedBadge", "🔍")
+                }
+                showSpeechBubble(VernuxResponseFormatter.formatReply(crisp, playful, style, emoji), layoutParams.x, layoutParams.y)
+            }
+            "creature_wave" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.45f
+                idleEngine.targetState.animationName = "Cheering"
+                idleEngine.targetState.animationPlayOnce = true
+                scheduleResetToIdle(1800, scheduleNextWander = true)
+                showSpeechBubble(VernuxResponseFormatter.formatReply("Hi! ✓$learnedBadge", "Yay! Hey there!$learnedBadge", style, "👋"), layoutParams.x, layoutParams.y)
+            }
+            "creature_switch_mode" -> {
+                val targetName = params["mode"]
+                val newMode = if (targetName != null) {
+                    val m = runCatching { CompanionMode.valueOf(targetName) }.getOrNull()
+                    if (m != null) {
+                        ModeManager.setMode(this, m)
+                        m
+                    } else ModeManager.cycleMode(this)
+                } else {
+                    ModeManager.cycleMode(this)
+                }
+                applyCompanionModeVisuals(newMode)
+                updateForegroundNotification()
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Mode: ${newMode.name} ✓", "Switched to ${newMode.name} mode!", style, "✨"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_quiet_on" -> {
+                AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, true)
+                if (currentGhostMode == 0 && ::overlayView.isInitialized) overlayView.alpha = 0.72f
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Quiet in $appLabel ✓", "Got it! Staying quiet in $appLabel!", style, "🤫"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_quiet_off" -> {
+                AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, false)
+                if (currentGhostMode == 0 && ::overlayView.isInitialized) overlayView.alpha = 1.0f
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Active in $appLabel ✓", "Yay! Back to playful mode in $appLabel!", style, "✨"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_help" -> {
+                showSpeechBubble(
+                    DosComIntentCatalog.formatCheatSheet(style.getPreferredTone() == com.devenlucaz.doscom.vernux.StyleTone.CRISP),
+                    layoutParams.x, layoutParams.y,
+                    autoDismissMs = 7500L
+                )
+            }
+            "creature_learned" -> {
+                val lessons = BrainManager.brain.totalLearnSteps
+                val summary = "${VernuxStore.getStatusSummary()}\nSpark Core: $lessons lessons"
+                showSpeechBubble(summary, layoutParams.x, layoutParams.y, autoDismissMs = 7000L)
+            }
+            "tool_torch_on" -> {
+                val ok = VernuxActionExecutor.setFlashlight(this, true).isSuccess
+                val msg = if (ok) {
+                    VernuxResponseFormatter.formatReply("Torch on ✓", "Light beam ready!", style, "🔦")
+                } else {
+                    VernuxResponseFormatter.formatReply("Torch unavailable.", "Couldn't reach the flashlight!", style)
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "tool_torch_off" -> {
+                val ok = VernuxActionExecutor.setFlashlight(this, false).isSuccess
+                val msg = if (ok) {
+                    VernuxResponseFormatter.formatReply("Torch off ✓", "Lights out!", style, "🌙")
+                } else {
+                    VernuxResponseFormatter.formatReply("Torch unavailable.", "Couldn't turn off the flashlight!", style)
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "tool_battery" -> {
+                showSpeechBubble(VernuxActionExecutor.getBatterySummary(this, style), layoutParams.x, layoutParams.y)
+            }
+            "tool_timer" -> {
+                val secs = params["seconds"]?.toIntOrNull() ?: 300
+                val lbl = params["label"] ?: "${secs / 60}m"
+                val ok = VernuxActionExecutor.startTimer(this, secs, "DosCom $lbl timer")
+                val msg = if (ok) {
+                    VernuxResponseFormatter.formatReply("Timer set: $lbl ✓", "Counting down $lbl for you!", style, "⏱️")
+                } else {
+                    VernuxResponseFormatter.formatReply("No clock app found.", "Couldn't find a timer app!", style)
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "tool_alarm" -> {
+                val hour = params["hour"]?.toIntOrNull()
+                val minute = params["minute"]?.toIntOrNull() ?: 0
+                val timeStr = params["time"] ?: ""
+                if (hour == null) {
+                    showSpeechBubble("Say a time like \"alarm 7:30 am\"!", layoutParams.x, layoutParams.y)
+                } else {
+                    val ok = VernuxActionExecutor.setAlarm(this, hour, minute)
+                    val msg = if (ok) {
+                        VernuxResponseFormatter.formatReply("Alarm: $timeStr ✓", "Opening alarm for $timeStr!", style, "⏰")
+                    } else {
+                        VernuxResponseFormatter.formatReply("No clock app found.", "Couldn't open your alarm app!", style)
+                    }
+                    showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+                }
+            }
+            "tool_open_app" -> {
+                val appName = params["app"].orEmpty()
+                val launched = VernuxActionExecutor.launchAppByName(this, appName)
+                val msg = if (launched != null) {
+                    VernuxResponseFormatter.formatReply("Opened $launched ✓", "Zooming into $launched!", style, "🚀")
+                } else {
+                    VernuxResponseFormatter.formatReply("App \"$appName\" not found.", "Couldn't spot \"$appName\" on your phone!", style)
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "tool_math" -> {
+                val res = OfflineMathEvaluator.extractAndEvaluate(originalQuery)
+                val msg = if (res != null) {
+                    VernuxResponseFormatter.formatReply("${res.first} = ${res.second}", "Easy peasy! ${res.first} = ${res.second}", style, "🧮")
+                } else {
+                    VernuxResponseFormatter.formatReply("Couldn't parse math.", "Try something like \"25% of 480\"!", style)
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "tool_read_screen" -> {
+                serviceScope.launch {
+                    val snippet = VernuxActionExecutor.extractVisibleText(screenshot, DosComAccessibilityService.instance)
+                    val msg = if (snippet.isNotBlank()) {
+                        "On $appLabel I see: \"${snippet.take(110)}\""
+                    } else {
+                        "Enable Screen Vision or Accessibility so I can read $appLabel 👀"
+                    }
+                    withContext(Dispatchers.Main) {
+                        showSpeechBubble(msg, layoutParams.x, layoutParams.y, autoDismissMs = 5500L)
+                    }
+                }
+            }
+            "tool_copy_otp", "tool_copy_screen" -> {
+                serviceScope.launch {
+                    val text = VernuxActionExecutor.extractVisibleText(screenshot, DosComAccessibilityService.instance)
+                    val toCopy = if (pattern.id == "tool_copy_otp") VernuxActionExecutor.extractOtpFromText(text) else text
+                    val ok = !toCopy.isNullOrBlank() && VernuxActionExecutor.copyToClipboard(this@CompanionOverlayService, "DosCom", toCopy)
+                    val msg = when {
+                        ok && pattern.id == "tool_copy_otp" -> VernuxResponseFormatter.formatReply("OTP copied: $toCopy ✓", "Snagged OTP $toCopy to clipboard!", style, "📋")
+                        ok -> VernuxResponseFormatter.formatReply("Screen text copied ✓", "Copied visible text to clipboard!", style, "📋")
+                        pattern.id == "tool_copy_otp" -> "No OTP code spotted on screen."
+                        else -> "No readable text found. Enable Screen Vision or Accessibility!"
+                    }
+                    withContext(Dispatchers.Main) {
+                        showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+                    }
+                }
+            }
+            "screen_scroll_down", "screen_scroll_up", "screen_back", "screen_home" -> {
+                val ok = VernuxActionExecutor.performGlobalNavigation(DosComAccessibilityService.instance, pattern.id)
+                val msg = if (ok) {
+                    VernuxResponseFormatter.formatReply("${pattern.label} ✓", "Done — ${pattern.label.lowercase()}!", style)
+                } else {
+                    "Enable Accessibility pointing in Settings for screen actions."
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "screen_find" -> {
+                handleLocateRequest(originalQuery, screenshot)
+            }
+            "recipe_focus" -> {
+                AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, true)
+                ModeManager.setMode(this, CompanionMode.AWAKE)
+                applyCompanionModeVisuals(CompanionMode.AWAKE)
+                updateForegroundNotification()
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                idleEngine.targetState.activeProp = PropType.BOOK
+                idleEngine.targetState.animationName = "Sit_Floor_Idle"
+                VernuxActionExecutor.startTimer(this, 25 * 60, "DosCom Focus 25m")
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Focus mode on: quiet + AWAKE + 25m ✓", "Focus mode! Quiet corner + 25m timer — let's do this!", style, "🎯"),
+                    layoutParams.x, layoutParams.y, autoDismissMs = 5500L
+                )
+            }
+            "recipe_bedtime" -> {
+                VernuxActionExecutor.setFlashlight(this, false)
+                AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, true)
+                RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+                idleEngine.triggerBookNap()
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Bedtime: torch off + quiet + nap ✓", "Night night! Torch off, staying quiet, cozy nap time!", style, "🌙"),
+                    layoutParams.x, layoutParams.y, autoDismissMs = 5500L
+                )
+            }
+            "recipe_dev_ai" -> {
+                AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, false)
+                ModeManager.setMode(this, CompanionMode.AWARE)
+                applyCompanionModeVisuals(CompanionMode.AWARE)
+                updateForegroundNotification()
+                if (currentGhostMode == 0 && ::overlayView.isInitialized) overlayView.alpha = 1.0f
+                val (pct, charging) = BrainInput.getBatteryInfo(this)
+                val battWord = if (charging) "charging" else "battery"
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Dev mode: AWARE 3D + $pct% ($battWord) ✓", "Dev/AI mode active! 3D AWARE online · $pct% ($battWord)!", style, "⚡"),
+                    layoutParams.x, layoutParams.y, autoDismissMs = 5500L
+                )
+            }
+        }
+    }
+
+    private fun handleLocateRequest(query: String, screenshot: Bitmap?) {
         showSpeechBubble("Let me look...", layoutParams.x, layoutParams.y)
 
         serviceScope.launch {

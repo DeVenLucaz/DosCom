@@ -11,7 +11,8 @@ enum class AppCategory {
 }
 
 class AppContextWatcher(private val context: Context) {
-    private var lastPackage = ""
+    @Volatile var lastPackage: String = ""
+        private set
     @Volatile var lastAppLabel: String = "your phone"
         private set
     @Volatile private var isRunning = false

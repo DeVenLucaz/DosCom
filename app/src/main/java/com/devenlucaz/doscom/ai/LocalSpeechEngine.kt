@@ -13,6 +13,8 @@ import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.personality.UserMood
 import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.systems.HomeCornerSystem
+import com.devenlucaz.doscom.vernux.StyleTone
+import com.devenlucaz.doscom.vernux.VernuxStore
 import com.google.mlkit.nl.smartreply.SmartReply
 import com.google.mlkit.nl.smartreply.SmartReplyGenerator
 import com.google.mlkit.nl.smartreply.SmartReplySuggestionResult
@@ -94,7 +96,8 @@ object LocalSpeechEngine {
             val discoveries = DiscoverySystem.getCollectionSnapshot().size
             val corner = HomeCornerSystem.getSummary()
             val lessons = BrainManager.brain.totalLearnSteps
-            return "Feeling ${mood.name.lowercase()}! Trait: $trait · $lessons brain lessons · $discoveries treasures · Home: $corner"
+            val vernux = VernuxStore.getStatusSummary()
+            return "Feeling ${mood.name.lowercase()}! Trait: $trait · $lessons brain lessons · $discoveries treasures · Home: $corner · Vernux: $vernux"
         }
         if (triggerLower.contains("treasure") || triggerLower.contains("discovery") || triggerLower.contains("found")) {
             val count = DiscoverySystem.getCollectionSnapshot().size
@@ -242,12 +245,20 @@ object LocalSpeechEngine {
 
     private fun styleSmartReply(suggestion: String, mood: UserMood, appName: String): String {
         val clean = suggestion.trim()
+        if (VernuxStore.styleMemory.getPreferredTone() == StyleTone.CRISP) {
+            return clean
+        }
+        val favEmoji = VernuxStore.styleMemory.getFavoriteEmoji()
         return when (mood) {
-            UserMood.HYPED -> "$clean ✨"
+            UserMood.HYPED -> "$clean ${favEmoji ?: "✨"}"
             UserMood.TIRED -> "$clean... 🌙"
             UserMood.SILLY -> "$clean hehe!"
             UserMood.FOCUSED -> "$clean (back to $appName!)"
-            else -> clean
+            else -> if (favEmoji != null && VernuxStore.styleMemory.getPreferredTone() == StyleTone.PLAYFUL) {
+                "$clean $favEmoji"
+            } else {
+                clean
+            }
         }
     }
 

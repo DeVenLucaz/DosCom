@@ -1,9 +1,12 @@
 package com.devenlucaz.doscom.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Path
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.data.dataStore
@@ -70,6 +73,68 @@ class DosComAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         Log.w(TAG, "DosComAccessibilityService interrupted")
+    }
+
+    fun getForegroundPackageName(): String {
+        val root = rootInActiveWindow ?: return ""
+        return try {
+            root.packageName?.toString().orEmpty()
+        } finally {
+            root.recycle()
+        }
+    }
+
+    fun isPasswordFieldFocused(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return try {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (focused != null) {
+                try {
+                    if (focused.isPassword) return true
+                } finally {
+                    focused.recycle()
+                }
+            }
+            containsPasswordNode(root, 0)
+        } catch (_: Exception) {
+            false
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun containsPasswordNode(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+        if (node == null || depth > 12) return false
+        if (node.isPassword) return true
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val hit = try {
+                containsPasswordNode(child, depth + 1)
+            } finally {
+                child.recycle()
+            }
+            if (hit) return true
+        }
+        return false
+    }
+
+    fun performScroll(down: Boolean): Boolean {
+        return try {
+            val dm = resources.displayMetrics
+            val cx = dm.widthPixels * 0.5f
+            val startY = if (down) dm.heightPixels * 0.72f else dm.heightPixels * 0.28f
+            val endY = if (down) dm.heightPixels * 0.28f else dm.heightPixels * 0.72f
+            val path = Path().apply {
+                moveTo(cx, startY)
+                lineTo(cx, endY)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 260L))
+                .build()
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun onDestroy() {

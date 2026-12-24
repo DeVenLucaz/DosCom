@@ -286,7 +286,11 @@ class DosCombrain {
         }
     }
 
-    fun save(context: Context) = synchronized(lock) {
+    fun save(context: Context) {
+        saveToFile(File(context.filesDir, "brain.json"))
+    }
+
+    fun saveToFile(file: File): Boolean = synchronized(lock) {
         try {
             val json = JSONObject()
             json.put("version", BRAIN_VERSION)
@@ -302,20 +306,23 @@ class DosCombrain {
             saveWeights(json, "con_rec", consciousCore.recurrent)
             saveWeights(json, "decisionLayer", decisionLayer)
 
-            val file = File(context.filesDir, "brain.json")
-            val tmpFile = File(context.filesDir, "brain.json.tmp")
+            file.parentFile?.mkdirs()
+            val tmpFile = File(file.parentFile, "${file.name}.tmp")
             tmpFile.writeText(json.toString())
             if (!tmpFile.renameTo(file)) {
                 file.writeText(json.toString())
                 tmpFile.delete()
             }
+            true
         } catch (e: Exception) {
             e.printStackTrace()
+            false
         }
     }
 
-    fun load(context: Context): Boolean = synchronized(lock) {
-        val file = File(context.filesDir, "brain.json")
+    fun load(context: Context): Boolean = loadFromFile(File(context.filesDir, "brain.json"))
+
+    fun loadFromFile(file: File): Boolean = synchronized(lock) {
         if (!file.exists()) return@synchronized false
         return@synchronized try {
             val json = JSONObject(file.readText())
