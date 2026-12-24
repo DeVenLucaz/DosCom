@@ -74,6 +74,14 @@ class IntentMatcherTest {
         assertEquals("tool_open_app", openApp.pattern?.id)
         assertEquals("YouTube", openApp.params["app"])
 
+        val multiWordApp = matcher.match("open Google Play Store")
+        assertTrue(multiWordApp.found)
+        assertEquals("tool_open_app", multiWordApp.pattern?.id)
+        assertEquals("Google Play Store", multiWordApp.params["app"])
+
+        val nonTimerNoise = matcher.match("set potato banana zebra")
+        assertFalse(nonTimerNoise.found)
+
         val modeSwitch = matcher.match("switch to aware mode")
         assertTrue(modeSwitch.found)
         assertEquals("creature_switch_mode", modeSwitch.pattern?.id)

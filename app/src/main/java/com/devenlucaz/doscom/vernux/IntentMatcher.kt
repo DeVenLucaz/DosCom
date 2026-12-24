@@ -311,6 +311,13 @@ class IntentMatcher(
             }
         }
 
+        // Multi-word slot values (e.g. "set timer 1 hour 30 min", "open Google Play Store")
+        // shouldn't dilute confidence once every literal trigger token matched.
+        if (slotCount > 0 && hits >= trigLen && unmatchedKw > 0) {
+            val slotScore = (matched + slotCount * 0.50f) / (trigLen + slotCount).toFloat()
+            return min(0.95f, slotScore) to hits
+        }
+
         if (hits > 0 && slotCount > 0 && unmatchedKw > 0) {
             matched += min(slotCount, unmatchedKw) * 0.50f
         }
