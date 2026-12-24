@@ -81,29 +81,37 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 > **Goal:** Fix every visual/movement rough edge *first* so DosCom feels genuinely polished and alive on-device before handing fuller decision control over to its brain.
 
 ### Phase 8 (`v4.0.2`): Critical Bug Fixes & Core Visual Polish *(Priority — Do First)*
-- [ ] **Fix "Sleeping While Standing" Bug:**
+- [ ] **Fix "Sleeping While Standing" & 2D Wake-Up Bug:**
   - `IdleAnimationEngine.fallAsleep()`: delay `isSleeping = true` / `Zzz` particles until `onBeforeSleep` actually arrives at the floor and enters `Lie_Down` (no floating `Zzz` while climbing/standing).
   - `TimeReactionEngine.kt`: guard `triggerPhotobomb()` and `checkBirthdays()` with `if (engine.isSleeping) return`.
   - `CompanionOverlayService.kt`: guard `onPhysicsLanding()` and `triggerShakeReaction()` with `if (idleEngine.isSleeping) return` so drops/shakes never reset him upright while `Zzz` stays on.
-  - Also verify 3D `AWARE` `Lie_Down` → `Lie_Idle` transition never snaps back to `Idle_A` (check `companion.html` `finished` listener + `update3DModelState`).
-- [ ] **Fix Movement & Screen-Edge Clipping ("Trying to Run Off-Screen"):**
+  - `CompanionRenderer.kt`: `animName.startsWith("Lie_")` currently maps `Lie_StandUp` to sleeping `row 9` in 2D — give `Lie_StandUp` its own rising frame / transition instead of staying flat for `2.4s`.
+  - `companion.html` (3D `AWARE`): sync `isLying` camera orbit cleanly *after* `viewer.animationName` updates to `Lie_Down` so the camera never snaps awkwardly mid-transition.
+- [ ] **Fix Movement, Nav-Bar Overlap & Screen-Edge Clipping ("Trying to Run Off-Screen"):**
   - Give `WanderEngine.pickDestination()` safe inner horizontal padding (keep stride nose, arms & feet completely inside screen bounds instead of running straight into `-edgeOffset` / `screenWidth - viewW + edgeOffset`).
   - Only allow tight bezel hugging when intentionally resting/tucked or clinging to a wall — not during `Walking_A` / `Running_A`.
-  - Turn smoothly and stop *before* the edge with a brief slow-down / deceleration instead of colliding into the bezel; recalibrate `Walking_A` / `Running_A` horizontal speed (`dp/sec`) to match `body_r02..r05` stride frame rate so feet don't look like they slide.
-- [ ] **Fix Floating Toys → Proper Hand-Held Prop Grips:**
-  - Replace the single hardcoded offset (`cx ± 0.28f * dim * scale, cy - 0.02f`) in `CompanionRenderer.drawActiveProp()` with a **per-prop Grip Table** (`anchorX`, `anchorY`, `rotationDeg`, `scaleMult`, `drawBehindBody`, `handSocketByRow`).
-  - Tune every active toy individually: `CARDBOARD_SWORD` (hand grip + chop swing arc), `FISHING_ROD` (tilted out forward with subtle line cast sway), `BOOK` (held open in front of torso/lap while sitting), `MAGNIFYING_GLASS` (held up near face while searching), `TREASURE_MAP` (held in front with both-hands bob), `BOOMBOX` (set down next to feet on the floor!), plus discovery show-and-tell held directly in front of chest.
-  - Add clean sprite row + prop pairing audit so incompatible poses never show floating props.
+  - `ScreenMetrics.kt` / `getWanderBounds()`: subtract `navigationBarHeight` (3-button nav bars on Android 11+ currently let DosCom sink behind the nav bar).
+  - Handle `onConfigurationChanged` in `CompanionOverlayService.kt` so rotating between portrait and landscape re-clamps DosCom on-screen immediately.
+  - Recalibrate `Walking_A` / `Running_A` speed (`dp/sec`) with gentle deceleration before stopping so feet match `body_r02..r05` stride cadence.
+- [ ] **Fix Floating Toys → Proper Hand-Held Prop Grips & Prop Visibility:**
+  - Replace the single hardcoded offset (`cx ± 0.28f * dim * scale, cy - 0.02f`) in `CompanionRenderer.drawActiveProp()` with a **per-prop Grip Table** (`anchorX`, `anchorY`, `rotationDeg`, `scaleMult`, `flipWithFacing`, `drawBehindBody`, `handSocketByRow`).
+  - Horizontally flip directional props (`FISHING_ROD`, `CARDBOARD_SWORD`, `MAGNIFYING_GLASS`) when facing left so rods/blades never point backward across DosCom's face.
+  - Tune every active prop individually: `CARDBOARD_SWORD` (right-hand grip matching `body_r16` chop arc), `FISHING_ROD` (chest-left socket matching `body_r17`), `BOOK` (open in front of lap), `MAGNIFYING_GLASS` (held near eye level), `TREASURE_MAP` (two-hand front hold), `BOOMBOX` (grounded on floor beside feet), `PILOT_HAT` / goggles (positioned over eyes, not hovering above head).
+  - Fix pale visibility of `DISCOVERY_FOSSIL` bone (idx 12) and `DISCOVERY_BUG` legs (idx 16) against light-mode apps with subtle dark outlines/shadows.
+  - Deduplicate shared `PropType` atlas indices (`SUNGLASSES`/`OVERSIZED_GLASSES`/`BINOCULARS`, `DETECTIVE_HAT`/`PILOT_HAT`, `PIRATE_HAT`/`PARTY_HAT`, `TINY_PHONE`/`BOOMBOX`, `UMBRELLA`/`FISHING_ROD`, `FLASHLIGHT`/`MAGNIFYING_GLASS`).
 - [ ] **Replace Scary Peek-a-Boo Oval:**
   - Remove the generic dark oval + floating single eye in `PeekABooOverlayView.kt`.
   - Render the **actual cropped DosCom sprite/head** (matching active antenna color & real shape) peeking shyly from behind the left/right screen bezel, blinking gently until tapped, then hopping cleanly out onto the floor.
 
-### Phase 9 (`v4.0.3`): Everyday Feel, Movement & Animation Polish *(To Expand With User Feedback)*
-- [ ] **Movement & Physics Pass:** Smooth easing on `snapToNearestEdge()`, better ceiling-hang / wall-cling poses (use proper clinging posture instead of stretched `Idle_B`), cleaner floor shadow tracking during jumps/bounces, and squash-and-stretch on landing.
-- [ ] **2D / 3D Parity Audit:** Check every single animation (`Walk`, `Run`, `Jump`, `Sit`, `Lie_Down`, `Climb_Ladder`, `Sword`, `Fishing`, `Digging`, `Hammering`, `Sneaking`) side-by-side in `ALIVE`/`AWAKE` (2D) vs `AWARE` (3D) for clipping, facing flips, scale jumps, and abrupt cuts.
-- [ ] **Speech Bubble & Overlay Polish:** Smarter bubble placement when DosCom is near corners/top edge/keyboard, prevent overlapping stacked bubbles, and verify long-press / tap / headpat hitboxes never clash.
-- [ ] **Screen `find` & Tool QA Pass:** Verify `"find X"` on real apps (Accessibility vs OCR), `MediaProjection` re-prompt flow on Android 14+, timer/alarm/torch edge cases, and `ToyBox` show-and-tell prop alignment.
-- [ ] *(Reserved for more items from user on-device testing)*
+### Phase 9 (`v4.0.3`): Stability, UX, Bubble & 2D/3D Parity Audit
+- [ ] **Single Active `SpeechBubble` Queue / Replace:** Track the active `SpeechBubble` in `OverlayLifecycle` and dismiss it cleanly before showing a new one so rapid events never stack unreadable overlapping bubbles.
+- [ ] **`ReactionBox` Positioning & Lifecycle:** Anchor `ReactionBox` near DosCom (compact floating pill instead of full-width `MATCH_PARENT`), clamp away from status/nav bars, and cancel its handler/view in `onDetachedFromWindow()`.
+- [ ] **`RepeatDetector` False-Trigger & Memory Leak Fix:** Stop firing on noisy `typeWindowContentChanged` scroll/typing events (filter to real repeated clicks/state changes) and cap/prune `eventCounts` & `cooldowns` maps.
+- [ ] **`VoiceInputService` Safety Fix:** Check `RECORD_AUDIO` permission before starting (show clear message if denied), destroy `SpeechRecognizer` on `catch` errors, and cancel active listening when `ChatInputOverlay` is dismissed.
+- [ ] **Main-Thread ANR Guard & Single State Cache:** Remove cold-start `runBlocking(Dispatchers.IO)` calls from `ModeManager`, `BirthdaySystem`, and `EmotionalMemory` where called on Main thread; unify `TouchModeManager` vs `settingsRepo.ghostMode` cache.
+- [ ] **Onboarding Speed & Cleanup:** Switch `OnboardingActivity` Step 1 from heavy 3D WebView (`MODEL_3D`) to instant `SPRITE_2D` (zero blank flash on budget phones); delete dead `ClimbEngine.startClimb()` uncancelled runnables.
+- [ ] **2D / 3D Parity & Real-Device QA:** Audit `Walk`, `Run`, `Jump` (`body_r10` airborne pose polish + floor shadow scaling), `Sit`, `Lie_Down`, `Climb_Ladder`, `Sword`, `Fishing`, `Digging`, `Hammering`, and `Sneaking` side-by-side in 2D vs `AWARE` 3D; test `"find X"` across real apps + Android 14+ `MediaProjection` re-prompt flow + `ToyBox` show-and-tell alignment.
+- [ ] *(Reserved for additional items from user on-device testing)*
 
 ### Phase 10 (`v4.1.0`): Brain Autonomy Layer ("Body Skills + Brain Chooses")
 > Built **after** Phases 8 & 9 make every animation, prop, and movement feel rock-solid.
