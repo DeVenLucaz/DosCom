@@ -73,3 +73,48 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 
 - [ ] **Optional "Smart Meaning Pack" (`~15–25 MB` downloadable `LiteRT` `INT8` encoder, no `llama.cpp`):** Semantic fallback matching unseen slang/phrasings to verified `DosCom-Vernux` commands offline using CPU/NPU delegates — installed strictly on demand like a game Resource Pack.
 - [ ] **Opt-In Glance Camera Expressions (`~200 KB` unbundled Play Services ML Kit Face Detection + `0 KB` Android `BiometricPrompt`):** Strictly glance-only (never `24/7` background camera drain) for smile reactions, head-tilt 3D mirroring, nod/shake hands-free confirmation, late-night sleepy-eye bedtime prompts, and native biometric lock around brain backup/reset.
+
+---
+
+## Post-`v4.0.1` Polish & Autonomy Roadmap (`v4.0.2` → `v4.1.0`)
+
+> **Goal:** Fix every visual/movement rough edge *first* so DosCom feels genuinely polished and alive on-device before handing fuller decision control over to its brain.
+
+### Phase 8 (`v4.0.2`): Critical Bug Fixes & Core Visual Polish *(Priority — Do First)*
+- [ ] **Fix "Sleeping While Standing" Bug:**
+  - `IdleAnimationEngine.fallAsleep()`: delay `isSleeping = true` / `Zzz` particles until `onBeforeSleep` actually arrives at the floor and enters `Lie_Down` (no floating `Zzz` while climbing/standing).
+  - `TimeReactionEngine.kt`: guard `triggerPhotobomb()` and `checkBirthdays()` with `if (engine.isSleeping) return`.
+  - `CompanionOverlayService.kt`: guard `onPhysicsLanding()` and `triggerShakeReaction()` with `if (idleEngine.isSleeping) return` so drops/shakes never reset him upright while `Zzz` stays on.
+  - Also verify 3D `AWARE` `Lie_Down` → `Lie_Idle` transition never snaps back to `Idle_A` (check `companion.html` `finished` listener + `update3DModelState`).
+- [ ] **Fix Movement & Screen-Edge Clipping ("Trying to Run Off-Screen"):**
+  - Give `WanderEngine.pickDestination()` safe inner horizontal padding (keep stride nose, arms & feet completely inside screen bounds instead of running straight into `-edgeOffset` / `screenWidth - viewW + edgeOffset`).
+  - Only allow tight bezel hugging when intentionally resting/tucked or clinging to a wall — not during `Walking_A` / `Running_A`.
+  - Turn smoothly and stop *before* the edge with a brief slow-down / deceleration instead of colliding into the bezel; recalibrate `Walking_A` / `Running_A` horizontal speed (`dp/sec`) to match `body_r02..r05` stride frame rate so feet don't look like they slide.
+- [ ] **Fix Floating Toys → Proper Hand-Held Prop Grips:**
+  - Replace the single hardcoded offset (`cx ± 0.28f * dim * scale, cy - 0.02f`) in `CompanionRenderer.drawActiveProp()` with a **per-prop Grip Table** (`anchorX`, `anchorY`, `rotationDeg`, `scaleMult`, `drawBehindBody`, `handSocketByRow`).
+  - Tune every active toy individually: `CARDBOARD_SWORD` (hand grip + chop swing arc), `FISHING_ROD` (tilted out forward with subtle line cast sway), `BOOK` (held open in front of torso/lap while sitting), `MAGNIFYING_GLASS` (held up near face while searching), `TREASURE_MAP` (held in front with both-hands bob), `BOOMBOX` (set down next to feet on the floor!), plus discovery show-and-tell held directly in front of chest.
+  - Add clean sprite row + prop pairing audit so incompatible poses never show floating props.
+- [ ] **Replace Scary Peek-a-Boo Oval:**
+  - Remove the generic dark oval + floating single eye in `PeekABooOverlayView.kt`.
+  - Render the **actual cropped DosCom sprite/head** (matching active antenna color & real shape) peeking shyly from behind the left/right screen bezel, blinking gently until tapped, then hopping cleanly out onto the floor.
+
+### Phase 9 (`v4.0.3`): Everyday Feel, Movement & Animation Polish *(To Expand With User Feedback)*
+- [ ] **Movement & Physics Pass:** Smooth easing on `snapToNearestEdge()`, better ceiling-hang / wall-cling poses (use proper clinging posture instead of stretched `Idle_B`), cleaner floor shadow tracking during jumps/bounces, and squash-and-stretch on landing.
+- [ ] **2D / 3D Parity Audit:** Check every single animation (`Walk`, `Run`, `Jump`, `Sit`, `Lie_Down`, `Climb_Ladder`, `Sword`, `Fishing`, `Digging`, `Hammering`, `Sneaking`) side-by-side in `ALIVE`/`AWAKE` (2D) vs `AWARE` (3D) for clipping, facing flips, scale jumps, and abrupt cuts.
+- [ ] **Speech Bubble & Overlay Polish:** Smarter bubble placement when DosCom is near corners/top edge/keyboard, prevent overlapping stacked bubbles, and verify long-press / tap / headpat hitboxes never clash.
+- [ ] **Screen `find` & Tool QA Pass:** Verify `"find X"` on real apps (Accessibility vs OCR), `MediaProjection` re-prompt flow on Android 14+, timer/alarm/torch edge cases, and `ToyBox` show-and-tell prop alignment.
+- [ ] *(Reserved for more items from user on-device testing)*
+
+### Phase 10 (`v4.1.0`): Brain Autonomy Layer ("Body Skills + Brain Chooses")
+> Built **after** Phases 8 & 9 make every animation, prop, and movement feel rock-solid.
+
+- [ ] **Autonomy Policy Layer over Existing Skills (`BrainAutonomy.kt`):**
+  - Keep **skills** built-in (walk, run, climb, jump, cling, wave, cheer, sleep, play toy, peek-a-boo, shy pout, approach user).
+  - Hand **choices & temperament** to `DosCombrain` + **Grooming State** (`trust`, `energy`, `curiosity`, `playfulness`, `caution`):
+    - **Warm / gentle grooming** (headpats, praises, kind chats, praising discoveries) → walks closer, waves eagerly, jumps happily, brings toys, rests near favorite corner.
+    - **Rough / dismissive grooming** (shooing, repeated hard tosses, long neglect) → grows shyer/independent: keeps distance, rests tucked by the bezel, sleeps more, peeks carefully before approaching — and warms back up gently over time.
+- [ ] **Non-Negotiable Safety Guardrails:**
+  - Banking/UPI/password safety shield, explicit Quiet Mode, and direct `DosCom-Vernux` tool commands (`"torch on"`, `"timer 5m"`) **always obey immediately** regardless of mood/grooming.
+  - Soft personality bounds so poor grooming creates a *shy/quirky* creature — never permanently broken, angry, or dead (*zero fake chores*).
+- [ ] **Transparent Mind Inspector (Settings):** Optional compact card showing DosCom's current autonomy traits (`Trust`, `Energy`, `Curiosity`, `Shyness`) and last 3 brain-chosen actions so you can literally watch grooming change his behavior.
+- [ ] **Unit Test Coverage:** JVM tests covering `SleepState` locks, safe wander-bounds math, per-prop grip table lookups, and `BrainAutonomy` grooming drift/bounds.
