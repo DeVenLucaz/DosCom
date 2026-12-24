@@ -63,9 +63,9 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 
 ## Phase 7 (`v4.0.0` Completion): Clean Refactor, Backup & Final Release
 
-- [ ] **Refactor `CompanionOverlayService.kt` (`1,711` lines):** Split into focused `TouchCoordinator`, `QueryRouter`, and `OverlayLifecycle` helpers while keeping overlay stability high.
-- [ ] **Local Ownership Tools:** One-tap **Export / Import Backup** (`brain.json` + learned vocabulary + preferences) alongside selective Reset.
-- [ ] **Final Release QA:** Full test pass, onboarding/Restricted Settings polish, GitHub `v4.0.0` release APK, and live portfolio + `Research` update.
+- [x] **Refactor `CompanionOverlayService.kt`:** Split into focused `TouchCoordinator`, `QueryRouter`, and `OverlayLifecycle` helpers while keeping overlay stability high.
+- [x] **Local Ownership Tools:** One-tap **Export / Import Backup** (`brain.json` + learned vocabulary + preferences) alongside selective Reset.
+- [x] **Final Release QA:** Full test pass, onboarding/Restricted Settings polish, GitHub `v4.0.0` release APK, and live portfolio + `Research` update.
 
 ---
 

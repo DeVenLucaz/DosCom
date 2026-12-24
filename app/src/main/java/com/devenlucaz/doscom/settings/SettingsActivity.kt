@@ -33,6 +33,7 @@ import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.audio.SoundChirpEngine
+import com.devenlucaz.doscom.data.DosComBackupManager
 import com.devenlucaz.doscom.systems.BirthdaySystem
 import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.systems.HomeCornerSystem
@@ -80,6 +81,35 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, "Screen Vision enabled!", Toast.LENGTH_SHORT).show()
         }
         refreshPermissionSection()
+    }
+
+    private val exportBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val res = DosComBackupManager.exportToUri(this@SettingsActivity, uri)
+            res.onSuccess { bytes ->
+                Toast.makeText(this@SettingsActivity, "Backup saved (${bytes / 1024} KB) ✓", Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+                Toast.makeText(this@SettingsActivity, "Backup failed: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private val importBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val res = DosComBackupManager.importFromUri(this@SettingsActivity, uri)
+            res.onSuccess { summary ->
+                refreshBrainStatus()
+                Toast.makeText(this@SettingsActivity, "Imported: $summary ✓", Toast.LENGTH_LONG).show()
+            }.onFailure { err ->
+                Toast.makeText(this@SettingsActivity, "Import failed: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -177,6 +207,8 @@ class SettingsActivity : AppCompatActivity() {
         val switchHaptics = findViewById<SwitchCompat>(R.id.switchHaptics)
         val switchChirps = findViewById<SwitchCompat>(R.id.switchChirps)
         val btnCommandCheatSheet = findViewById<Button>(R.id.btnCommandCheatSheet)
+        val btnExportBackup = findViewById<Button>(R.id.btnExportBackup)
+        val btnImportBackup = findViewById<Button>(R.id.btnImportBackup)
         val switchCustomAi = findViewById<SwitchCompat>(R.id.switchCustomAi)
         val panelCustomAi = findViewById<LinearLayout>(R.id.panelCustomAi)
         val btnPresetLlamdrop = findViewById<Button>(R.id.btnPresetLlamdrop)
@@ -275,6 +307,15 @@ class SettingsActivity : AppCompatActivity() {
                 .show()
         }
 
+        btnExportBackup.setOnClickListener {
+            val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+            exportBackupLauncher.launch("doscom-backup-$stamp.json")
+        }
+
+        btnImportBackup.setOnClickListener {
+            importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+        }
+
         switchCustomAi.setOnCheckedChangeListener { _, isChecked ->
             panelCustomAi.visibility = if (isChecked) View.VISIBLE else View.GONE
             if (!spinnersReady) return@setOnCheckedChangeListener
@@ -367,21 +408,48 @@ class SettingsActivity : AppCompatActivity() {
                 .show()
         }
 
+        btnResetBrain.text = "Selective Reset..."
         btnResetBrain.setOnClickListener {
+            val options = arrayOf(
+                "Reset SNN Brain Weights Only",
+                "Reset Learned Phrases & Style (Vernux)",
+                "Reset Quiet Apps & Favorite Corner",
+                "Reset ToyBox Discoveries",
+                "Reset All Brain & Mind Data"
+            )
             AlertDialog.Builder(this)
-                .setTitle("Reset Brain?")
-                .setMessage("This will erase all of DosCom's memories and learned behaviors. Are you sure?")
-                .setPositiveButton("Reset") { _, _ ->
+                .setTitle("Choose What to Reset")
+                .setItems(options) { _, which ->
                     lifecycleScope.launch {
-                        withContext(Dispatchers.IO) {
-                            BrainManager.brain.reset(this@SettingsActivity)
+                        when (which) {
+                            0 -> {
+                                withContext(Dispatchers.IO) { BrainManager.brain.reset(this@SettingsActivity) }
+                                Toast.makeText(this@SettingsActivity, "SNN Brain reset ✓", Toast.LENGTH_SHORT).show()
+                            }
+                            1 -> {
+                                VernuxStore.reset(this@SettingsActivity)
+                                Toast.makeText(this@SettingsActivity, "Learned phrases & style cleared ✓", Toast.LENGTH_SHORT).show()
+                            }
+                            2 -> {
+                                AppPreferenceMemory.reset(this@SettingsActivity)
+                                HomeCornerSystem.reset(this@SettingsActivity)
+                                Toast.makeText(this@SettingsActivity, "Habits & corner cleared ✓", Toast.LENGTH_SHORT).show()
+                            }
+                            3 -> {
+                                DiscoverySystem.clear(this@SettingsActivity)
+                                btnViewDiscoveries.text = "ToyBox Discoveries (0)"
+                                Toast.makeText(this@SettingsActivity, "Discoveries cleared ✓", Toast.LENGTH_SHORT).show()
+                            }
+                            4 -> {
+                                withContext(Dispatchers.IO) { BrainManager.brain.reset(this@SettingsActivity) }
+                                PersonalityGrowth.reset(this@SettingsActivity)
+                                AppPreferenceMemory.reset(this@SettingsActivity)
+                                HomeCornerSystem.reset(this@SettingsActivity)
+                                VernuxStore.reset(this@SettingsActivity)
+                                Toast.makeText(this@SettingsActivity, "All brain & mind data reset ✓", Toast.LENGTH_SHORT).show()
+                            }
                         }
-                        PersonalityGrowth.reset(this@SettingsActivity)
-                        AppPreferenceMemory.reset(this@SettingsActivity)
-                        HomeCornerSystem.reset(this@SettingsActivity)
-                        VernuxStore.reset(this@SettingsActivity)
                         refreshBrainStatus()
-                        Toast.makeText(this@SettingsActivity, "Brain Reset Successfully!", Toast.LENGTH_SHORT).show()
                     }
                 }
                 .setNegativeButton("Cancel", null)

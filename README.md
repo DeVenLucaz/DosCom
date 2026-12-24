@@ -1,4 +1,4 @@
-# DosCom · v3.9.1
+# DosCom · v4.0.0
 
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*
@@ -27,13 +27,13 @@ https://github.com/DeVenLucaz/DosCom
 **Step 3 — Install and run**
 Complete onboarding (`Display over other apps` + optional Usage Access, Screen Vision, Notifications, Accessibility).
 
-> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~8.2 MB
+> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~7.5 MB (core APK)
 
 ---
 
 ## The Three Modes
 
-Switch modes anytime by **double tapping** DosCom. **Triple tap** opens Settings. **Long press** opens Reactions & Chat. **Pinch** resizes.
+Switch modes anytime by **double tapping** DosCom. **Triple tap** opens Settings. **Long press** opens Reactions & Chat. **Rub head** for headpats. **Pinch** resizes.
 
 ### ALIVE 🐾 (Eco 2D)
 Overlay permission only. Ultra-light `384px` `2x`-SSAA WebP sprite animation engine.
@@ -85,6 +85,20 @@ Every install grows an individual offline **4-Core Spiking Neural Network** (`Le
 - Masked specialization across **Subconscious (32)**, **Left Logic (56)**, and **Right Creative (56)** cores feeding into **Conscious (80)** → **`22` behavioral outputs** (Chill, Work, Magic, specific ToyBox props, Home Corner nap).
 - **Per-App Quiet Mode (`AppPreferenceMemory`):** Learns which apps you quickly shoo/dismiss DosCom in (or explicitly tell it `"be quiet"`), automatically softening opacity and tucking out of the way next time you open those apps.
 
+### DosCom-Vernux Offline Intent Core & 4-Tier Safety Shield (`com.devenlucaz.doscom.vernux`)
+Talk or type naturally in English or Hinglish with zero external LLM bloat (`+44 KB`):
+- **4 Domains:** Creature actions (`ALIVE`+: *"take a nap"*, *"grab your sword"*, *"go fishing"*, *"peek a boo"*, *"chase my finger"*, *"summon twin"*, *"stay quiet"*), Phone mini-tools (`AWAKE`+: torch, battery, timers/alarms, app launch, offline math, OCR/OTP copy), Screen actions (`AWARE`: *"scroll down"*, *"go back"*, *"find search"*), and multi-step **Recipes** (*"focus mode"*, *"bedtime"*, *"dev mode"*).
+- **4-Tier Safety Shield:** `GREEN_AUTO` → `YELLOW_CONFIRM` (`ConfirmRing` + tap prompt) → `RED_PROTECTED` (blocks automated clicks inside banking/UPI/payment apps, permission dialogs, and uninstall screens) → `HARD_BLOCKED` (password/PIN fields, lock screen, payment confirmation).
+- **100% Local Self-Learning:** Confirms *"Did you mean...?"* suggestions into `vernux_phrases.json`, adapts `CRISP` / `BALANCED` / `PLAYFUL` tone in `vernux_style.json`, and grows from **Baby Spark → Curious Toddler → Grown Buddy** using install days, Spark Core lessons, and learned phrases.
+
+### Next-Level Shimeji Physics & Screen Play
+- **Gravity Throw, Bounce & Cling (`ShimejiPhysics.kt`):** Velocity-tracked tosses drop with gravity, bounce on the floor, cling to side bezels or upside down on the ceiling, and perch directly on real Android app UI ledges in `AWARE` mode.
+- **Playful FX & Easter Eggs:** Holographic wall ladder (`LadderOverlayView`), fading glowing cyan footprints & heart/sparkle bursts (`ScreenFxOverlayView`), edge **Peek-a-Boo**, rare ~20s translucent buddy twin (`SPRITE_2D`), 15s bottom-bezel **Chase My Finger**, micro-haptics, and optional `0 KB` pure-math chirps (auto-muted in Silent/Quiet Mode).
+
+### Local Ownership (Backup, Restore & Selective Reset)
+- One-tap **Export / Import Backup** (`DosComBackupManager.kt` via Android SAF) saves `brain.json`, learned Vernux phrases & style, and safe preferences (excluding API keys).
+- **Selective Reset** clears just SNN weights, Vernux vocabulary/style, quiet-app habits, ToyBox discoveries, or everything.
+
 ### Emotion & Birthdays
 Tracks decayed persistent sentiment (`EmotionalMemory`) and celebrates both your birthday (set in Settings) and DosCom's own install anniversary with party hats, gift boxes, and tiny cake.
 
@@ -92,7 +106,7 @@ Tracks decayed persistent sentiment (`EmotionalMemory`) and celebrates both your
 
 ## Tech Stack
 
-Kotlin · Custom 3D `DosCom.glb` (`<model-viewer>`) · `2x`-SSAA WebP Sprites · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN (pure Kotlin LIF v5) · Jetpack `DataStore` · Dagger Hilt · `Choreographer` · GitHub Actions CI/CD
+Kotlin · DosCom-Vernux (pure-Kotlin intent core + 4-tier Safety Shield) · Custom 3D `DosCom.glb` (`<model-viewer>`) · `2x`-SSAA WebP Sprites · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN (pure Kotlin LIF v5) · Jetpack `DataStore` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · 29 JVM Unit Tests · GitHub Actions CI/CD
 
 ---
 

@@ -627,9 +627,18 @@ class OnboardingActivity : AppCompatActivity() {
             textSize = 18f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(48))
+            setPadding(0, 0, 0, dp(16))
         }
         layout.addView(bubble)
+
+        val tips = TextView(this).apply {
+            text = "Quick gestures:\n• Tap to wave · Double-tap to switch mode · Triple-tap for Settings\n• Long-press to chat or react · Rub my head for headpats\n• Open Settings → \"What Can I Tell DosCom?\" for offline commands & backups"
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(36))
+        }
+        layout.addView(tips)
 
         val btn = Button(this).apply {
             text = "Finish"

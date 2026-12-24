@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.0.0] - 2026-12-25
+### Added & Refactored
+- **Modular Service Architecture (`TouchCoordinator.kt`, `QueryRouter.kt`, `OverlayLifecycle.kt`)**: Extracted gesture/headpat/velocity tracking, DosCom-Vernux query & safety routing, and window/FGS/ladder/Ghost Mode lifecycle cleanly out of `CompanionOverlayService.kt`.
+- **Local Ownership Tools (`DosComBackupManager.kt`, `SettingsActivity.kt`)**: Added one-tap Android SAF **Export / Import Backup** (`brain.json` + Vernux learned phrases & style + safe DataStore preferences, excluding API keys) plus a **Selective Reset** menu (SNN Brain only, Vernux vocabulary/style only, Habits & corner only, Discoveries only, or All).
+- **Onboarding Polish (`OnboardingActivity.kt`)**: Added quick gesture, headpat, cheat-sheet, and backup tips on the final onboarding screen alongside ColorOS/Obtainium Restricted Settings guidance.
+- **Unit Test Coverage**: Added `DosComBackupManagerTest` (`29` total JVM unit tests guarded in CI).
+
+## [3.9.3] - 2026-12-25
+### Added
+- **Shimeji Throw Physics & App UI Ledge Perching (`ShimejiPhysics.kt`, `DosComAccessibilityService.kt`)**: Velocity-tracked gravity throws with floor bounces, wall cling, upside-down ceiling cling, and `AWARE` ledge perching via `AccessibilityNodeInfo.getBoundsInScreen` (skipping protected banking/UPI apps & passwords).
+- **Playful FX, Peek-a-Boo & Temporary Twin (`ScreenFxOverlayView.kt`, `PeekABooOverlayView.kt`)**: Fading glowing cyan footprints, heart/sparkle bursts, interactive edge Peek-a-Boo eye, ~20s translucent buddy twin easter egg (`SPRITE_2D`), and a 15s bottom-bezel *"Chase My Finger"* mini-game.
+- **Micro-Haptics & Pure-Math Chirps (`HapticFeedbackHelper.kt`, `SoundChirpEngine.kt`)**: Subtle vibrations synced to bonks/bounces/ladder rungs/headpats and optional `0 KB` procedural `AudioTrack` chirps (auto-muted in Silent/Quiet Mode & vibrate/silent ringer).
+- **Pet & Toddler Soul (`ToddlerGrowthStage.kt`, `PhoneEventReceiver.kt`, `LocalSpeechEngine.kt`)**: Tactile headpats, clickable *"Look what I found!"* discovery show-and-tell, `BABY → TODDLER → BUDDY` growth progression, private notification peek tilts, shy pout auto-forgiveness, >20m long-idle wave, and natural charging/low-battery/birthday rhythms.
+- **In-App Cheat Sheet (`activity_settings.xml`, `SettingsActivity.kt`)**: Added **"What Can I Tell DosCom?"** command guide plus Haptics & Chirps toggles.
+
+## [3.9.2] - 2026-12-25
+### Added
+- **DosCom-Vernux Intent Core (`com.devenlucaz.doscom.vernux`)**: Pure-Kotlin deterministic intent engine porting Vernux's `STOP_WORDS`, `SYNONYMS` (English + Hinglish), inverted token/bigram fuzzy matching, multi-word slot extraction, `OfflineMathEvaluator`, and top-3 *"Did you mean...?"* suggestions across Creature (`ALIVE`+), Tools (`AWAKE`+), Screen (`AWARE`), and Recipes (`Focus mode`, `Bedtime`, `Dev / AI mode`).
+- **4-Tier Action Safety Shield (`ActionSafetyShield.kt`)**: `GREEN_AUTO`, `YELLOW_CONFIRM`, `RED_PROTECTED` (banking/UPI/payment apps, permission dialogs, uninstall screens), and `HARD_BLOCKED` (password/PIN fields, lock screen, payment confirmation) with live TOCTOU re-checks before executing confirmed actions.
+- **100% Local Self-Learning (`PersonalPhraseMemory.kt`, `UserStyleMemory.kt`, `VernuxStore.kt`)**: Atomic local JSON stores for confirmed slang/shortcuts and `CRISP`/`BALANCED`/`PLAYFUL` tone adaptation + safe emoji mirroring linked two-ways with Spark Core.
+- **Android Tool Wiring (`VernuxActionExecutor.kt`)**: Flashlight (`CameraManager`), battery check, timers/alarms (`AlarmClock` + `SET_ALARM`), launcher app opening (`<queries>`), OCR/OTP clipboard copy, and Accessibility `Back`/`Home`/`Scroll` (`canPerformGestures="true"`).
+- **CI Unit Test Suite (`app/src/test`)**: Added `IntentMatcherTest`, `ActionSafetyShieldTest`, `PersonalMemoryAndStyleTest`, `OfflineMathEvaluatorTest`, and `DosComBrainTest` + wired `./gradlew testDebugUnitTest` into GitHub Actions.
+
 ## [3.9.1] - 2026-12-19
 ### Fixed & Improved
 - **Side-Back Sleep Pose & Closed Eyelids (`body_r09.webp`, `eyes_r09.webp`, `companion.html`)**: Replaced prone open-eyed `Lie_Idle` sleep pose with a cozy one-sided-back reclining breathing loop and calm closed sleeping eyelids (`︶ ︶`); tuned 3D `AWARE` camera framing when lying down.

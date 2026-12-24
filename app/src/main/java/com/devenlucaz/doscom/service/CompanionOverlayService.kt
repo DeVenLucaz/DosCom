@@ -1,36 +1,24 @@
 package com.devenlucaz.doscom.service
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ServiceInfo
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.provider.Settings
-import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.VelocityTracker
 import android.view.View
 import android.view.WindowManager
 import android.view.Choreographer
-import androidx.core.app.NotificationCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import com.devenlucaz.doscom.R
 import com.devenlucaz.doscom.animation.ClimbEngine
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import com.devenlucaz.doscom.animation.MimeEngine
@@ -61,7 +49,6 @@ import com.devenlucaz.doscom.systems.HomeCornerSystem
 import com.devenlucaz.doscom.systems.ToddlerGrowthStage
 import com.devenlucaz.doscom.systems.ToyBoxSystem
 import com.devenlucaz.doscom.ui.PeekABooOverlayView
-import com.devenlucaz.doscom.ui.ScreenFxOverlayView
 import com.devenlucaz.doscom.utils.HapticFeedbackHelper
 import com.devenlucaz.doscom.utils.ScreenMetrics
 import com.devenlucaz.doscom.utils.ScreenshotHelper
@@ -104,14 +91,12 @@ class CompanionOverlayService : Service() {
     private lateinit var layoutParams: WindowManager.LayoutParams
     private var lastScreenshot: Bitmap? = null
 
-    private var semiGhostView: View? = null
-    private var semiGhostLayoutParams: WindowManager.LayoutParams? = null
-    private var ladderView: com.devenlucaz.doscom.ui.LadderOverlayView? = null
-    private var fxOverlayView: ScreenFxOverlayView? = null
+    private val overlayLifecycle by lazy { OverlayLifecycle(this, handler) }
+    private var touchCoordinator: TouchCoordinator? = null
+    private var queryRouter: QueryRouter? = null
     private var peekOverlayView: PeekABooOverlayView? = null
     private var twinView: CompanionRenderer? = null
     private var chaseStripView: View? = null
-    private var velocityTracker: VelocityTracker? = null
     private var activePhysicsState: ShimejiPhysics.PhysicsState? = null
     private var physicsLastFrameNanos: Long = 0L
     private var isPhysicsActive: Boolean = false
@@ -126,9 +111,6 @@ class CompanionOverlayService : Service() {
     private var clingReleaseRunnable: Runnable? = null
     private var pendingDiscoveryPocketRunnable: Runnable? = null
     private var pendingShowDiscovery: Discovery? = null
-    private var initialPinchDist = 0f
-    private var isPinching = false
-    private var initialScaleForPinch = 1f
 
     @Volatile private var currentGhostMode: Int = 0
     @Volatile private var userAnimSpeedMultiplier: Float = 1.0f
@@ -164,24 +146,6 @@ class CompanionOverlayService : Service() {
     private val conversationHistory = ConversationHistory()
     private val serviceStartTime = System.currentTimeMillis()
     private fun getSessionMinutes(): Int = ((System.currentTimeMillis() - serviceStartTime) / 60000).toInt()
-
-    private data class PendingVernuxAction(
-        val pattern: IntentPattern,
-        val params: Map<String, String>,
-        val originalQuery: String,
-        val screenshot: Bitmap?,
-        val createdAtMs: Long = System.currentTimeMillis()
-    )
-
-    private data class PendingVernuxSuggestion(
-        val originalQuery: String,
-        val candidates: List<IntentPattern>,
-        val screenshot: Bitmap?,
-        val createdAtMs: Long = System.currentTimeMillis()
-    )
-
-    @Volatile private var pendingAction: PendingVernuxAction? = null
-    @Volatile private var pendingSuggestion: PendingVernuxSuggestion? = null
 
     private val animationQueue = AnimationQueue()
     private lateinit var idleEngine: IdleAnimationEngine
@@ -609,7 +573,7 @@ class CompanionOverlayService : Service() {
                     val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * density).toInt()
                     val viewH = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else viewW
                     val footY = stepY + viewH - getBottomVisualPadPx(viewH) - (4 * density)
-                    fxOverlayView?.addFootprint(stepX + viewW * 0.5f, footY, modeToAntennaColor(ModeManager.getMode(this@CompanionOverlayService)))
+                    overlayLifecycle.fxOverlayView?.addFootprint(stepX + viewW * 0.5f, footY, modeToAntennaColor(ModeManager.getMode(this@CompanionOverlayService)))
                 }
             },
             onLadderRung = {
@@ -648,23 +612,27 @@ class CompanionOverlayService : Service() {
             y = screenHeight / 2 - paddedSizePx / 2
         }
 
-        var initialX = 0
-        var initialY = 0
-        var initialTouchX = 0f
-        var initialTouchY = 0f
-        var isDragging = false
-        var wasMultiTouch = false
-        var longPressTriggered = false
-        var lastDragX = 0f
-        var lastDragY = 0f
-        var lastDragTimeMs = 0L
-        var headpatAccumPx = 0f
-        var headpatTriggeredThisTouch = false
-        var lastPatX = 0f
-        var lastPatY = 0f
+        queryRouter = QueryRouter(
+            context = this,
+            scope = serviceScope,
+            conversationHistory = conversationHistory,
+            getForegroundPackage = { if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else "" },
+            getForegroundLabel = { if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "your phone" },
+            getSessionMinutes = { getSessionMinutes() },
+            onMoodDetected = { MoodEngine.applyMoodToAnimation(idleEngine) },
+            onShowBubble = { text, dismissMs, onClick ->
+                showSpeechBubble(text, layoutParams.x, layoutParams.y, autoDismissMs = dismissMs, onClick = onClick)
+            },
+            onShowConfirmRing = {
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                showConfirmRing(layoutParams.x + viewW / 2, layoutParams.y + viewW / 2)
+            },
+            onExecuteVernux = { pattern, params, originalQuery, shot, learned ->
+                executeVernuxPattern(pattern, params, originalQuery, shot, learned)
+            },
+            onLocateRequest = { q, shot -> handleLocateRequest(q, shot) }
+        )
 
-        var tapCount = 0
-        var tapActionRunnable: Runnable? = null
 
         fun handleSingleTap() {
             BrainInput.recordInteraction()
@@ -770,274 +738,45 @@ class CompanionOverlayService : Service() {
             scheduleResetToIdle(1800)
         }
 
-        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onLongPress(e: MotionEvent) {
-                if (isDragging || isPinching || wasMultiTouch) return
-                longPressTriggered = true
-                tapActionRunnable?.let { handler.removeCallbacks(it) }
-                tapCount = 0
+        // TouchCoordinator handles gestures, pinch-to-scale, headpats & throw velocity
+        touchCoordinator = TouchCoordinator(
+            context = this,
+            layoutParams = layoutParams,
+            getScale = { idleEngine.targetState.scale },
+            setScale = { newScale ->
+                idleEngine.targetState.scale = newScale
+                idleEngine.targetState.scaleX = 1f
+            },
+            persistScale = { scale ->
+                val scaleInt = scaleToMascotProgress(scale)
+                serviceScope.launch { settingsRepo.setMascotScale(scaleInt) }
+            },
+            getHorizontalEdgeOffsetPx = { viewW -> getHorizontalEdgeOffsetPx(viewW) },
+            getBottomVisualPadPx = { viewH -> getBottomVisualPadPx(viewH) },
+            onUpdateLayout = { updateRobotLayout() },
+            onClampBounds = { clampOverlayToBounds() },
+            onPointerDownReset = {
+                cancelPhysicsThrow()
+                dismissPeekABoo(popBack = false)
+            },
+            onDragStart = {
+                transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
+                MimeEngine.cancel()
                 BrainInput.recordInteraction()
-
-                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(50)
-                }
-
-                idleEngine.interact()
-                val reactionBox = com.devenlucaz.doscom.ui.ReactionBox(
-                    context = this@CompanionOverlayService,
-                    windowManager = windowManager,
-                    dosComX = layoutParams.x,
-                    dosComY = layoutParams.y,
-                    onChatClicked = {
-                        serviceScope.launch(Dispatchers.Main) {
-                            try {
-                                lastScreenshot = ScreenshotHelper.captureScreen(this@CompanionOverlayService)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                            delay(200)
-                            layoutParams.flags = layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                            updateRobotLayout()
-                            showChatInput()
-                        }
-                    },
-                    onReactedPositive = {
-                        RoutineEngine.interruptCurrentActivity(
-                            this@CompanionOverlayService,
-                            wanderEngine,
-                            idleEngine,
-                            scheduleNext = false
-                        )
-                        idleEngine.targetState.bodyRotationY = 0f
-                        idleEngine.targetState.antennaGlow = 1.45f
-                        idleEngine.targetState.animationName = "Cheering"
-                        idleEngine.targetState.animationPlayOnce = true
-                        scheduleResetToIdle(1800, scheduleNextWander = true)
-                    },
-                    onReactedNegative = {
-                        RoutineEngine.interruptCurrentActivity(
-                            this@CompanionOverlayService,
-                            wanderEngine,
-                            idleEngine,
-                            scheduleNext = false
-                        )
-                        idleEngine.targetState.bodyRotationY = 0f
-                        idleEngine.targetState.antennaGlow = 0.55f
-                        idleEngine.targetState.animationName = "Hit_A"
-                        idleEngine.targetState.animationPlayOnce = true
-                        scheduleResetToIdle(900, scheduleNextWander = true)
-                    }
-                )
-                reactionBox.show()
-            }
-        })
-
-        overlayView.setOnTouchListener { view, event ->
-            if (event == null) return@setOnTouchListener false
-
-            gestureDetector.onTouchEvent(event)
-
-            when (event.actionMasked) {
-                MotionEvent.ACTION_POINTER_DOWN -> {
-                    wasMultiTouch = true
-                    tapActionRunnable?.let { handler.removeCallbacks(it) }
-                    tapCount = 0
-                    if (event.pointerCount == 2) {
-                        isPinching = true
-                        isDragging = false
-                        val x0 = event.getX(0)
-                        val y0 = event.getY(0)
-                        val x1 = event.getX(1)
-                        val y1 = event.getY(1)
-                        initialPinchDist = hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
-                        initialScaleForPinch = idleEngine.targetState.scale
-                    }
-                    true
-                }
-                MotionEvent.ACTION_POINTER_UP -> {
-                    if (event.pointerCount <= 2 && isPinching) {
-                        isPinching = false
-                        clampOverlayToBounds()
-                        val scaleInt = scaleToMascotProgress(idleEngine.targetState.scale)
-                        serviceScope.launch {
-                            settingsRepo.setMascotScale(scaleInt)
-                        }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_DOWN -> {
-                    cancelPhysicsThrow()
-                    dismissPeekABoo(popBack = false)
-                    initialX = layoutParams.x
-                    initialY = layoutParams.y
-                    initialTouchX = event.rawX
-                    initialTouchY = event.rawY
-                    lastDragX = event.rawX
-                    lastDragY = event.rawY
-                    lastPatX = event.rawX
-                    lastPatY = event.rawY
-                    headpatAccumPx = 0f
-                    headpatTriggeredThisTouch = false
-                    lastDragTimeMs = System.currentTimeMillis()
-                    velocityTracker?.recycle()
-                    velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
-                    isDragging = false
-                    wasMultiTouch = false
-                    longPressTriggered = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    velocityTracker?.addMovement(event)
-                    if (isPinching && event.pointerCount >= 2) {
-                        val x0 = event.getX(0)
-                        val y0 = event.getY(0)
-                        val x1 = event.getX(1)
-                        val y1 = event.getY(1)
-                        val currentDist = hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
-                        if (initialPinchDist > 10f) {
-                            var newScale = initialScaleForPinch * (currentDist / initialPinchDist)
-                            newScale = max(0.45f, min(newScale, 1.00f))
-                            idleEngine.targetState.scale = newScale
-                            idleEngine.targetState.scaleX = 1f
-                        }
-                        return@setOnTouchListener true
-                    }
-                    if (isPinching || wasMultiTouch) return@setOnTouchListener true
-
-                    val deltaX = (event.rawX - initialTouchX).toInt()
-                    val deltaY = (event.rawY - initialTouchY).toInt()
-
-                    // Tactile Headpat detection: gentle rubs in the top 45% of DosCom without dragging away
-                    if (!isDragging && !longPressTriggered && view.height > 0 && event.y < view.height * 0.45f) {
-                        val stepPat = hypot((event.rawX - lastPatX).toDouble(), (event.rawY - lastPatY).toDouble()).toFloat()
-                        lastPatX = event.rawX
-                        lastPatY = event.rawY
-                        if (abs(deltaX) <= (38 * density) && abs(deltaY) <= (38 * density)) {
-                            headpatAccumPx += stepPat
-                            if (headpatAccumPx >= 36f * density && !headpatTriggeredThisTouch) {
-                                headpatTriggeredThisTouch = true
-                                tapActionRunnable?.let { handler.removeCallbacks(it) }
-                                tapCount = 0
-                                triggerHeadpatReaction()
-                            }
-                            if (headpatTriggeredThisTouch) return@setOnTouchListener true
-                        }
-                    }
-
-                    if (!headpatTriggeredThisTouch && (abs(deltaX) > 10 || abs(deltaY) > 10)) {
-                        if (!isDragging) {
-                            isDragging = true
-                            tapActionRunnable?.let { handler.removeCallbacks(it) }
-                            tapCount = 0
-                            transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
-                            MimeEngine.cancel()
-                            BrainInput.recordInteraction()
-
-                            if (idleEngine.isSleeping) {
-                                idleEngine.wakeUp()
-                            } else {
-                                idleEngine.interact()
-                            }
-
-                            RoutineEngine.interruptCurrentActivity(
-                                this@CompanionOverlayService,
-                                wanderEngine,
-                                idleEngine,
-                                scheduleNext = false
-                            )
-
-                            idleEngine.targetState.animationName = "Jump_Idle"
-                            idleEngine.targetState.animationPlayOnce = false
-                        }
-                    }
-
-                    if (isDragging) {
-                        val now = System.currentTimeMillis()
-                        val dtSec = ((now - lastDragTimeMs).coerceAtLeast(1L)) / 1000f
-                        val stepDist = hypot((event.rawX - lastDragX).toDouble(), (event.rawY - lastDragY).toDouble()).toFloat()
-                        BrainInput.recordDragVelocity(stepDist / dtSec)
-                        lastDragX = event.rawX
-                        lastDragY = event.rawY
-                        lastDragTimeMs = now
-
-                        val curScreenWidth = ScreenMetrics.getScreenWidth(this)
-                        val curScreenHeight = ScreenMetrics.getScreenHeight(this)
-                        val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
-                        val edgeOffset = getHorizontalEdgeOffsetPx(view.width)
-                        val bottomPad = getBottomVisualPadPx(view.height)
-
-                        layoutParams.x = max(-edgeOffset, min(initialX + deltaX, curScreenWidth - view.width + edgeOffset))
-                        layoutParams.y = max(-bottomPad, min(initialY + deltaY, curScreenHeight - view.height - statusBarHeight + bottomPad))
-
-                        updateRobotLayout()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    isPinching = false
-                    var releaseVx = 0f
-                    var releaseVy = 0f
-                    velocityTracker?.let { vt ->
-                        vt.addMovement(event)
-                        val maxSpeed = 2800f * density
-                        vt.computeCurrentVelocity(1000, maxSpeed)
-                        releaseVx = ShimejiPhysics.clampVelocity(vt.xVelocity, maxSpeed)
-                        releaseVy = ShimejiPhysics.clampVelocity(vt.yVelocity, maxSpeed)
-                        vt.recycle()
-                    }
-                    velocityTracker = null
-                    if (isDragging) {
-                        handleDragRelease(releaseVx, releaseVy)
-                    } else if (!wasMultiTouch && !longPressTriggered && !headpatTriggeredThisTouch) {
-                        tapCount++
-                        tapActionRunnable?.let { handler.removeCallbacks(it) }
-                        if (tapCount >= 3) {
-                            tapCount = 0
-                            handleTripleTap()
-                        } else {
-                            val scheduled = Runnable {
-                                val count = tapCount
-                                tapCount = 0
-                                if (count == 2) {
-                                    handleDoubleTap()
-                                } else if (count == 1) {
-                                    handleSingleTap()
-                                }
-                            }
-                            tapActionRunnable = scheduled
-                            handler.postDelayed(scheduled, 280L)
-                        }
-                    }
-                    isDragging = false
-                    wasMultiTouch = false
-                    longPressTriggered = false
-                    headpatTriggeredThisTouch = false
-                    headpatAccumPx = 0f
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    isPinching = false
-                    velocityTracker?.recycle()
-                    velocityTracker = null
-                    if (isDragging) {
-                        handleDragRelease(0f, 0f)
-                    }
-                    isDragging = false
-                    wasMultiTouch = false
-                    longPressTriggered = false
-                    headpatTriggeredThisTouch = false
-                    headpatAccumPx = 0f
-                    tapCount = 0
-                    tapActionRunnable?.let { handler.removeCallbacks(it) }
-                    true
-                }
-                else -> false
-            }
-        }
+                if (idleEngine.isSleeping) idleEngine.wakeUp() else idleEngine.interact()
+                RoutineEngine.interruptCurrentActivity(this@CompanionOverlayService, wanderEngine, idleEngine, scheduleNext = false)
+                idleEngine.targetState.animationName = "Jump_Idle"
+                idleEngine.targetState.animationPlayOnce = false
+            },
+            onDragRelease = { vx, vy -> handleDragRelease(vx, vy) },
+            onHeadpat = { triggerHeadpatReaction() },
+            onSingleTap = { handleSingleTap() },
+            onDoubleTap = { handleDoubleTap() },
+            onTripleTap = { handleTripleTap() },
+            onLongPress = { showLongPressReactionBox() },
+            handler = handler
+        )
+        overlayView.setOnTouchListener(touchCoordinator)
 
         windowManager.addView(overlayView, layoutParams)
         setupFxOverlay()
@@ -1091,92 +830,46 @@ class CompanionOverlayService : Service() {
         timeReactionEngine.start()
     }
 
+    private fun showLongPressReactionBox() {
+        BrainInput.recordInteraction()
+        HapticFeedbackHelper.longPress(this)
+        idleEngine.interact()
+        val reactionBox = com.devenlucaz.doscom.ui.ReactionBox(
+            context = this@CompanionOverlayService,
+            windowManager = windowManager,
+            dosComX = layoutParams.x,
+            dosComY = layoutParams.y,
+            onChatClicked = {
+                serviceScope.launch(Dispatchers.Main) {
+                    try { lastScreenshot = ScreenshotHelper.captureScreen(this@CompanionOverlayService) } catch (e: Exception) { e.printStackTrace() }
+                    delay(200)
+                    layoutParams.flags = layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                    updateRobotLayout()
+                    showChatInput()
+                }
+            },
+            onReactedPositive = {
+                RoutineEngine.interruptCurrentActivity(this@CompanionOverlayService, wanderEngine, idleEngine, scheduleNext = false)
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 1.45f
+                idleEngine.targetState.animationName = "Cheering"
+                idleEngine.targetState.animationPlayOnce = true
+                scheduleResetToIdle(1800, scheduleNextWander = true)
+            },
+            onReactedNegative = {
+                RoutineEngine.interruptCurrentActivity(this@CompanionOverlayService, wanderEngine, idleEngine, scheduleNext = false)
+                idleEngine.targetState.bodyRotationY = 0f
+                idleEngine.targetState.antennaGlow = 0.55f
+                idleEngine.targetState.animationName = "Hit_A"
+                idleEngine.targetState.animationPlayOnce = true
+                scheduleResetToIdle(900, scheduleNextWander = true)
+            }
+        )
+        reactionBox.show()
+    }
+
     private fun updateForegroundNotification() {
-        val channelId = "doscom_overlay"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "DosCom Overlay Service",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Keeps DosCom floating in the background"
-                setSound(null, null)
-            }
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
-        }
-
-        val currentMode = ModeManager.getMode(this)
-        val modeStr = when (currentMode) {
-            CompanionMode.ALIVE -> "ALIVE"
-            CompanionMode.AWAKE -> "AWAKE"
-            CompanionMode.AWARE -> "AWARE"
-        }
-
-        val builder = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("DosCom is running ($modeStr)")
-            .setContentText("Your cosmic companion is active")
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOngoing(true)
-
-        val settingsIntent = Intent(this, com.devenlucaz.doscom.settings.SettingsActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        val settingsPendingIntent = PendingIntent.getActivity(
-            this, 0, settingsIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        builder.addAction(0, "Settings", settingsPendingIntent)
-
-        if (currentGhostMode == 2) {
-            val disableGhostIntent = Intent(this, CompanionOverlayService::class.java).apply {
-                action = "ACTION_DISABLE_GHOST_MODE"
-            }
-            val disableGhostPendingIntent = PendingIntent.getService(
-                this, 1, disableGhostIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val disableGhostAction = NotificationCompat.Action.Builder(
-                0, "Disable Ghost Mode", disableGhostPendingIntent
-            ).build()
-            builder.addAction(disableGhostAction)
-        }
-
-        val stopIntent = Intent(this, CompanionOverlayService::class.java).apply {
-            action = "ACTION_STOP"
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this, 2, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        builder.addAction(0, "Stop", stopPendingIntent)
-
-        val notification = builder.build()
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val fgType = if (ScreenshotHelper.hasPermission()) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                }
-                try {
-                    startForeground(1, notification, fgType)
-                } catch (_: SecurityException) {
-                    startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ScreenshotHelper.hasPermission()) {
-                try {
-                    startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-                } catch (_: SecurityException) {
-                    startForeground(1, notification)
-                }
-            } else {
-                startForeground(1, notification)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        overlayLifecycle.updateForegroundNotification(currentGhostMode)
     }
 
     override fun onDestroy() {
@@ -1196,18 +889,16 @@ class CompanionOverlayService : Service() {
         try { cancelPhysicsThrow() } catch (_: Exception) {}
         try { dismissPeekABoo(popBack = false) } catch (_: Exception) {}
         try { dismissBuddyTwin(withBurst = false) } catch (_: Exception) {}
+        try { touchCoordinator?.release(); touchCoordinator = null } catch (_: Exception) {}
+        try { queryRouter?.clearPending(); queryRouter = null } catch (_: Exception) {}
         try { stopChaseMyFinger() } catch (_: Exception) {}
-        try { velocityTracker?.recycle(); velocityTracker = null } catch (_: Exception) {}
-        try { hideWallLadder(immediate = true) } catch (_: Exception) {}
+        try { overlayLifecycle.releaseAll(windowManager) } catch (_: Exception) {}
         try { serviceScope.cancel() } catch (e: Exception) { e.printStackTrace() }
         try {
-            fxOverlayView?.let { windowManager.removeView(it) }
-            fxOverlayView = null
             if (::overlayView.isInitialized) {
                 windowManager.removeView(overlayView)
                 overlayView.release()
             }
-            semiGhostView?.let { windowManager.removeView(it) }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -1218,52 +909,23 @@ class CompanionOverlayService : Service() {
     }
 
     private fun showWallLadder(wallX: Int, startY: Int, endY: Int, isLeftWall: Boolean) {
-        hideWallLadder(immediate = true)
         if (!::windowManager.isInitialized || !::overlayView.isInitialized) return
-        val density = resources.displayMetrics.density
-        val fallbackSizePx = (160 * density).toInt()
-        val viewW = if (overlayView.width > 0) overlayView.width else fallbackSizePx
-        val viewH = if (overlayView.height > 0) overlayView.height else fallbackSizePx
-        val bottomPad = getBottomVisualPadPx(viewH)
-        val screenWidth = ScreenMetrics.getScreenWidth(this)
-
-        val ladderTop = (startY + viewH / 2 - (36 * density).toInt()).coerceAtLeast(0)
-        val ladderBottom = (endY + viewH - bottomPad).coerceAtLeast(ladderTop + (80 * density).toInt())
-        val ladderW = (38 * density).toInt()
-        val ladderH = ladderBottom - ladderTop
-
-        val view = com.devenlucaz.doscom.ui.LadderOverlayView(this, isLeftWall)
-        val params = WindowManager.LayoutParams(
-            ladderW,
-            ladderH,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = if (isLeftWall) 0 else (screenWidth - ladderW)
-            y = ladderTop
-        }
-        try {
-            windowManager.addView(view, params)
-            ladderView = view
-            view.animate().alpha(1f).setDuration(180L).start()
-        } catch (_: Exception) {
-        }
+        val fallbackSize = (160 * resources.displayMetrics.density).toInt()
+        val viewH = if (overlayView.height > 0) overlayView.height else fallbackSize
+        overlayLifecycle.showWallLadder(
+            windowManager = windowManager,
+            overlayWidth = overlayView.width,
+            overlayHeight = viewH,
+            bottomPadPx = getBottomVisualPadPx(viewH),
+            startY = startY,
+            endY = endY,
+            isLeftWall = isLeftWall
+        )
     }
 
     private fun hideWallLadder(immediate: Boolean = false) {
-        val view = ladderView ?: return
-        ladderView = null
-        if (immediate) {
-            try { windowManager.removeView(view) } catch (_: Exception) {}
-        } else {
-            view.animate().alpha(0f).setDuration(180L).withEndAction {
-                try { windowManager.removeView(view) } catch (_: Exception) {}
-            }.start()
-        }
+        if (!::windowManager.isInitialized) return
+        overlayLifecycle.hideWallLadder(windowManager, immediate)
     }
 
     private fun snapToNearestEdge() {
@@ -1313,21 +975,8 @@ class CompanionOverlayService : Service() {
     }
 
     private fun setupFxOverlay() {
-        if (fxOverlayView != null || !::windowManager.isInitialized) return
-        val fx = ScreenFxOverlayView(this)
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        )
-        try {
-            windowManager.addView(fx, params)
-            fxOverlayView = fx
-        } catch (_: Exception) {
+        if (::windowManager.isInitialized) {
+            overlayLifecycle.setupFxOverlay(windowManager)
         }
     }
 
@@ -1345,7 +994,7 @@ class CompanionOverlayService : Service() {
 
         val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
         val viewH = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else viewW
-        fxOverlayView?.burstHeartsAndSparkles(
+        overlayLifecycle.fxOverlayView?.burstHeartsAndSparkles(
             layoutParams.x + viewW * 0.5f,
             layoutParams.y + viewH * 0.35f,
             includeHearts = true
@@ -1381,7 +1030,7 @@ class CompanionOverlayService : Service() {
                 HapticFeedbackHelper.headpat(this)
                 SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HEADPAT)
                 val viewW = if (overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
-                fxOverlayView?.burstHeartsAndSparkles(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.4f, includeHearts = true)
+                overlayLifecycle.fxOverlayView?.burstHeartsAndSparkles(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.4f, includeHearts = true)
                 idleEngine.targetState.activeProp = PropType.NONE
                 showSpeechBubble("Yay! Kept in ToyBox! ${discovery.emoji}", layoutParams.x, layoutParams.y)
                 scheduleResetToIdle(1400L, scheduleNextWander = true)
@@ -1439,7 +1088,7 @@ class CompanionOverlayService : Service() {
             HapticFeedbackHelper.peek(this)
             SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HAPPY)
             dismissPeekABoo(popBack = true)
-            fxOverlayView?.burstHeartsAndSparkles(
+            overlayLifecycle.fxOverlayView?.burstHeartsAndSparkles(
                 layoutParams.x + viewW * 0.5f,
                 layoutParams.y + viewW * 0.45f,
                 includeHearts = false
@@ -1520,7 +1169,7 @@ class CompanionOverlayService : Service() {
         try {
             windowManager.addView(twin, params)
             twinView = twin
-            fxOverlayView?.burstHeartsAndSparkles(twinX + sizePx * 0.5f, twinY + sizePx * 0.45f, includeHearts = false)
+            overlayLifecycle.fxOverlayView?.burstHeartsAndSparkles(twinX + sizePx * 0.5f, twinY + sizePx * 0.45f, includeHearts = false)
             syncAudioQuietFlag()
             SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HAPPY)
             idleEngine.targetState.animationName = "Waving"
@@ -1542,7 +1191,7 @@ class CompanionOverlayService : Service() {
         val loc = IntArray(2)
         if (withBurst) {
             twin.getLocationOnScreen(loc)
-            fxOverlayView?.burstHeartsAndSparkles(loc[0] + twin.width * 0.5f, loc[1] + twin.height * 0.5f, includeHearts = false)
+            overlayLifecycle.fxOverlayView?.burstHeartsAndSparkles(loc[0] + twin.width * 0.5f, loc[1] + twin.height * 0.5f, includeHearts = false)
         }
         try {
             windowManager.removeView(twin)
@@ -1570,7 +1219,7 @@ class CompanionOverlayService : Service() {
                 val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * density).toInt()
                 val bounds = getWanderBounds()
                 val targetX = (event.rawX - viewW / 2f).roundToInt().coerceIn(bounds.minX, bounds.maxX)
-                fxOverlayView?.addFootprint(event.rawX, ScreenMetrics.getScreenHeight(this) - stripH + event.y, Color.parseColor("#FF6B9E"))
+                overlayLifecycle.fxOverlayView?.addFootprint(event.rawX, ScreenMetrics.getScreenHeight(this) - stripH + event.y, Color.parseColor("#FF6B9E"))
                 wanderEngine.walkTo(targetX, bounds.floorY, animName = "Running_A", speedDp = 155f)
             }
             true
@@ -1780,97 +1429,27 @@ class CompanionOverlayService : Service() {
     private fun updateRobotLayout() {
         try {
             windowManager.updateViewLayout(overlayView, layoutParams)
-            if (semiGhostView != null && semiGhostLayoutParams != null) {
-                val sizePx = (60 * resources.displayMetrics.density).toInt()
-                val centerX = layoutParams.x + overlayView.width / 2
-                val centerY = layoutParams.y + overlayView.height / 2
-                semiGhostLayoutParams!!.x = centerX - sizePx / 2
-                semiGhostLayoutParams!!.y = centerY - sizePx / 2
-                windowManager.updateViewLayout(semiGhostView, semiGhostLayoutParams)
-            }
-        } catch (e: Exception) {}
-    }
-
-    private fun setupSemiGhostView() {
-        val sizePx = (60 * resources.displayMetrics.density).toInt()
-        semiGhostView = View(this).apply {
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
-        
-        val centerX = layoutParams.x + overlayView.width / 2
-        val centerY = layoutParams.y + overlayView.height / 2
-
-        semiGhostLayoutParams = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = centerX - sizePx / 2
-            y = centerY - sizePx / 2
-        }
-
-        var touchDownRunnable: Runnable? = null
-
-        semiGhostView?.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    touchDownRunnable = Runnable {
-                        updateGhostMode(0) // Interactive
-                        idleEngine.targetState.animationName = "Waving"
-                        idleEngine.targetState.animationPlayOnce = true
-                        scheduleResetToIdle(2000)
-
-                        handler.postDelayed({
-                            if (currentGhostMode == 1) {
-                                updateGhostMode(1)
-                            }
-                        }, 10000)
-                    }
-                    handler.postDelayed(touchDownRunnable!!, 1000)
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_MOVE -> {
-                    touchDownRunnable?.let { handler.removeCallbacks(it) }
-                    true
-                }
-                else -> false
-            }
-        }
-        
-        try {
-            windowManager.addView(semiGhostView, semiGhostLayoutParams)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+            overlayLifecycle.syncSemiGhostPosition(
+                windowManager, layoutParams.x, layoutParams.y, overlayView.width, overlayView.height
+            )
+        } catch (_: Exception) {}
     }
 
     private fun updateGhostMode(mode: Int) {
         if (!::windowManager.isInitialized || !::overlayView.isInitialized || !::layoutParams.isInitialized) return
-        
-        semiGhostView?.let {
-            try { windowManager.removeView(it) } catch (e: Exception) {}
-            semiGhostView = null
-        }
-
-        when (mode) {
-            0 -> { // Interactive
-                layoutParams.flags = layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                overlayView.alpha = 1.0f
-            }
-            1 -> { // Semi-Ghost
-                layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                overlayView.alpha = 0.6f
-                setupSemiGhostView()
-            }
-            2 -> { // Full Ghost
-                layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                overlayView.alpha = 0.3f
-            }
-        }
-        updateRobotLayout()
+        overlayLifecycle.applyGhostMode(
+            mode = mode,
+            windowManager = windowManager,
+            overlayView = overlayView,
+            layoutParams = layoutParams,
+            getCurrentGhostMode = { currentGhostMode },
+            onPeekInteractive = {
+                idleEngine.targetState.animationName = "Waving"
+                idleEngine.targetState.animationPlayOnce = true
+                scheduleResetToIdle(2000)
+            },
+            onUpdateLayout = { updateRobotLayout() }
+        )
     }
 
     private fun startIdleBehaviors() {
@@ -2012,229 +1591,11 @@ class CompanionOverlayService : Service() {
         }
     }
 
-    private fun buildActionContext(requestedTarget: String = ""): ActionContext {
-        val a11y = DosComAccessibilityService.instance
-        val pkg = a11y?.getForegroundPackageName()?.ifBlank {
-            if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else ""
-        } ?: if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else ""
-        val label = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else ""
-        val km = getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
-        val isLocked = km?.isKeyguardLocked == true
-        val hasPwd = a11y?.isPasswordFieldFocused() == true
-        val visible = if (a11y != null) ScreenReader.buildScreenContext(a11y) else ""
-        return ActionContext(
-            foregroundPackage = pkg,
-            foregroundLabel = label,
-            visibleTextSnippet = visible,
-            isPasswordFieldFocused = hasPwd,
-            isLockScreenActive = isLocked,
-            requestedTargetText = requestedTarget
-        )
-    }
-
-    private fun modeRank(mode: CompanionMode): Int = when (mode) {
-        CompanionMode.ALIVE -> 0
-        CompanionMode.AWAKE -> 1
-        CompanionMode.AWARE -> 2
-    }
-
     private fun handleQuery(query: String, screenshot: Bitmap?) {
-        val currentMode = ModeManager.getMode(this)
-        BrainInput.recordInteraction()
-        PersonalityGrowth.record(PersonalityEvent.CHAT_INITIATED, this)
-        VernuxStore.init(this)
-        idleEngine.interact()
         layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         updateRobotLayout()
-
-        val trimmed = query.trim()
-        val qLower = trimmed.lowercase()
-        val now = System.currentTimeMillis()
-
-        // Clear stale pending prompts (>30s)
-        pendingAction?.let { if (now - it.createdAtMs > 30_000L) pendingAction = null }
-        pendingSuggestion?.let { if (now - it.createdAtMs > 30_000L) pendingSuggestion = null }
-
-        // Handle quick confirmation replies ("yes", "ok", "y", "confirm", "no", "cancel")
-        pendingAction?.let { action ->
-            if (qLower in setOf("yes", "y", "ok", "okay", "confirm", "haan", "ha", "do it", "yep")) {
-                pendingAction = null
-                executeVernuxPattern(action.pattern, action.params, action.originalQuery, action.screenshot, learned = false)
-                return
-            }
-            if (qLower in setOf("no", "n", "cancel", "nah", "stop", "skip")) {
-                pendingAction = null
-                val msg = VernuxResponseFormatter.formatReply("Cancelled.", "Okay, skipping that!", VernuxStore.styleMemory)
-                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
-                return
-            }
-        }
-
-        // Handle "Did you mean...?" selection replies ("1", "2", "3", "yes")
-        pendingSuggestion?.let { sugg ->
-            val pickedIdx = when (qLower) {
-                "1", "yes", "y", "haan", "yep", "ok" -> 0
-                "2" -> 1
-                "3" -> 2
-                else -> -1
-            }
-            if (pickedIdx in sugg.candidates.indices) {
-                pendingSuggestion = null
-                val chosen = sugg.candidates[pickedIdx]
-                VernuxStore.learnAliasAndSave(this, sugg.originalQuery, chosen)
-                val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, chosen)
-                val safety = ActionSafetyShield.evaluate(chosen, buildActionContext(params["target"].orEmpty()))
-                if (!safety.allowed) {
-                    showSpeechBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), layoutParams.x, layoutParams.y, autoDismissMs = 6000L)
-                } else {
-                    executeVernuxPattern(chosen, params, sugg.originalQuery, sugg.screenshot, learned = true)
-                }
-                return
-            }
-            if (qLower in setOf("no", "n", "cancel", "nevermind")) {
-                pendingSuggestion = null
-                return
-            }
-        }
-
-        MoodEngine.detectFromChat(query)?.let { mood ->
-            MoodEngine.currentMood = mood
-            MoodEngine.applyMoodToAnimation(idleEngine)
-        }
-
-        // Run DosCom-Vernux deterministic offline intent matcher first
-        val actionCtx = if (currentMode == CompanionMode.AWARE) {
-            buildActionContext()
-        } else {
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
-            ActionContext(
-                foregroundPackage = if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else "",
-                foregroundLabel = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "",
-                isLockScreenActive = km?.isKeyguardLocked == true
-            )
-        }
-        val decision = VernuxStore.engine.process(trimmed, actionCtx)
-
-        when (decision) {
-            is VernuxDecision.Blocked -> {
-                VernuxStore.recordOutcomeAndSyncBrain(this, trimmed, wasCommand = true, reward = 0.0f)
-                showSpeechBubble(decision.message, layoutParams.x, layoutParams.y, autoDismissMs = 6500L)
-                return
-            }
-            is VernuxDecision.ExecuteAuto -> {
-                if (canRunInMode(decision.pattern, currentMode)) {
-                    executeVernuxPattern(decision.pattern, decision.params, trimmed, screenshot, learned = decision.matchedLearnedPhrase)
-                    return
-                }
-                val need = decision.pattern.minModeName
-                val msg = VernuxResponseFormatter.formatReply(
-                    crispText = "Switch to $need mode for ${decision.pattern.label.lowercase()}.",
-                    playfulText = "Double-tap me to enter $need mode first for ${decision.pattern.label.lowercase()}! ✨",
-                    style = VernuxStore.styleMemory
-                )
-                showSpeechBubble(msg, layoutParams.x, layoutParams.y, autoDismissMs = 5500L)
-                return
-            }
-            is VernuxDecision.NeedsConfirm -> {
-                if (!canRunInMode(decision.pattern, currentMode)) {
-                    val need = decision.pattern.minModeName
-                    val msg = VernuxResponseFormatter.formatReply(
-                        crispText = "Switch to $need mode for ${decision.pattern.label.lowercase()}.",
-                        playfulText = "Switch me to $need mode first for ${decision.pattern.label.lowercase()}! ✨",
-                        style = VernuxStore.styleMemory
-                    )
-                    showSpeechBubble(msg, layoutParams.x, layoutParams.y, autoDismissMs = 5500L)
-                    return
-                }
-                val action = PendingVernuxAction(decision.pattern, decision.params, decision.originalQuery, screenshot)
-                pendingAction = action
-                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
-                showConfirmRing(layoutParams.x + viewW / 2, layoutParams.y + viewW / 2)
-                showSpeechBubble(decision.prompt, layoutParams.x, layoutParams.y, autoDismissMs = 7500L) {
-                    if (pendingAction === action) {
-                        pendingAction = null
-                        executeVernuxPattern(action.pattern, action.params, action.originalQuery, action.screenshot, learned = false)
-                    }
-                }
-                return
-            }
-            is VernuxDecision.DidYouMean -> {
-                if (currentMode == CompanionMode.ALIVE) {
-                    showSpeechBubble("...", layoutParams.x, layoutParams.y)
-                    return
-                }
-                val sugg = PendingVernuxSuggestion(decision.originalQuery, decision.candidates, screenshot)
-                pendingSuggestion = sugg
-                showSpeechBubble(decision.message, layoutParams.x, layoutParams.y, autoDismissMs = 7500L) {
-                    if (pendingSuggestion === sugg) {
-                        pendingSuggestion = null
-                        val first = sugg.candidates.first()
-                        VernuxStore.learnAliasAndSave(this, sugg.originalQuery, first)
-                        val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, first)
-                        val safety = ActionSafetyShield.evaluate(first, buildActionContext(params["target"].orEmpty()))
-                        if (!safety.allowed) {
-                            showSpeechBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), layoutParams.x, layoutParams.y, autoDismissMs = 6000L)
-                        } else {
-                            executeVernuxPattern(first, params, sugg.originalQuery, sugg.screenshot, learned = true)
-                        }
-                    }
-                }
-                return
-            }
-            VernuxDecision.NoMatch -> {
-                // Fall through to conversational Spark Core / Smart Reply / locate handling
-            }
-        }
-
-        if (currentMode == CompanionMode.ALIVE) {
-            showSpeechBubble("...", layoutParams.x, layoutParams.y)
-            return
-        }
-
-        val isLocateRequest = qLower.startsWith("find") || qLower.startsWith("where is") || qLower.startsWith("show me") || qLower.startsWith("locate")
-
-        if (isLocateRequest) {
-            handleLocateRequest(query, screenshot)
-            return
-        }
-
-        EmotionalMemory.recordPositive(this, 0.05f)
-        VernuxStore.recordOutcomeAndSyncBrain(this, trimmed, wasCommand = false)
-        showSpeechBubble("Hmm...", layoutParams.x, layoutParams.y)
-
-        var screenCtx = ""
-        var passScreenshot: Bitmap? = null
-        if (currentMode == CompanionMode.AWARE) {
-            screenCtx = ScreenReader.buildScreenContext(DosComAccessibilityService.instance)
-            if (qLower.contains("can you see") || qLower.contains("look at this") || qLower.contains("show you") || qLower.contains("see this")) {
-                passScreenshot = screenshot
-            }
-        }
-
-        val currentAppName = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "your phone"
-        serviceScope.launch {
-            val response = com.devenlucaz.doscom.ai.LocalSpeechEngine.speak(
-                trigger = query,
-                screenContext = screenCtx,
-                history = conversationHistory,
-                mood = MoodEngine.currentMood,
-                appName = currentAppName,
-                sessionMinutes = getSessionMinutes(),
-                screenshot = passScreenshot,
-                context = this@CompanionOverlayService
-            )
-
-            withContext(Dispatchers.Main) {
-                showSpeechBubble(response, layoutParams.x, layoutParams.y)
-                conversationHistory.addMessage("user", query)
-                conversationHistory.addMessage("model", response)
-            }
-        }
-    }
-
-    private fun canRunInMode(pattern: IntentPattern, mode: CompanionMode): Boolean {
-        val required = runCatching { CompanionMode.valueOf(pattern.minModeName) }.getOrDefault(CompanionMode.AWAKE)
-        return modeRank(mode) >= modeRank(required)
+        idleEngine.interact()
+        queryRouter?.route(query, screenshot)
     }
 
     private fun executeVernuxPattern(
@@ -2247,7 +1608,7 @@ class CompanionOverlayService : Service() {
         val style = VernuxStore.styleMemory
         // Re-check live safety context right before executing sensitive/automated actions (prevents TOCTOU switches)
         if (pattern.isAutomatedScreenAction || pattern.isSensitiveDataCopy) {
-            val liveSafety = ActionSafetyShield.evaluate(pattern, buildActionContext(params["target"].orEmpty()))
+            val liveSafety = ActionSafetyShield.evaluate(pattern, (queryRouter?.buildActionContext(params["target"].orEmpty()) ?: ActionContext()))
             if (!liveSafety.allowed) {
                 showSpeechBubble(VernuxResponseFormatter.formatBlocked(liveSafety, style), layoutParams.x, layoutParams.y, autoDismissMs = 6500L)
                 return
