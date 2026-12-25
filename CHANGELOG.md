@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.1.0] - 2026-12-26
+### Fixed (Complete Settings & Sleep Timer Audit)
+- **Sleep Timer Reliability & Performance (`SleepTimerPolicy.kt`, `IdleAnimationEngine.kt`, `WanderEngine.kt`, `RoutineEngine.kt`, `CompanionOverlayService.kt`, `PhoneEventReceiver.kt`):**
+  - Fixed `isPreparingSleep` deadlocks when walking toward the edge bezel to sleep was interrupted by app switches, routine cancels, or new `walkTo` calls (`onSleepNavigationCancelled` + `12s` safety timeout + `cancelSleepPreparation()`).
+  - Enforced **"Never"** (`Long.MAX_VALUE`) across autonomous `Book` ToyBox / routine naps (`triggerBookNap(explicitUserCommand = false)`), while preserving explicit Vernux sleep commands (*"take a nap"*, *"bedtime"*).
+  - Eliminated 60 Hz main-thread `registerReceiver` Binder IPC inside Choreographer `doFrame` via `3,000ms`-cached `SleepTimerPolicy.computeEffectiveSleepMs` (also keeping `"1 min"` timers predictably inside `50–70s`).
+  - Reset idle sleep countdown when Sleep Timer changes or screen turns ON (`ACTION_SCREEN_ON`), woke DosCom immediately if `"Never"` is chosen mid-sleep, and prevented `SettingsActivity` `Spinner.setSelection` async callbacks from firing before initial state settled.
+- **Animation Speed Preservation (`MoodEngine.kt`, `CompanionOverlayService.kt`):** Decoupled mood velocity adjustments (`moodAnimSpeedMultiplier`) from the user's `Animation Speed` seekbar and Silent Mode multiplier so chat moods no longer overwrite user slider preferences.
+
+### Improved (Dark-Cosmic App UI Overhaul)
+- **Theme, Contrast & Custom Cosmic Spinners (`themes.xml`, `colors.xml`, `spinner_item_cosmic.xml`, `spinner_dropdown_cosmic.xml`, `spinner_bg_cosmic.xml`):** Replaced stock Material Purple (`#6200EE`) `DarkActionBar` with `NoActionBar` Deep-Space Obsidian (`#060913`) & Cyan Glow (`#00E5FF`) styling and dark-safe custom Spinner rows/dropdowns immune to phone Light Mode.
+- **Redesigned `MainActivity`, `SettingsActivity` & `OnboardingActivity`:** Added a live animated mascot hero preview hub (`MainActivity`), a DosCom Studio hero header + live size/speed pill readouts + emerald/secondary permission status buttons + `onResume` external state sync (`SettingsActivity`), and cohesive Step progress pills & gradient CTAs across all 9 onboarding screens.
+
 ## [5.0.0] - 2026-12-25
 ### Added & Improved (Phases 13–15)
 - **33-Row Up-to-24-FPS `2x`-SSAA Sprite Atlas (`render_doscom_sprites.mjs`, `CompanionRenderer.kt`)**: Re-rendered and expanded sprites from `20` to `33` rows (`r00..r32`), upgrading locomotion, idles, wave, cheer, climbs, sneak, and crawls to crisp `24`-frame (`6x4`) sheets alongside new dedicated poses (`Sit_Chair_Idle/Down`, `Sit_Floor_Down/StandUp`, `Lie_Down/StandUp`, `Jump_Start/Land`, `Crawling`, `Fishing_Cast/Reeling/Catch`).

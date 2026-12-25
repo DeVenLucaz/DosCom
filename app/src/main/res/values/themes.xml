@@ -1,11 +1,67 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.DosCom" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <item name="colorPrimary">@color/purple_500</item>
-        <item name="colorPrimaryVariant">@color/purple_700</item>
+    <style name="Theme.DosCom" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cosmic_blue</item>
+        <item name="colorPrimaryVariant">@color/cosmic_bg</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/teal_200</item>
-        <item name="colorSecondaryVariant">@color/teal_700</item>
-        <item name="colorOnSecondary">@color/black</item>
-        <item name="android:statusBarColor" tools:targetApi="l">?attr/colorPrimaryVariant</item>
+        <item name="colorSecondary">@color/cosmic_cyan</item>
+        <item name="colorSecondaryVariant">@color/cosmic_mint</item>
+        <item name="colorOnSecondary">@color/cosmic_bg</item>
+        <item name="android:windowBackground">@color/cosmic_bg</color>
+        <item name="android:statusBarColor" tools:targetApi="l">@color/cosmic_bg</item>
+        <item name="android:navigationBarColor" tools:targetApi="o_mr1">@color/cosmic_bg</item>
+        <item name="android:textColorPrimary">@color/cosmic_text_primary</item>
+        <item name="android:textColorSecondary">@color/cosmic_text_secondary</item>
+        <item name="android:popupMenuStyle">@style/CosmicPopup</item>
+        <item name="alertDialogTheme">@style/Theme.DosCom.Dialog</item>
+    </style>
+
+    <style name="CosmicPopup" parent="Widget.MaterialComponents.PopupMenu">
+        <item name="android:popupBackground">@color/cosmic_surface_inner</item>
+    </style>
+
+    <style name="Theme.DosCom.Dialog" parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
+        <item name="colorPrimary">@color/cosmic_cyan</item>
+        <item name="colorSecondary">@color/cosmic_mint</item>
+        <item name="android:background">@color/cosmic_card_start</item>
+        <item name="android:textColorPrimary">@color/cosmic_text_primary</item>
+        <item name="android:textColorSecondary">@color/cosmic_text_secondary</item>
+        <item name="buttonBarPositiveButtonStyle">@style/CosmicDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/CosmicDialogButtonMuted</item>
+        <item name="buttonBarNeutralButtonStyle">@style/CosmicDialogButton</item>
+    </style>
+
+    <style name="CosmicDialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/cosmic_cyan</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="CosmicDialogButtonMuted" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/cosmic_text_secondary</item>
+    </style>
+
+    <style name="CosmicSectionTitle">
+        <item name="android:textColor">@color/cosmic_cyan</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.12</item>
+    </style>
+
+    <style name="CosmicSectionSubtitle">
+        <item name="android:textColor">@color/cosmic_text_secondary</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="CosmicFieldLabel">
+        <item name="android:textColor">@color/cosmic_text_primary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="CosmicSwitch" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="android:textColor">@color/cosmic_text_primary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="thumbTint">@color/switch_thumb_selector</item>
+        <item name="trackTint">@color/switch_track_selector</item>
     </style>
 </resources>

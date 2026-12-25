@@ -6,36 +6,43 @@ enum class UserMood { NORMAL, FOCUSED, TIRED, HYPED, SILLY, SUPPORTIVE }
 
 object MoodEngine {
     var currentMood: UserMood = UserMood.NORMAL
+    @Volatile var onSpeedFactorUpdated: (() -> Unit)? = null
 
     fun applyMoodToAnimation(engine: IdleAnimationEngine) {
-        when (currentMood) {
+        val moodMult = when (currentMood) {
             UserMood.TIRED -> {
-                engine.animSpeedMultiplier = 0.55f
                 engine.targetState.antennaGlow = 0.65f
+                0.55f
             }
             UserMood.HYPED -> {
-                engine.animSpeedMultiplier = 1.45f
                 engine.targetState.antennaGlow = 1.45f
+                1.45f
             }
             UserMood.SILLY -> {
-                engine.animSpeedMultiplier = 1.2f
                 engine.targetState.antennaGlow = 1.25f
+                1.20f
             }
             UserMood.FOCUSED -> {
-                engine.animSpeedMultiplier = 0.6f
                 engine.targetState.bodyOffsetY = 0f
                 engine.targetState.antennaGlow = 0.85f
+                0.60f
             }
             UserMood.SUPPORTIVE -> {
-                engine.animSpeedMultiplier = 0.9f
                 engine.targetState.antennaGlow = 1.2f
+                0.90f
             }
             UserMood.NORMAL -> {
-                engine.animSpeedMultiplier = 1.0f
                 engine.targetState.antennaGlow = 1.0f
+                1.00f
             }
         }
-        engine.targetState.animationSpeed = engine.animSpeedMultiplier
+        engine.moodAnimSpeedMultiplier = moodMult
+        val syncCallback = onSpeedFactorUpdated
+        if (syncCallback != null) {
+            syncCallback.invoke()
+        } else {
+            engine.animSpeedMultiplier = moodMult
+        }
     }
 
     fun detectFromChat(input: String): UserMood? {

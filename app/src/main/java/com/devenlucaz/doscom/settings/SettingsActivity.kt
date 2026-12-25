@@ -65,12 +65,20 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var cardAlive: LinearLayout
     private lateinit var cardAwake: LinearLayout
     private lateinit var cardAware: LinearLayout
+    private var heroOrb: View? = null
+    private var tvSettingsHeroStatus: TextView? = null
+    private var tvMascotSizeVal: TextView? = null
+    private var tvAnimSpeedVal: TextView? = null
     private var tvPermissionSummary: TextView? = null
     private var tvBrainStatus: TextView? = null
     private var tvMeaningPackStatus: TextView? = null
     private var btnMeaningPackAction: Button? = null
     private var btnVerifyMeaningPack: Button? = null
     private var btnGrantUsageAccess: Button? = null
+    private var seekMascotSizeRef: SeekBar? = null
+    private var spinnerGhostModeRef: Spinner? = null
+    private var spinnerSleepTimerRef: Spinner? = null
+    private var spinnersReady = false
     @Volatile private var biometricLockEnabled = false
     @Volatile private var isDownloadingMeaningPack = false
     private var btnGrantScreenCapture: Button? = null
@@ -157,7 +165,11 @@ class SettingsActivity : AppCompatActivity() {
         HomeCornerSystem.warmup(this)
         VernuxStore.warmup(this)
 
-        // Mode Section
+        // Hero & Mode Section
+        heroOrb = findViewById(R.id.heroOrb)
+        tvSettingsHeroStatus = findViewById(R.id.tvSettingsHeroStatus)
+        tvMascotSizeVal = findViewById(R.id.tvMascotSizeVal)
+        tvAnimSpeedVal = findViewById(R.id.tvAnimSpeedVal)
         cardAlive = findViewById(R.id.cardAlive)
         cardAwake = findViewById(R.id.cardAwake)
         cardAware = findViewById(R.id.cardAware)
@@ -198,9 +210,11 @@ class SettingsActivity : AppCompatActivity() {
         // Appearance Section
         val seekMascotSize = findViewById<SeekBar>(R.id.seekMascotSize)
         val seekAnimSpeed = findViewById<SeekBar>(R.id.seekAnimSpeed)
+        seekMascotSizeRef = seekMascotSize
 
         seekMascotSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvMascotSizeVal?.text = formatMascotSizePercent(progress)
                 if (fromUser) lifecycleScope.launch { settingsRepo.setMascotScale(progress) }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -209,6 +223,7 @@ class SettingsActivity : AppCompatActivity() {
 
         seekAnimSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvAnimSpeedVal?.text = formatAnimSpeedLabel(progress)
                 if (fromUser) lifecycleScope.launch { settingsRepo.setAnimSpeed(progress) }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -219,6 +234,8 @@ class SettingsActivity : AppCompatActivity() {
         val spinnerPacePreset = findViewById<Spinner>(R.id.spinnerPacePreset)
         val spinnerSleepTimer = findViewById<Spinner>(R.id.spinnerSleepTimer)
         val spinnerGhostMode = findViewById<Spinner>(R.id.spinnerGhostMode)
+        spinnerSleepTimerRef = spinnerSleepTimer
+        spinnerGhostModeRef = spinnerGhostMode
         val switchPassiveObservation = findViewById<SwitchCompat>(R.id.switchPassiveObservation)
         val switchPropsEnabled = findViewById<SwitchCompat>(R.id.switchPropsEnabled)
         val switchAwareUse3D = findViewById<SwitchCompat>(R.id.switchAwareUse3D)
@@ -228,16 +245,16 @@ class SettingsActivity : AppCompatActivity() {
             CompanionPacePreset.PLAYFUL,
             CompanionPacePreset.CALM
         )
-        val paceAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, pacePresets.map { it.displayLabel })
-        paceAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val paceAdapter = ArrayAdapter(this, R.layout.spinner_item_cosmic, pacePresets.map { it.displayLabel })
+        paceAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerPacePreset.adapter = paceAdapter
 
-        val sleepAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, arrayOf("1min", "5min", "10min", "Never"))
-        sleepAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val sleepAdapter = ArrayAdapter(this, R.layout.spinner_item_cosmic, arrayOf("1 min", "5 min", "10 min", "Never"))
+        sleepAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerSleepTimer.adapter = sleepAdapter
 
-        val ghostAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, arrayOf("Interactive", "Semi-Ghost", "Full Ghost"))
-        ghostAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val ghostAdapter = ArrayAdapter(this, R.layout.spinner_item_cosmic, arrayOf("Interactive", "Semi-Ghost", "Full Ghost"))
+        ghostAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerGhostMode.adapter = ghostAdapter
 
         // Personality Section
@@ -280,16 +297,16 @@ class SettingsActivity : AppCompatActivity() {
         val btnSaveCustomAi = findViewById<Button>(R.id.btnSaveCustomAi)
 
         val months = arrayOf("Not Set", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-        val monthAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, months)
-        monthAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val monthAdapter = ArrayAdapter(this, R.layout.spinner_item_cosmic, months)
+        monthAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerMonth.adapter = monthAdapter
 
         val days = (listOf("—") + (1..31).map { it.toString() }).toTypedArray()
-        val dayAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, days)
-        dayAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val dayAdapter = ArrayAdapter(this, R.layout.spinner_item_cosmic, days)
+        dayAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerDay.adapter = dayAdapter
 
-        var spinnersReady = false
+        spinnersReady = false
 
         spinnerPacePreset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -504,8 +521,12 @@ class SettingsActivity : AppCompatActivity() {
             DiscoverySystem.ensureLoaded(this@SettingsActivity)
             AppPreferenceMemory.ensureLoaded(this@SettingsActivity)
             HomeCornerSystem.ensureLoaded(this@SettingsActivity)
-            seekMascotSize.progress = settingsRepo.mascotScale.first()
-            seekAnimSpeed.progress = settingsRepo.animSpeed.first()
+            val initSize = settingsRepo.mascotScale.first()
+            val initSpeed = settingsRepo.animSpeed.first()
+            seekMascotSize.progress = initSize
+            seekAnimSpeed.progress = initSpeed
+            tvMascotSizeVal?.text = formatMascotSizePercent(initSize)
+            tvAnimSpeedVal?.text = formatAnimSpeedLabel(initSpeed)
             switchPassiveObservation.isChecked = settingsRepo.passiveObservation.first()
             switchPropsEnabled.isChecked = settingsRepo.propsEnabled.first()
             switchAwareUse3D.isChecked = settingsRepo.awareUse3D.first()
@@ -540,7 +561,7 @@ class SettingsActivity : AppCompatActivity() {
             spinnerMonth.setSelection(savedMonth, false)
             spinnerDay.setSelection(savedDay, false)
 
-            spinnersReady = true
+            spinnerSleepTimer.post { spinnersReady = true }
             btnViewDiscoveries.text = "ToyBox Discoveries (${DiscoverySystem.getCollectionSnapshot().size})"
             refreshBrainStatus()
 
@@ -701,6 +722,8 @@ class SettingsActivity : AppCompatActivity() {
                             updateModeUI(CompanionMode.ALIVE)
                             seekMascotSize.progress = 7
                             seekAnimSpeed.progress = 2
+                            tvMascotSizeVal?.text = formatMascotSizePercent(7)
+                            tvAnimSpeedVal?.text = formatAnimSpeedLabel(2)
                             switchPassiveObservation.isChecked = true
                             switchPropsEnabled.isChecked = true
                             switchAwareUse3D.isChecked = true
@@ -722,7 +745,7 @@ class SettingsActivity : AppCompatActivity() {
                             spinnerGhostMode.setSelection(0, false)
                             spinnerMonth.setSelection(0, false)
                             spinnerDay.setSelection(0, false)
-                            spinnersReady = true
+                            spinnerSleepTimer.post { spinnersReady = true }
                             refreshBrainStatus()
 
                             Toast.makeText(this@SettingsActivity, "Settings Reset!", Toast.LENGTH_SHORT).show()
@@ -734,35 +757,87 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun formatMascotSizePercent(progress: Int): String {
+        val scale = 0.45f + (progress.coerceIn(0, 14) / 14f) * 0.55f
+        return "${Math.round(scale * 100f)}%"
+    }
+
+    private fun formatAnimSpeedLabel(progress: Int): String {
+        val mult = 0.5f + (progress.coerceIn(0, 4) * 0.25f)
+        return String.format(Locale.US, "%.2fx", mult)
+    }
+
     private fun updateModeUI(mode: CompanionMode) {
         val unselectedBg = createBorderDrawable(Color.TRANSPARENT)
         cardAlive.background = unselectedBg
         cardAwake.background = unselectedBg
         cardAware.background = unselectedBg
 
+        val modeColor: Int
+        val modeSummary: String
         when (mode) {
-            CompanionMode.ALIVE -> cardAlive.background = createBorderDrawable(Color.parseColor("#00FFFF"))
-            CompanionMode.AWAKE -> cardAwake.background = createBorderDrawable(Color.parseColor("#00B4FF"))
-            CompanionMode.AWARE -> cardAware.background = createBorderDrawable(Color.parseColor("#00FF88"))
+            CompanionMode.ALIVE -> {
+                modeColor = Color.parseColor("#00FFFF")
+                modeSummary = "ALIVE · Eco 2D Companion"
+                cardAlive.background = createBorderDrawable(modeColor)
+            }
+            CompanionMode.AWAKE -> {
+                modeColor = Color.parseColor("#00B4FF")
+                modeSummary = "AWAKE · Interactive Chat Pet"
+                cardAwake.background = createBorderDrawable(modeColor)
+            }
+            CompanionMode.AWARE -> {
+                modeColor = Color.parseColor("#00FF88")
+                modeSummary = "AWARE · Screen Vision Companion"
+                cardAware.background = createBorderDrawable(modeColor)
+            }
+        }
+        heroOrb?.background = createOrbDrawable(modeColor)
+        tvSettingsHeroStatus?.apply {
+            text = modeSummary
+            setTextColor(modeColor)
         }
     }
 
     private fun createBorderDrawable(borderColor: Int): GradientDrawable {
-        val drawable = GradientDrawable()
-        drawable.shape = GradientDrawable.RECTANGLE
-        drawable.cornerRadius = 16f
-        drawable.setColor(Color.parseColor("#2A2A3E"))
-        if (borderColor != Color.TRANSPARENT) {
-            drawable.setStroke(4, borderColor)
+        val density = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 14f * density
+            if (borderColor != Color.TRANSPARENT) {
+                setColor(Color.parseColor("#182A52"))
+                setStroke((2f * density).toInt().coerceAtLeast(3), borderColor)
+            } else {
+                setColor(Color.parseColor("#121D36"))
+                setStroke((1f * density).toInt().coerceAtLeast(1), Color.parseColor("#243963"))
+            }
         }
-        return drawable
     }
 
     private fun createOrbDrawable(fillColor: Int): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(fillColor)
-            setStroke(3, Color.parseColor("#66FFFFFF"))
+            setStroke(3, Color.parseColor("#88FFFFFF"))
+        }
+    }
+
+    private fun styleActionButton(button: Button?, granted: Boolean, accentPrimary: Boolean = false) {
+        val btn = button ?: return
+        btn.backgroundTintList = null
+        when {
+            granted -> {
+                btn.setBackgroundResource(R.drawable.btn_cosmic_granted)
+                btn.setTextColor(Color.parseColor("#6EFFB8"))
+            }
+            accentPrimary -> {
+                btn.setBackgroundResource(R.drawable.btn_cosmic_primary)
+                btn.setTextColor(Color.WHITE)
+            }
+            else -> {
+                btn.setBackgroundResource(R.drawable.btn_cosmic_secondary)
+                btn.setTextColor(Color.parseColor("#F0F6FF"))
+            }
         }
     }
 
@@ -794,28 +869,35 @@ class SettingsActivity : AppCompatActivity() {
         btnGrantUsageAccess?.apply {
             text = if (hasUsage) "App Awareness Granted ✓" else "Allow App Awareness (Usage Access)"
             isEnabled = !hasUsage
+            styleActionButton(this, granted = hasUsage)
         }
         btnGrantScreenCapture?.apply {
             text = if (hasCapture) "Screen Vision Active ✓ (Tap to Refresh)" else "Enable Screen Vision (OCR)"
             isEnabled = true
+            styleActionButton(this, granted = hasCapture, accentPrimary = !hasCapture)
         }
         btnOpenAccessibility?.apply {
             text = if (hasA11y) "Accessibility Connected ✓" else "Open Accessibility Settings"
+            styleActionButton(this, granted = hasA11y)
         }
         btnGrantNotificationAccess?.apply {
             text = if (hasNotifAccess) "Notification Peeks Enabled ✓" else "Enable Notification Peeks"
+            styleActionButton(this, granted = hasNotifAccess)
         }
         btnGrantMic?.apply {
             text = if (hasMic) "Voice Microphone Enabled ✓" else "Enable Voice Microphone"
             isEnabled = !hasMic
+            styleActionButton(this, granted = hasMic)
         }
         btnGrantPostNotifs?.apply {
             text = if (hasPostNotifs) "Notifications Enabled ✓" else "Enable Notifications (Ghost Mode)"
             isEnabled = !hasPostNotifs
+            styleActionButton(this, granted = hasPostNotifs)
         }
         btnBatteryOptimization?.apply {
             text = if (isBatteryExempt) "Battery Unrestricted ✓" else "Allow Background Keep-Alive"
             isEnabled = !isBatteryExempt
+            styleActionButton(this, granted = isBatteryExempt)
         }
         btnOpenAppInfo?.visibility = if ((!hasA11y || !hasNotifAccess) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             View.VISIBLE
@@ -878,6 +960,25 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         if (::cardAlive.isInitialized) {
             updateModeUI(ModeManager.getMode(this))
+        }
+        if (spinnersReady) {
+            lifecycleScope.launch {
+                val scale = settingsRepo.mascotScale.first()
+                val ghostPos = settingsRepo.ghostMode.first().coerceIn(0, 2)
+                val sleepPos = settingsRepo.sleepTimer.first().coerceIn(0, 3)
+                spinnersReady = false
+                seekMascotSizeRef?.let {
+                    if (it.progress != scale) it.progress = scale
+                    tvMascotSizeVal?.text = formatMascotSizePercent(scale)
+                }
+                spinnerGhostModeRef?.let {
+                    if (it.selectedItemPosition != ghostPos) it.setSelection(ghostPos, false)
+                }
+                spinnerSleepTimerRef?.let {
+                    if (it.selectedItemPosition != sleepPos) it.setSelection(sleepPos, false)
+                    it.post { spinnersReady = true }
+                } ?: run { spinnersReady = true }
+            }
         }
         refreshPermissionSection()
         refreshMeaningPackSection()

@@ -91,6 +91,7 @@ class WanderEngine(
     private var baseSpeedDpPerSec = 55f
     var animSpeedMultiplier: Float = 1f
     var isSilentMode: Boolean = false
+    var onSleepNavigationCancelled: (() -> Unit)? = null
     private var oneShotArrivalCallback: (() -> Unit)? = null
 
     private val wanderRunnable = Runnable {
@@ -112,6 +113,7 @@ class WanderEngine(
 
     fun cancelWander() {
         val wasClimbing = (movePhase == MovePhase.CLIMB_LADDER)
+        val abortedSleepNav = allowDuringSleep && oneShotArrivalCallback != null
         isWandering = false
         allowDuringSleep = false
         movePhase = MovePhase.NONE
@@ -127,6 +129,9 @@ class WanderEngine(
         }
         setRotationY(0f)
         setRotationZ(0f)
+        if (abortedSleepNav) {
+            onSleepNavigationCancelled?.invoke()
+        }
     }
 
     fun scheduleWander() {
@@ -199,6 +204,9 @@ class WanderEngine(
     ) {
         if (movePhase == MovePhase.CLIMB_LADDER) {
             onStopLadderClimb?.invoke()
+        }
+        if (allowDuringSleep && oneShotArrivalCallback != null && !allowWhileSleeping) {
+            onSleepNavigationCancelled?.invoke()
         }
         handler.removeCallbacks(wanderRunnable)
         val bounds = getBounds()

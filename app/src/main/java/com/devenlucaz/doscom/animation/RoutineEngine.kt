@@ -108,6 +108,7 @@ object RoutineEngine {
         handler.removeCallbacksAndMessages(null)
         ToyBoxSystem.cancelAll()
         idleEngine.targetState.activeProp = PropType.NONE
+        idleEngine.cancelSleepPreparation()
         wanderEngine.cancelWander()
 
         val inputs = pendingRewardInputs

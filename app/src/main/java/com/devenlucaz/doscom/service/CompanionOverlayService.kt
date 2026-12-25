@@ -124,6 +124,10 @@ class CompanionOverlayService : Service() {
 
     @Volatile private var currentGhostMode: Int = 0
     @Volatile private var userAnimSpeedMultiplier: Float = 1.0f
+    @Volatile private var userSleepTimerMs: Long = 5 * 60 * 1000L
+    @Volatile private var hasAppliedInitialSleepTimer: Boolean = false
+    @Volatile private var cachedEffectiveSleepMs: Long = 5 * 60 * 1000L
+    @Volatile private var cachedSleepThresholdAtMs: Long = 0L
     @Volatile private var isSilentMode: Boolean = false
     @Volatile private var caretakerEnabled: Boolean = true
     @Volatile private var lastAppReactionMs: Long = 0L
@@ -280,7 +284,8 @@ class CompanionOverlayService : Service() {
     }
 
     private fun applyEffectiveAnimSpeed() {
-        val effective = (userAnimSpeedMultiplier * (if (isSilentMode) 0.5f else 1.0f)).coerceIn(0.25f, 3.0f)
+        val moodMult = if (::idleEngine.isInitialized) idleEngine.moodAnimSpeedMultiplier else 1.0f
+        val effective = (userAnimSpeedMultiplier * (if (isSilentMode) 0.5f else 1.0f) * moodMult).coerceIn(0.25f, 3.0f)
         if (::idleEngine.isInitialized) {
             idleEngine.animSpeedMultiplier = effective
         }
@@ -505,15 +510,22 @@ class CompanionOverlayService : Service() {
             }
             serviceScope.launch {
                 settingsRepo.sleepTimer.collect { sleepPos ->
-                    val timerMs = when (sleepPos) {
-                        0 -> 60 * 1000L
-                        1 -> 5 * 60 * 1000L
-                        2 -> 10 * 60 * 1000L
-                        else -> Long.MAX_VALUE
-                    }
+                    val timerMs = com.devenlucaz.doscom.animation.SleepTimerPolicy.positionToBaseMs(sleepPos)
+                    val changed = !hasAppliedInitialSleepTimer || userSleepTimerMs != timerMs
+                    val wasInitialized = hasAppliedInitialSleepTimer
+                    userSleepTimerMs = timerMs
+                    hasAppliedInitialSleepTimer = true
+                    cachedSleepThresholdAtMs = 0L
                     withContext(Dispatchers.Main) {
                         if (::idleEngine.isInitialized) {
-                            idleEngine.sleepTimerMs = timerMs
+                            if (wasInitialized && changed) {
+                                idleEngine.onSleepTimerSettingChanged(timerMs)
+                            } else {
+                                idleEngine.sleepTimerMs = timerMs
+                                if (timerMs == Long.MAX_VALUE && idleEngine.isSleeping) {
+                                    idleEngine.wakeUp()
+                                }
+                            }
                         }
                     }
                 }
@@ -555,9 +567,19 @@ class CompanionOverlayService : Service() {
             }
             serviceScope.launch {
                 settingsRepo.pacePreset.collect { name ->
-                    BrainAutonomy.pacePreset = runCatching {
+                    val nextPreset = runCatching {
                         CompanionPacePreset.valueOf(name)
                     }.getOrDefault(CompanionPacePreset.BALANCED)
+                    val changed = BrainAutonomy.pacePreset != nextPreset
+                    BrainAutonomy.pacePreset = nextPreset
+                    cachedSleepThresholdAtMs = 0L
+                    if (changed) {
+                        withContext(Dispatchers.Main) {
+                            if (::wanderEngine.isInitialized && ::idleEngine.isInitialized && !idleEngine.isSleeping) {
+                                wanderEngine.scheduleWander()
+                            }
+                        }
+                    }
                 }
             }
             handler.postDelayed(caretakerRunnable, 5 * 60 * 1000L)
@@ -626,9 +648,33 @@ class CompanionOverlayService : Service() {
                 }
             }
         }
-        idleEngine.sleepTimerMs = 5 * 60 * 1000L
+        idleEngine.sleepTimerMs = userSleepTimerMs
+        cachedSleepThresholdAtMs = 0L
+        MoodEngine.onSpeedFactorUpdated = { applyEffectiveAnimSpeed() }
         idleEngine.sleepThresholdProvider = {
-            BrainAutonomy.effectiveSleepTimerMs(this@CompanionOverlayService, idleEngine.sleepTimerMs)
+            val baseTimerMs = idleEngine.sleepTimerMs
+            val nowMs = System.currentTimeMillis()
+            if (baseTimerMs == Long.MAX_VALUE) {
+                Long.MAX_VALUE
+            } else if (cachedSleepThresholdAtMs == 0L ||
+                (nowMs - cachedSleepThresholdAtMs) >= com.devenlucaz.doscom.animation.SleepTimerPolicy.THRESHOLD_CACHE_TTL_MS
+            ) {
+                val cal = java.util.Calendar.getInstance()
+                val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+                val (_, isCharging) = BrainInput.getBatteryInfo(this@CompanionOverlayService)
+                val computed = com.devenlucaz.doscom.animation.SleepTimerPolicy.computeEffectiveSleepMs(
+                    model = BrainAutonomy.model,
+                    baseTimerMs = baseTimerMs,
+                    isCharging = isCharging,
+                    hour = hour,
+                    preset = BrainAutonomy.pacePreset
+                )
+                cachedEffectiveSleepMs = computed
+                cachedSleepThresholdAtMs = nowMs
+                computed
+            } else {
+                cachedEffectiveSleepMs
+            }
         }
         idleEngine.onWakeUpCallback = {
             BrainAutonomy.recordGrooming(this@CompanionOverlayService, GroomingEvent.SLEEP_RESTED)
@@ -679,6 +725,11 @@ class CompanionOverlayService : Service() {
                 HapticFeedbackHelper.ladderRung(this@CompanionOverlayService)
             }
         ).apply {
+            onSleepNavigationCancelled = {
+                if (::idleEngine.isInitialized) {
+                    idleEngine.cancelSleepPreparation()
+                }
+            }
             customDestinationPicker = { bounds, curX ->
                 BrainAutonomy.planWander(
                     context = this@CompanionOverlayService,
@@ -1833,7 +1884,7 @@ class CompanionOverlayService : Service() {
         when (pattern.id) {
             "creature_nap" -> {
                 RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
-                idleEngine.triggerBookNap()
+                idleEngine.triggerBookNap(explicitUserCommand = true)
                 val msg = VernuxResponseFormatter.formatReply("Nap mode ✓$learnedBadge", "Curly nap time... zzz$learnedBadge", style, "😴")
                 showSpeechBubble(msg, layoutParams.x, layoutParams.y)
             }
@@ -2099,7 +2150,7 @@ class CompanionOverlayService : Service() {
                 VernuxActionExecutor.setFlashlight(this, false)
                 AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, true)
                 RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
-                idleEngine.triggerBookNap()
+                idleEngine.triggerBookNap(explicitUserCommand = true)
                 showSpeechBubble(
                     VernuxResponseFormatter.formatReply("Bedtime: torch off + quiet + nap ✓", "Night night! Torch off, staying quiet, cozy nap time!", style, "🌙"),
                     layoutParams.x, layoutParams.y, autoDismissMs = 5500L

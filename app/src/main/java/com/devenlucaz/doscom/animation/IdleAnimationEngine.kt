@@ -18,6 +18,7 @@ class IdleAnimationEngine(
 
     var isModel3DMode: Boolean = false
 
+    @Volatile var moodAnimSpeedMultiplier: Float = 1f
     var animSpeedMultiplier: Float = 1f
         set(value) {
             field = value
@@ -31,6 +32,7 @@ class IdleAnimationEngine(
     private var isRunning = false
     var isSleeping = false
     @Volatile private var isPreparingSleep = false
+    @Volatile private var prepareSleepStartedAtMs = 0L
 
     val currentState = AnimationState()
     val targetState = AnimationState()
@@ -54,17 +56,32 @@ class IdleAnimationEngine(
 
     fun stop() {
         isRunning = false
-        isPreparingSleep = false
+        cancelSleepPreparation()
         Choreographer.getInstance().removeFrameCallback(this)
         handler.removeCallbacksAndMessages(null)
         sleepIdleRunnable = null
         wakeIdleRunnable = null
     }
 
+    fun cancelSleepPreparation() {
+        isPreparingSleep = false
+        prepareSleepStartedAtMs = 0L
+    }
+
+    fun onSleepTimerSettingChanged(newTimerMs: Long) {
+        sleepTimerMs = newTimerMs
+        cancelSleepPreparation()
+        lastInteractionTime = System.currentTimeMillis()
+        BrainInput.lastInteractionTimeMs = lastInteractionTime
+        if (newTimerMs == Long.MAX_VALUE && isSleeping) {
+            wakeUp()
+        }
+    }
+
     fun interact() {
         lastInteractionTime = System.currentTimeMillis()
         BrainInput.lastInteractionTimeMs = lastInteractionTime
-        isPreparingSleep = false
+        cancelSleepPreparation()
         if (isSleeping) {
             wakeUp()
         }
@@ -79,7 +96,11 @@ class IdleAnimationEngine(
             glowOffset = (Math.sin(frameCount * 0.04) * 0.14).toFloat()
         }
 
-        val elapsed = System.currentTimeMillis() - lastInteractionTime
+        val nowMs = System.currentTimeMillis()
+        if (SleepTimerPolicy.isPreparationTimedOut(isPreparingSleep, prepareSleepStartedAtMs, nowMs)) {
+            cancelSleepPreparation()
+        }
+        val elapsed = nowMs - lastInteractionTime
         val effectiveSleepMs = sleepThresholdProvider?.invoke() ?: sleepTimerMs
         if (effectiveSleepMs != Long.MAX_VALUE && elapsed > effectiveSleepMs && !isSleeping && !isPreparingSleep) {
             fallAsleep()
@@ -173,21 +194,23 @@ class IdleAnimationEngine(
         }, (2150f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong())
     }
 
-    fun triggerBookNap() {
-        if (!isSleeping) {
-            fallAsleep()
+    fun triggerBookNap(explicitUserCommand: Boolean = false) {
+        if (!SleepTimerPolicy.canTriggerBookNap(sleepTimerMs, explicitUserCommand, isSleeping, isPreparingSleep)) {
+            return
         }
+        fallAsleep()
     }
 
     private fun fallAsleep() {
         if (isSleeping || isPreparingSleep) return
         isPreparingSleep = true
+        prepareSleepStartedAtMs = System.currentTimeMillis()
         wakeIdleRunnable?.let { handler.removeCallbacks(it) }
         sleepIdleRunnable?.let { handler.removeCallbacks(it) }
 
         val enterSleepPose = {
             if (isPreparingSleep) {
-                isPreparingSleep = false
+                cancelSleepPreparation()
                 isSleeping = true
                 targetState.activeProp = com.devenlucaz.doscom.character.PropType.NONE
                 targetState.bodyRotationY = 0f
@@ -220,7 +243,7 @@ class IdleAnimationEngine(
     }
 
     fun wakeUp() {
-        isPreparingSleep = false
+        cancelSleepPreparation()
         if (!isSleeping) return
         isSleeping = false
         onWakeUpCallback?.invoke()

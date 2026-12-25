@@ -84,16 +84,35 @@ class OnboardingActivity : AppCompatActivity() {
         val dp = { value: Int -> (value * density).toInt() }
 
         val scrollView = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#0A0A0F"))
+            setBackgroundColor(Color.parseColor("#060913"))
             isFillViewport = true
         }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(32), dp(64), dp(32), dp(32))
+            setPadding(dp(24), dp(42), dp(24), dp(32))
             gravity = Gravity.CENTER_HORIZONTAL
         }
         scrollView.addView(layout)
+
+        val stepPill = TextView(this).apply {
+            text = "STEP $step OF 9"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.12f
+            setTextColor(Color.parseColor("#00E5FF"))
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#132242"))
+                cornerRadius = dp(999).toFloat()
+                setStroke(dp(1), Color.parseColor("#2D578F"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(24) }
+        }
+        layout.addView(stepPill)
 
         when (step) {
             1 -> buildStep1(layout, dp)
@@ -136,9 +155,9 @@ class OnboardingActivity : AppCompatActivity() {
     private fun buildStep1(layout: LinearLayout, dp: (Int) -> Int) {
         val renderer = CompanionRenderer(this).apply {
             renderMode = CompanionRenderer.RenderMode.SPRITE_2D
-            antennaColor = Color.parseColor("#00FFFF")
-            layoutParams = LinearLayout.LayoutParams(dp(100), dp(100)).apply {
-                bottomMargin = dp(32)
+            antennaColor = Color.parseColor("#00E5FF")
+            layoutParams = LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                bottomMargin = dp(24)
             }
         }
         activeRenderer = renderer
@@ -146,9 +165,9 @@ class OnboardingActivity : AppCompatActivity() {
 
         val title = TextView(this).apply {
             text = "hi."
-            textSize = 32f
+            textSize = 36f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#F0F6FF"))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(8))
         }
@@ -157,19 +176,30 @@ class OnboardingActivity : AppCompatActivity() {
         val subtitle = TextView(this).apply {
             text = "I live on your phone."
             textSize = 18f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.parseColor("#9CB2D4"))
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(48))
+            setPadding(0, 0, 0, dp(42))
         }
         layout.addView(subtitle)
 
         val nextBtn = Button(this).apply {
-            text = "Next \u2192"
+            text = "Meet DosCom \u2192"
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#6200EE"))
-                cornerRadius = dp(12).toFloat()
+            backgroundTintList = null
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#55E6FF"))
             }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(48)
+            )
             setOnClickListener { nextStep() }
         }
         layout.addView(nextBtn)
@@ -204,33 +234,41 @@ class OnboardingActivity : AppCompatActivity() {
         )
 
         for ((mode, name, desc) in modes) {
+            val accentColor = when (mode) {
+                CompanionMode.ALIVE -> "#00FFFF"
+                CompanionMode.AWAKE -> "#00B4FF"
+                CompanionMode.AWARE -> "#00FF88"
+            }
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(16), dp(16), dp(16))
+                setPadding(dp(18), dp(18), dp(18), dp(18))
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1A1A2E"))
-                    cornerRadius = dp(16).toFloat()
+                    setColor(Color.parseColor("#0F182E"))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), Color.parseColor("#2F487A"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(16) }
-                
+                ).apply { bottomMargin = dp(14) }
+
                 setOnClickListener {
                     ModeManager.setMode(this@OnboardingActivity, mode)
                     nextStep()
                 }
             }
-            
+
             val mTitle = TextView(this).apply {
                 text = name
-                setTextColor(Color.WHITE)
+                setTextColor(Color.parseColor(accentColor))
                 textSize = 18f
                 setTypeface(null, Typeface.BOLD)
             }
             val mDesc = TextView(this).apply {
                 text = desc
-                setTextColor(Color.LTGRAY)
+                setTextColor(Color.parseColor("#9CB2D4"))
+                textSize = 13f
+                setPadding(0, dp(4), 0, 0)
             }
             card.addView(mTitle)
             card.addView(mDesc)
@@ -256,12 +294,23 @@ class OnboardingActivity : AppCompatActivity() {
         layout.addView(sub)
 
         val btn = Button(this).apply {
-            text = "Let me in"
+            text = "Allow Floating Overlay"
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#6200EE"))
-                cornerRadius = dp(12).toFloat()
+            backgroundTintList = null
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#55E6FF"))
             }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(48)
+            )
             setOnClickListener {
                 try {
                     startActivity(
@@ -310,14 +359,29 @@ class OnboardingActivity : AppCompatActivity() {
         val usageBtn = Button(this).apply {
             text = if (hasUsage) "Usage Access Granted ✓" else "Allow Usage Access"
             isEnabled = !hasUsage
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (hasUsage) "#2E7D32" else "#6200EE"))
-                cornerRadius = dp(12).toFloat()
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(if (hasUsage) Color.parseColor("#6EFFB8") else Color.WHITE)
+            backgroundTintList = null
+            background = if (hasUsage) {
+                GradientDrawable().apply {
+                    setColor(Color.parseColor("#0C2923"))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#1F7A5C"))
+                }
+            } else {
+                GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+                ).apply {
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#55E6FF"))
+                }
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                dp(48)
             ).apply { bottomMargin = dp(12) }
             setOnClickListener {
                 PermissionHelper.openUsageAccessSettings(this@OnboardingActivity)
@@ -401,14 +465,21 @@ class OnboardingActivity : AppCompatActivity() {
 
         val btn = Button(this).apply {
             text = "Open Accessibility Settings"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#6200EE"))
-                cornerRadius = dp(12).toFloat()
+            backgroundTintList = null
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#55E6FF"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                dp(48)
             ).apply { topMargin = dp(20) }
             setOnClickListener {
                 PermissionHelper.openAccessibilitySettings(this@OnboardingActivity)
@@ -419,14 +490,18 @@ class OnboardingActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val appInfoBtn = Button(this).apply {
                 text = "Open App Info (Allow Restricted)"
-                setTextColor(Color.WHITE)
+                isAllCaps = false
+                textSize = 14f
+                setTextColor(Color.parseColor("#FFCA28"))
+                backgroundTintList = null
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#2A2A3E"))
-                    cornerRadius = dp(12).toFloat()
+                    setColor(Color.parseColor("#16223F"))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#35528A"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    dp(46)
                 ).apply { topMargin = dp(10) }
                 setOnClickListener {
                     PermissionHelper.openAppInfoSettings(this@OnboardingActivity)
@@ -479,14 +554,21 @@ class OnboardingActivity : AppCompatActivity() {
 
         val btn = Button(this).apply {
             text = "Allow Audio"
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#6200EE"))
-                cornerRadius = dp(12).toFloat()
+            backgroundTintList = null
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#55E6FF"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                dp(48)
             ).apply { bottomMargin = dp(8) }
             setOnClickListener {
                 ActivityCompat.requestPermissions(this@OnboardingActivity, arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
@@ -530,11 +612,22 @@ class OnboardingActivity : AppCompatActivity() {
 
         val btn = Button(this).apply {
             text = "Disable Battery Optimization"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#6200EE"))
-                cornerRadius = dp(12).toFloat()
+            backgroundTintList = null
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#55E6FF"))
             }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(48)
+            )
             setOnClickListener {
                 BatteryOptimizationHelper.requestBatteryExemption(this@OnboardingActivity)
                 handler.postDelayed({ nextStep() }, 1500)
@@ -572,14 +665,21 @@ class OnboardingActivity : AppCompatActivity() {
 
             val btn = Button(this).apply {
                 text = "Allow"
+                isAllCaps = false
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#6200EE"))
-                    cornerRadius = dp(12).toFloat()
+                backgroundTintList = null
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#00C6FF"), Color.parseColor("#0072FF"))
+                ).apply {
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#55E6FF"))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    dp(48)
                 ).apply { bottomMargin = dp(8) }
                 setOnClickListener {
                     ActivityCompat.requestPermissions(
@@ -643,12 +743,23 @@ class OnboardingActivity : AppCompatActivity() {
         layout.addView(tips)
 
         val btn = Button(this).apply {
-            text = "Finish"
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#4CAF50"))
-                cornerRadius = dp(12).toFloat()
+            text = "Launch DosCom"
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#060913"))
+            backgroundTintList = null
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#00FF9C"), Color.parseColor("#00C6FF"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#80FFE0"))
             }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(50)
+            )
             setOnClickListener {
                 isEnabled = false
                 lifecycleScope.launch {

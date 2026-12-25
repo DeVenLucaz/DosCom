@@ -44,9 +44,7 @@ class PhoneEventReceiver(
         when (intent?.action) {
             Intent.ACTION_POWER_CONNECTED -> {
                 handler.removeCallbacksAndMessages(null)
-                if (engine.isSleeping) {
-                    engine.wakeUp()
-                }
+                engine.interact()
                 onComfortSignal?.invoke("charging")
                 engine.targetState.antennaGlow = 1.25f
                 if (isLowBattery) {
@@ -116,6 +114,7 @@ class PhoneEventReceiver(
             Intent.ACTION_SCREEN_ON -> {
                 onComfortSignal?.invoke("screen_on")
                 if (engine.isSleeping) return
+                engine.interact()
                 engine.targetState.bodyRotationY = 0f
                 engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Waving"
