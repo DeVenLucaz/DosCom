@@ -13,6 +13,7 @@ data class AnimationState(
     var bodyRotation: Float = 0f, // Z-axis roll
     var bodyRotationY: Float = 0f, // Y-axis yaw
     var scaleX: Float = 1f,
+    var squashY: Float = 1f,
     
     // Expression
     var eyesClosed: Boolean = false,

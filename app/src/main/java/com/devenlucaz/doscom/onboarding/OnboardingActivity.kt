@@ -134,7 +134,8 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun buildStep1(layout: LinearLayout, dp: (Int) -> Int) {
         val renderer = CompanionRenderer(this).apply {
-            renderMode = CompanionRenderer.RenderMode.MODEL_3D
+            renderMode = CompanionRenderer.RenderMode.SPRITE_2D
+            antennaColor = Color.parseColor("#00FFFF")
             layoutParams = LinearLayout.LayoutParams(dp(100), dp(100)).apply {
                 bottomMargin = dp(32)
             }

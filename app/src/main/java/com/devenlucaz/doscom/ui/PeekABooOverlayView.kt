@@ -2,15 +2,20 @@ package com.devenlucaz.doscom.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
 
 /**
- * Playful bezel Peek-a-Boo view (`0 KB` pure Canvas):
- * DosCom hides behind the left or right screen edge with one glowing eye peeking out until tapped.
+ * Playful bezel Peek-a-Boo view using the actual DosCom sprite (`body_r06` + tinted `eyes_r06`)
+ * peeking shyly out from behind the left or right screen edge until tapped.
  */
 class PeekABooOverlayView(
     context: Context,
@@ -18,37 +23,54 @@ class PeekABooOverlayView(
     private val eyeColor: Int = Color.parseColor("#00F0FF")
 ) : View(context) {
 
-    private val density = context.resources.displayMetrics.density
-    private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    companion object {
+        private const val CELL_SIZE = 384
+        @Volatile private var cachedBodySheet: Bitmap? = null
+        @Volatile private var cachedEyesSheet: Bitmap? = null
+
+        private fun ensureSprites(context: Context): Pair<Bitmap?, Bitmap?> {
+            if (cachedBodySheet == null) {
+                synchronized(this) {
+                    if (cachedBodySheet == null) {
+                        val assets = context.applicationContext.assets
+                        cachedBodySheet = runCatching {
+                            assets.open("sprites/body_r06.webp").use { BitmapFactory.decodeStream(it) }
+                        }.getOrNull()
+                        cachedEyesSheet = runCatching {
+                            assets.open("sprites/eyes_r06.webp").use { BitmapFactory.decodeStream(it) }
+                        }.getOrNull()
+                    }
+                }
+            }
+            return cachedBodySheet to cachedEyesSheet
+        }
+    }
+
+    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(eyeColor, PorterDuff.Mode.SRC_IN)
+    }
+    private val fallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#0A0E1A")
         style = Paint.Style.FILL
     }
-    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = eyeColor
-        alpha = 110
-        style = Paint.Style.STROKE
-        strokeWidth = 2f * density
-    }
-    private val eyeGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = eyeColor
-        alpha = 90
-        style = Paint.Style.FILL
-    }
-    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = eyeColor
-        style = Paint.Style.FILL
-    }
-    private val oval = RectF()
-    private var blinkFactor = 1f
+    private val srcRect = Rect(0, 0, CELL_SIZE, CELL_SIZE)
+    private val dstRect = RectF()
+    private var peekSlideFraction = 1f
+    private var eyeGlowPulse = 1f
     private var animator: ValueAnimator? = null
 
     init {
         setWillNotDraw(false)
-        animator = ValueAnimator.ofFloat(0.25f, 1f, 1f, 0.25f, 1f).apply {
-            duration = 2800L
+        ensureSprites(context)
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2600L
             repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
             addUpdateListener {
-                blinkFactor = it.animatedValue as Float
+                val t = it.animatedValue as Float
+                peekSlideFraction = 0.86f + 0.14f * t
+                eyeGlowPulse = 0.72f + 0.28f * t
                 invalidate()
             }
             start()
@@ -61,20 +83,37 @@ class PeekABooOverlayView(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        if (isLeftEdge) {
-            oval.set(-w * 0.85f, 2f * density, w * 0.88f, h - 2f * density)
-        } else {
-            oval.set(w * 0.12f, 2f * density, w * 1.85f, h - 2f * density)
+        val (body, eyes) = ensureSprites(context)
+        if (body == null) {
+            // Minimal safe fallback only if asset decode ever failed
+            val r = minOf(w, h) * 0.42f
+            canvas.drawCircle(if (isLeftEdge) w * 0.25f else w * 0.75f, h * 0.5f, r, fallbackPaint)
+            return
         }
-        canvas.drawOval(oval, bodyPaint)
-        canvas.drawOval(oval, rimPaint)
 
-        val eyeX = if (isLeftEdge) w * 0.44f else w * 0.56f
-        val eyeY = h * 0.5f
-        val eyeRx = 6.5f * density
-        val eyeRy = 8f * density * blinkFactor
-        canvas.drawCircle(eyeX, eyeY, eyeRx * 1.8f, eyeGlowPaint)
-        canvas.drawOval(eyeX - eyeRx, eyeY - eyeRy, eyeX + eyeRx, eyeY + eyeRy, eyePaint)
+        // Render full 384x384 character anchored partly off the bezel so DosCom's actual face,
+        // teardrop hood & waving hand peek cleanly into the screen.
+        val spriteSize = h * 0.96f
+        val leanDeg = if (isLeftEdge) 14f else -14f
+        val slideX = spriteSize * 0.22f * peekSlideFraction
+        val centerX = if (isLeftEdge) slideX else w - slideX
+        val centerY = h * 0.52f
+        val half = spriteSize * 0.5f
+
+        canvas.save()
+        canvas.clipRect(0f, 0f, w, h)
+        canvas.rotate(leanDeg, centerX, centerY)
+        if (!isLeftEdge) {
+            // Mirror when peeking from right edge so waving hand extends inward toward the screen
+            canvas.scale(-1f, 1f, centerX, centerY)
+        }
+        dstRect.set(centerX - half, centerY - half, centerX + half, centerY + half)
+        canvas.drawBitmap(body, srcRect, dstRect, spritePaint)
+        eyes?.let {
+            eyePaint.alpha = (205 + (50 * eyeGlowPulse)).toInt().coerceIn(160, 255)
+            canvas.drawBitmap(it, srcRect, dstRect, eyePaint)
+        }
+        canvas.restore()
     }
 
     override fun onDetachedFromWindow() {

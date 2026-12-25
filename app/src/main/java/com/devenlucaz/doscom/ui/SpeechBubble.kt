@@ -23,6 +23,7 @@ class SpeechBubble @JvmOverloads constructor(
     private var isAboveRobot = true
     var autoDismissMs: Long = 4000L
     var onBubbleClick: (() -> Unit)? = null
+    var onDismissed: (() -> Unit)? = null
     private var autoDismissRunnable: Runnable? = null
     private var isDismissed = false
 
@@ -153,11 +154,18 @@ class SpeechBubble @JvmOverloads constructor(
         }
     }
 
+    fun dismissNow() {
+        removeSelf()
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        isDismissed = true
         autoDismissRunnable?.let { removeCallbacks(it) }
         autoDismissRunnable = null
         animate().cancel()
+        onDismissed?.invoke()
+        onDismissed = null
     }
 
     private fun removeSelf() {
@@ -166,6 +174,8 @@ class SpeechBubble @JvmOverloads constructor(
         autoDismissRunnable?.let { removeCallbacks(it) }
         autoDismissRunnable = null
         animate().cancel()
+        onDismissed?.invoke()
+        onDismissed = null
         try {
             val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             windowManager.removeView(this)

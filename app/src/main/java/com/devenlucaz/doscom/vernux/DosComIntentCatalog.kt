@@ -189,6 +189,20 @@ object DosComIntentCatalog {
             brainOutputIndex = 5
         ),
         IntentPattern(
+            id = "creature_treasures",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "show me treasures", "my treasures", "show treasures", "list discoveries",
+                "treasure collection", "open toybox discoveries"
+            ),
+            label = "Show treasures",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Shows the ToyBox discoveries DosCom has collected with you",
+            example = "show me treasures",
+            brainOutputIndex = 17
+        ),
+        IntentPattern(
             id = "creature_help",
             domain = IntentDomain.CREATURE,
             triggers = listOf(
@@ -314,7 +328,7 @@ object DosComIntentCatalog {
             id = "tool_copy_otp",
             domain = IntentDomain.TOOL,
             triggers = listOf(
-                "copy otp", "grab otp", "read otp", "get otp", "otp copy", "find otp"
+                "copy otp", "grab otp", "read otp", "get otp", "otp copy"
             ),
             label = "Copy OTP from screen",
             baseSafety = SafetyTier.YELLOW_CONFIRM,
@@ -412,7 +426,7 @@ object DosComIntentCatalog {
             ),
             label = "Find on screen",
             baseSafety = SafetyTier.GREEN_AUTO,
-            minModeName = "AWARE",
+            minModeName = "AWAKE",
             hasSlots = true,
             description = "Points directly to text or an icon on screen using Accessibility or OCR",
             example = "find search"

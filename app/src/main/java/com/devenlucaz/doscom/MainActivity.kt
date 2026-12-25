@@ -159,8 +159,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         captureBtn?.apply {
-            text = if (hasCapture) "Screen Vision Active ✓" else "Enable Screen Vision (OCR)"
-            isEnabled = !hasCapture
+            text = if (hasCapture) "Screen Vision Active ✓ (Tap to Refresh)" else "Enable Screen Vision (OCR)"
+            isEnabled = true
         }
         usageBtn?.visibility = if (hasUsage) View.GONE else View.VISIBLE
         accessibilityBtn?.visibility = if (hasA11y) View.GONE else View.VISIBLE

@@ -66,6 +66,8 @@ class SettingsActivity : AppCompatActivity() {
     private var btnGrantUsageAccess: Button? = null
     private var btnGrantScreenCapture: Button? = null
     private var btnOpenAccessibility: Button? = null
+    private var btnGrantNotificationAccess: Button? = null
+    private var btnBatteryOptimization: Button? = null
     private var btnOpenAppInfo: Button? = null
     @Inject lateinit var settingsRepo: SettingsRepository
 
@@ -461,6 +463,8 @@ class SettingsActivity : AppCompatActivity() {
         btnGrantUsageAccess = findViewById(R.id.btnGrantUsageAccess)
         btnGrantScreenCapture = findViewById(R.id.btnGrantScreenCapture)
         btnOpenAccessibility = findViewById(R.id.btnOpenAccessibility)
+        btnGrantNotificationAccess = findViewById(R.id.btnGrantNotificationAccess)
+        btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization)
         btnOpenAppInfo = findViewById(R.id.btnOpenAppInfo)
 
         btnGrantUsageAccess?.setOnClickListener {
@@ -473,6 +477,12 @@ class SettingsActivity : AppCompatActivity() {
         }
         btnOpenAccessibility?.setOnClickListener {
             PermissionHelper.openAccessibilitySettings(this)
+        }
+        btnGrantNotificationAccess?.setOnClickListener {
+            PermissionHelper.openNotificationListenerSettings(this)
+        }
+        btnBatteryOptimization?.setOnClickListener {
+            com.devenlucaz.doscom.utils.BatteryOptimizationHelper.requestBatteryExemption(this)
         }
         btnOpenAppInfo?.setOnClickListener {
             PermissionHelper.openAppInfoSettings(this)
@@ -569,11 +579,18 @@ class SettingsActivity : AppCompatActivity() {
         val hasUsage = PermissionHelper.hasUsageAccess(this)
         val hasCapture = ScreenshotHelper.hasPermission()
         val hasA11y = PermissionHelper.isAccessibilityGranted()
+        val hasNotifAccess = PermissionHelper.hasNotificationAccess(this)
+        val isBatteryExempt = com.devenlucaz.doscom.utils.BatteryOptimizationHelper.isExempt(this)
 
         tvPermissionSummary?.text = buildString {
             appendLine("App Awareness (Usage Access): ${if (hasUsage) "Granted ✓" else "Off"}")
             appendLine("Screen Vision (OCR Capture): ${if (hasCapture) "Active ✓" else "Off"}")
-            append("Accessibility Pointing: ${if (hasA11y) "Connected ✓" else "Off"}")
+            appendLine("Accessibility Pointing: ${if (hasA11y) "Connected ✓" else "Off"}")
+            appendLine("Notification Peeks: ${if (hasNotifAccess) "Enabled ✓" else "Off"}")
+            append("Battery Keep-Alive: ${if (isBatteryExempt) "Unrestricted ✓" else "Optimized"}")
+            if (!hasUsage) {
+                append("\nNote: Grant Usage Access so DosCom's safety shield knows which app is open (even in AWAKE).")
+            }
             if (!hasA11y && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 append("\nTip: ColorOS / Android 13+ blocks sideloaded Accessibility by default (even over standard Obtainium). Tap Accessibility → DosCom first, then App Info → ⋮ → Allow restricted settings — or use Obtainium + Shizuku / ADB, or Screen Vision (OCR).")
             }
@@ -584,11 +601,18 @@ class SettingsActivity : AppCompatActivity() {
             isEnabled = !hasUsage
         }
         btnGrantScreenCapture?.apply {
-            text = if (hasCapture) "Screen Vision Active ✓" else "Enable Screen Vision (OCR)"
-            isEnabled = !hasCapture
+            text = if (hasCapture) "Screen Vision Active ✓ (Tap to Refresh)" else "Enable Screen Vision (OCR)"
+            isEnabled = true
         }
         btnOpenAccessibility?.apply {
             text = if (hasA11y) "Accessibility Connected ✓" else "Open Accessibility Settings"
+        }
+        btnGrantNotificationAccess?.apply {
+            text = if (hasNotifAccess) "Notification Peeks Enabled ✓" else "Enable Notification Peeks"
+        }
+        btnBatteryOptimization?.apply {
+            text = if (isBatteryExempt) "Battery Unrestricted ✓" else "Allow Background Keep-Alive"
+            isEnabled = !isBatteryExempt
         }
         btnOpenAppInfo?.visibility = if (!hasA11y && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             View.VISIBLE

@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
 import com.devenlucaz.doscom.ai.LocalSpeechEngine
+import com.devenlucaz.doscom.ai.LocalVisionEngine
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
@@ -16,6 +17,7 @@ import com.devenlucaz.doscom.screen.ScreenReader
 import com.devenlucaz.doscom.vernux.ActionContext
 import com.devenlucaz.doscom.vernux.ActionSafetyShield
 import com.devenlucaz.doscom.vernux.IntentPattern
+import com.devenlucaz.doscom.vernux.SafetyDecision
 import com.devenlucaz.doscom.vernux.VernuxDecision
 import com.devenlucaz.doscom.vernux.VernuxResponseFormatter
 import com.devenlucaz.doscom.vernux.VernuxStore
@@ -72,14 +74,14 @@ class QueryRouter(
         return modeRank(mode) >= modeRank(required)
     }
 
-    fun buildActionContext(requestedTarget: String = ""): ActionContext {
+    fun buildActionContext(requestedTarget: String = "", visibleOverride: String = ""): ActionContext {
         val a11y = DosComAccessibilityService.instance
         val pkg = a11y?.getForegroundPackageName()?.ifBlank { getForegroundPackage() } ?: getForegroundPackage()
         val label = getForegroundLabel()
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val isLocked = km?.isKeyguardLocked == true
         val hasPwd = a11y?.isPasswordFieldFocused() == true
-        val visible = if (a11y != null) ScreenReader.buildScreenContext(a11y) else ""
+        val visible = visibleOverride.ifBlank { if (a11y != null) ScreenReader.buildScreenContext(a11y) else "" }
         return ActionContext(
             foregroundPackage = pkg,
             foregroundLabel = label,
@@ -88,6 +90,43 @@ class QueryRouter(
             isLockScreenActive = isLocked,
             requestedTargetText = requestedTarget
         )
+    }
+
+    /**
+     * Enriches sensitive copy/action safety checks with an OCR snippet when Usage Access & Accessibility
+     * haven't provided foreground app metadata (closes the AWAKE blind spot on banking/UPI screens).
+     */
+    private fun runWithSafeContext(
+        pattern: IntentPattern,
+        baseCtx: ActionContext,
+        screenshot: Bitmap?,
+        onAllowed: (SafetyDecision) -> Unit
+    ) {
+        val needsOcrScreenCheck = (pattern.isSensitiveDataCopy || pattern.isAutomatedScreenAction) &&
+            baseCtx.visibleTextSnippet.isBlank() &&
+            screenshot != null
+        if (!needsOcrScreenCheck) {
+            val safety = ActionSafetyShield.evaluate(pattern, baseCtx)
+            if (!safety.allowed) {
+                onShowBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), 6000L, null)
+            } else {
+                onAllowed(safety)
+            }
+            return
+        }
+
+        scope.launch {
+            val ocrSnippet = screenshot?.let { LocalVisionEngine.extractReadableSnippet(it, 320) }.orEmpty()
+            val enriched = baseCtx.copy(visibleTextSnippet = ocrSnippet)
+            val safety = ActionSafetyShield.evaluate(pattern, enriched)
+            withContext(Dispatchers.Main) {
+                if (!safety.allowed) {
+                    onShowBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), 6000L, null)
+                } else {
+                    onAllowed(safety)
+                }
+            }
+        }
     }
 
     fun route(query: String, screenshot: Bitmap?) {
@@ -129,10 +168,8 @@ class QueryRouter(
                 val chosen = sugg.candidates[pickedIdx]
                 VernuxStore.learnAliasAndSave(context, sugg.originalQuery, chosen)
                 val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, chosen)
-                val safety = ActionSafetyShield.evaluate(chosen, buildActionContext(params["target"].orEmpty()))
-                if (!safety.allowed) {
-                    onShowBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), 6000L, null)
-                } else {
+                val ctx = buildActionContext(params["target"].orEmpty())
+                runWithSafeContext(chosen, ctx, sugg.screenshot) {
                     onExecuteVernux(chosen, params, sugg.originalQuery, sugg.screenshot, true)
                 }
                 return
@@ -167,7 +204,16 @@ class QueryRouter(
             }
             is VernuxDecision.ExecuteAuto -> {
                 if (canRunInMode(decision.pattern, currentMode)) {
-                    onExecuteVernux(decision.pattern, decision.params, trimmed, screenshot, decision.matchedLearnedPhrase)
+                    if ((decision.pattern.isSensitiveDataCopy || decision.pattern.isAutomatedScreenAction) &&
+                        actionCtx.visibleTextSnippet.isBlank() && screenshot != null
+                    ) {
+                        val ctx = actionCtx.copy(requestedTargetText = decision.params["target"].orEmpty())
+                        runWithSafeContext(decision.pattern, ctx, screenshot) {
+                            onExecuteVernux(decision.pattern, decision.params, trimmed, screenshot, decision.matchedLearnedPhrase)
+                        }
+                    } else {
+                        onExecuteVernux(decision.pattern, decision.params, trimmed, screenshot, decision.matchedLearnedPhrase)
+                    }
                     return
                 }
                 val need = decision.pattern.minModeName
@@ -190,13 +236,16 @@ class QueryRouter(
                     onShowBubble(msg, 5500L, null)
                     return
                 }
-                val action = PendingVernuxAction(decision.pattern, decision.params, decision.originalQuery, screenshot)
-                pendingAction = action
-                onShowConfirmRing()
-                onShowBubble(decision.prompt, 7500L) {
-                    if (pendingAction === action) {
-                        pendingAction = null
-                        onExecuteVernux(action.pattern, action.params, action.originalQuery, action.screenshot, false)
+                val checkCtx = actionCtx.copy(requestedTargetText = decision.params["target"].orEmpty())
+                runWithSafeContext(decision.pattern, checkCtx, screenshot) {
+                    val action = PendingVernuxAction(decision.pattern, decision.params, decision.originalQuery, screenshot)
+                    pendingAction = action
+                    onShowConfirmRing()
+                    onShowBubble(decision.prompt, 7500L) {
+                        if (pendingAction === action) {
+                            pendingAction = null
+                            onExecuteVernux(action.pattern, action.params, action.originalQuery, action.screenshot, false)
+                        }
                     }
                 }
                 return
@@ -214,10 +263,8 @@ class QueryRouter(
                         val first = sugg.candidates.first()
                         VernuxStore.learnAliasAndSave(context, sugg.originalQuery, first)
                         val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, first)
-                        val safety = ActionSafetyShield.evaluate(first, buildActionContext(params["target"].orEmpty()))
-                        if (!safety.allowed) {
-                            onShowBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), 6000L, null)
-                        } else {
+                        val ctx = buildActionContext(params["target"].orEmpty())
+                        runWithSafeContext(first, ctx, sugg.screenshot) {
                             onExecuteVernux(first, params, sugg.originalQuery, sugg.screenshot, true)
                         }
                     }

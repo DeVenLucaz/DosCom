@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import com.devenlucaz.doscom.service.DosComAccessibilityService
 
 object PermissionHelper {
@@ -14,6 +15,12 @@ object PermissionHelper {
     fun isOverlayGranted(context: Context): Boolean = Settings.canDrawOverlays(context)
 
     fun isAccessibilityGranted(): Boolean = DosComAccessibilityService.isConnected()
+
+    fun hasNotificationAccess(context: Context): Boolean {
+        return runCatching {
+            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+        }.getOrDefault(false)
+    }
 
     fun hasUsageAccess(context: Context): Boolean {
         return try {
@@ -105,6 +112,14 @@ object PermissionHelper {
                 data = Uri.parse("package:${context.packageName}")
             },
             Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        )
+    }
+
+    fun openNotificationListenerSettings(context: Context) {
+        startSettings(
+            context,
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
         )
     }
 }

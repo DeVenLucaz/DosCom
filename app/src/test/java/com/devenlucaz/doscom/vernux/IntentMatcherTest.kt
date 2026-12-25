@@ -135,4 +135,19 @@ class IntentMatcherTest {
         assertTrue(res.candidates.size <= 3)
         assertEquals("tool_torch_on", res.candidates.first().id)
     }
+
+    @Test
+    fun treasureQueryIsNotHijackedByScreenFindAndFindWorksInAwake() {
+        val treasures = matcher.match("show me treasures")
+        assertTrue(treasures.found)
+        assertEquals("creature_treasures", treasures.pattern?.id)
+
+        val findScreen = DosComIntentCatalog.findById("screen_find")!!
+        assertEquals("AWAKE", findScreen.minModeName)
+
+        val findOtp = matcher.match("find otp")
+        assertTrue(findOtp.found)
+        assertEquals("screen_find", findOtp.pattern?.id)
+        assertEquals("otp", findOtp.params["target"])
+    }
 }

@@ -102,6 +102,8 @@ class CompanionRenderer @JvmOverloads constructor(
                 value.activeProp != field.activeProp
             val spriteTransformChanged = renderMode == RenderMode.SPRITE_2D && (
                 abs(value.scale - field.scale) > 0.004f ||
+                    abs(value.scaleX - field.scaleX) > 0.005f ||
+                    abs(value.squashY - field.squashY) > 0.005f ||
                     abs(value.bodyOffsetY - field.bodyOffsetY) > 0.5f ||
                     abs(value.bodyOffsetX - field.bodyOffsetX) > 0.5f ||
                     abs(value.bodyRotation - field.bodyRotation) > 0.25f ||
@@ -285,7 +287,7 @@ class CompanionRenderer @JvmOverloads constructor(
             animName == "Waving" || animName == "Interact" -> 6
             animName == "Cheering" || animName.startsWith("Ranged_Magic") -> 7
             animName.startsWith("Sit_Floor") || animName.startsWith("Sit_Chair") ||
-                animName == "Crouching" || animName == "PickUp" -> 8
+                animName == "Crouching" || animName == "PickUp" || animName == "Lie_StandUp" -> 8
             animName.startsWith("Lie_") || animName.contains("Floor") -> 9
             animName.startsWith("Jump_") -> 10
             animName.startsWith("Dodge_") || animName.startsWith("Hit_") || animName.startsWith("Death_") || animName == "Throw" -> 11
@@ -312,20 +314,28 @@ class CompanionRenderer @JvmOverloads constructor(
         )
 
         val scale = state.scale.coerceIn(0.25f, 1.05f)
+        val sx = state.scaleX.coerceIn(0.65f, 1.35f)
+        val sy = state.squashY.coerceIn(0.65f, 1.35f)
         val drawSize = minOf(width, height).toFloat() * scale
         val cx = width / 2f + state.bodyOffsetX
         val cy = height / 2f + state.bodyOffsetY
         val half = drawSize / 2f
 
-        if (row != 9 && row != 10) {
-            val shadowW = drawSize * 0.24f
-            val shadowH = drawSize * 0.045f
+        // Skip floor shadow when lying down, rotated >35° (ceiling cling), or wall-clinging
+        if (abs(state.bodyRotation) <= 35f && row != 9 && row != 14 && row != 15) {
+            val isAirborne = row == 10
+            val shadowW = drawSize * (if (isAirborne) 0.16f else 0.24f * sx)
+            val shadowH = drawSize * (if (isAirborne) 0.03f else 0.045f)
             val footY = cy + drawSize * 0.35f
+            shadowPaint.alpha = if (isAirborne) 36 else 65
             shadowRect.set(cx - shadowW, footY - shadowH, cx + shadowW, footY + shadowH)
             canvas.drawOval(shadowRect, shadowPaint)
         }
 
-        dstRect.set(cx - half, cy - half, cx + half, cy + half)
+        val drawW = drawSize * sx
+        val drawH = drawSize * sy
+        val footBottom = cy + half
+        dstRect.set(cx - drawW / 2f, footBottom - drawH, cx + drawW / 2f, footBottom)
         canvas.save()
         if (abs(state.bodyRotation) > 0.25f) {
             canvas.rotate(state.bodyRotation, cx, cy)
@@ -493,14 +503,14 @@ class CompanionRenderer @JvmOverloads constructor(
         if (isReleased || !isPageLoaded || renderMode != RenderMode.MODEL_3D) return
 
         val uniformScale = state.scale.coerceIn(0.25f, 1.05f)
-        val scaleX = uniformScale
-        val scaleY = uniformScale
+        val scaleX = uniformScale * state.scaleX.coerceIn(0.65f, 1.35f)
+        val scaleY = uniformScale * state.squashY.coerceIn(0.65f, 1.35f)
         val rotationZ = state.bodyRotation
         val rotationY = state.bodyRotationY
         val offsetY = state.bodyOffsetY
         val timeScale = state.animationSpeed.coerceIn(0.25f, 3.0f)
         val glow = state.antennaGlow.coerceIn(0.15f, 2.5f)
-        val animationName = if (state.animationName == "Climb_Ladder") "Sneaking" else state.animationName
+        val animationName = if (state.animationName == "Climb_Ladder") "Interact" else state.animationName
         val playOnce = state.animationPlayOnce
 
         val transformChanged = force ||

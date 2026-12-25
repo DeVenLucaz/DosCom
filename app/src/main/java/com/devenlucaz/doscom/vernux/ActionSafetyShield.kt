@@ -39,13 +39,14 @@ object ActionSafetyShield {
         "enter password", "password", "passcode", "enter pin", "upi pin", "mpin",
         "enter cvv", "cvv", "security code", "card number", "unlock phone",
         "draw pattern", "confirm payment", "pay now", "send money", "transfer now",
-        "authorise payment", "authorize payment", "enter otp to pay"
+        "authorise payment", "authorize payment", "enter otp to pay", "enter mpin"
     )
 
     private val PROTECTED_SCREEN_KEYWORDS = listOf(
         "uninstall", "clear data", "factory reset", "allow restricted settings",
         "device admin", "grant permission", "allow all the time", "bank account",
-        "netbanking", "upi id", "debit card", "credit card"
+        "netbanking", "net banking", "upi id", "debit card", "credit card",
+        "gpay", "google pay", "phonepe", "paytm", "bhim", "bank balance"
     )
 
     private val HARD_STOP_TARGET_KEYWORDS = listOf(
@@ -123,22 +124,25 @@ object ActionSafetyShield {
         }
 
         if (pattern.isSensitiveDataCopy) {
-            if (context.isPasswordFieldFocused || context.isLockScreenActive) {
+            val hardReason = isHardStopContext(context)
+            if (hardReason != null) {
                 return SafetyDecision(
                     tier = SafetyTier.HARD_BLOCKED,
                     allowed = false,
                     requiresConfirmation = false,
                     hardStop = true,
-                    reason = "Cannot read or copy screen text from a password field or lock screen."
+                    reason = hardReason
                 )
             }
-            if (isProtectedApp(context.foregroundPackage, context.foregroundLabel)) {
+            if (isProtectedApp(context.foregroundPackage, context.foregroundLabel) ||
+                isPermissionOrUninstallContext(context)
+            ) {
                 return SafetyDecision(
                     tier = SafetyTier.RED_PROTECTED,
                     allowed = false,
                     requiresConfirmation = false,
                     hardStop = false,
-                    reason = "Screen copying is blocked inside banking, UPI, and payment apps."
+                    reason = "Screen copying is blocked inside banking, UPI, payment, or sensitive screens."
                 )
             }
         }

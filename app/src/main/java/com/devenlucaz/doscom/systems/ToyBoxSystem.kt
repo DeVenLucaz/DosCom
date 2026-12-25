@@ -89,7 +89,14 @@ object ToyBoxSystem {
             }
             PropType.MAGNIFYING_GLASS -> {
                 engine.targetState.activeProp = PropType.MAGNIFYING_GLASS
-                DiscoverySystem.triggerDiscovery(engine, context, onDiscovery) {
+                val holdForShowAndTell = onDiscovery != null && context != null &&
+                    com.devenlucaz.doscom.mode.ModeManager.getMode(context) != com.devenlucaz.doscom.mode.CompanionMode.ALIVE
+                DiscoverySystem.triggerDiscovery(
+                    engine = engine,
+                    context = context,
+                    onDiscovery = onDiscovery,
+                    holdPropForShowAndTell = holdForShowAndTell
+                ) {
                     onComplete?.invoke()
                 }
             }

@@ -36,6 +36,12 @@ class TimeReactionEngine(
     private var keyboardView: View? = null
     private var keyboardLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var wasKeyboardOpen = false
+    private val periodicTimeRunnable = object : Runnable {
+        override fun run() {
+            checkTime()
+            handler.postDelayed(this, 15 * 60 * 1000L)
+        }
+    }
 
     private val ringerObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
@@ -86,6 +92,7 @@ class TimeReactionEngine(
         ContextCompat.registerReceiver(context, unlockReceiver, unlockFilter, ContextCompat.RECEIVER_EXPORTED)
         
         checkTime()
+        handler.postDelayed(periodicTimeRunnable, 15 * 60 * 1000L)
         checkRingerMode()
         checkAirplaneMode()
         setupKeyboardDetector()
@@ -108,12 +115,15 @@ class TimeReactionEngine(
     }
 
     private fun checkTime() {
+        if (engine.isSleeping) return
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         if (hour in 5..6) {
             engine.targetState.antennaGlow = 0.7f
         } else if (hour < 5) {
             engine.targetState.antennaGlow = 0.55f
+        } else {
+            engine.targetState.antennaGlow = 1.0f
         }
     }
 
@@ -147,6 +157,7 @@ class TimeReactionEngine(
     }
 
     private fun checkBirthdays() {
+        if (engine.isSleeping) return
         val service = context as? com.devenlucaz.doscom.service.CompanionOverlayService
         val bubbleX = service?.getOverlayX() ?: 0
         val bubbleY = service?.getOverlayY() ?: 0
@@ -157,6 +168,7 @@ class TimeReactionEngine(
             engine.targetState.animationName = "Cheering"
             engine.targetState.animationPlayOnce = true
             handler.postDelayed({
+                if (engine.isSleeping) return@postDelayed
                 engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false
@@ -196,6 +208,7 @@ class TimeReactionEngine(
             engine.targetState.animationPlayOnce = true
             service?.showSpeechBubble("It's my birthday! 🎂", bubbleX, bubbleY)
             handler.postDelayed({
+                if (engine.isSleeping) return@postDelayed
                 engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false
@@ -204,6 +217,7 @@ class TimeReactionEngine(
     }
 
     private fun triggerPhotobomb() {
+        if (engine.isSleeping) return
         val mode = com.devenlucaz.doscom.mode.ModeManager.getMode(context)
         if (mode == com.devenlucaz.doscom.mode.CompanionMode.ALIVE) return
 

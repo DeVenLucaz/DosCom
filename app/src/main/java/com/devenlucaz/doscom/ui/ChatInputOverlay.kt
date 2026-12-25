@@ -240,6 +240,7 @@ class ChatInputOverlay(
     }
 
     private fun dismiss(submitted: Boolean, query: String = "", reactionCallback: (() -> Unit)? = null) {
+        voiceInputService.cancel()
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(inputField.windowToken, 0)
 
@@ -260,6 +261,11 @@ class ChatInputOverlay(
             }
             reactionCallback?.invoke()
         }, 150)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        voiceInputService.cancel()
     }
 
     class MicButton(context: Context) : View(context) {

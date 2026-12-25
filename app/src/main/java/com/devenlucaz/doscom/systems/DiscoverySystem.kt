@@ -97,6 +97,7 @@ object DiscoverySystem {
         engine: IdleAnimationEngine,
         context: Context? = null,
         onDiscovery: ((Discovery) -> Unit)? = null,
+        holdPropForShowAndTell: Boolean = false,
         onUserReaction: (Boolean) -> Unit
     ) {
         handler.removeCallbacksAndMessages(null)
@@ -125,7 +126,9 @@ object DiscoverySystem {
             engine.targetState.animationPlayOnce = true // 1.667s
             onDiscovery?.invoke(discovery)
             handler.postDelayed({
-                engine.targetState.activeProp = PropType.NONE
+                if (!holdPropForShowAndTell) {
+                    engine.targetState.activeProp = PropType.NONE
+                }
                 engine.targetState.antennaGlow = 1f
                 engine.targetState.animationName = "Idle_A"
                 engine.targetState.animationPlayOnce = false

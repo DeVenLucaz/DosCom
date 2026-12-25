@@ -176,11 +176,12 @@ class TouchCoordinator(
                     val curScreenWidth = ScreenMetrics.getScreenWidth(context)
                     val curScreenHeight = ScreenMetrics.getScreenHeight(context)
                     val statusBarHeight = ScreenMetrics.getStatusBarHeight(context)
+                    val bottomInset = ScreenMetrics.getBottomSystemInset(context)
                     val edgeOffset = getHorizontalEdgeOffsetPx(view.width)
                     val bottomPad = getBottomVisualPadPx(view.height)
 
                     layoutParams.x = max(-edgeOffset, min(initialX + deltaX, curScreenWidth - view.width + edgeOffset))
-                    layoutParams.y = max(-bottomPad, min(initialY + deltaY, curScreenHeight - view.height - statusBarHeight + bottomPad))
+                    layoutParams.y = max(-bottomPad, min(initialY + deltaY, curScreenHeight - view.height - statusBarHeight - bottomInset + bottomPad))
                     onUpdateLayout()
                 }
                 return true

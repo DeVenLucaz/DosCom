@@ -16,7 +16,9 @@ import android.widget.LinearLayout
 import com.devenlucaz.doscom.animation.RoutineEngine
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.personality.EmotionalMemory
+import com.devenlucaz.doscom.utils.ScreenMetrics
 import kotlin.math.max
+import kotlin.math.min
 
 class ReactionBox(
     private val context: Context,
@@ -32,32 +34,38 @@ class ReactionBox(
     private val dismissRunnable = Runnable { dismiss() }
 
     fun show() {
+        val density = context.resources.displayMetrics.density
+        val pad = (8 * density).toInt()
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(16, 16, 16, 16)
+            setPadding(pad, pad, pad, pad)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#991A1A2E"))
-                cornerRadius = 32f
+                setColor(Color.parseColor("#B81A1A2E"))
+                cornerRadius = 24f * density
                 setStroke(2, Color.parseColor("#40FFFFFF"))
             }
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) {
+                    handler.removeCallbacks(dismissRunnable)
+                }
+            })
         }
 
         val reactions = listOf("♥", "😄", "👍", "😤", "💬")
+        val btnW = (50 * density).toInt()
+        val btnH = (48 * density).toInt()
 
         for (r in reactions) {
             val btn = Button(context).apply {
                 text = r
-                textSize = 24f
+                textSize = 22f
                 setBackgroundColor(Color.TRANSPARENT)
                 minWidth = 0
                 minHeight = 0
-                setPadding(0, 32, 0, 32)
-                layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f
-                )
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(btnW, btnH)
                 setOnClickListener {
                     handleReaction(r)
                 }
@@ -65,13 +73,31 @@ class ReactionBox(
             layout.addView(btn)
         }
 
-        val density = context.resources.displayMetrics.density
+        val screenW = ScreenMetrics.getScreenWidth(context)
+        val screenH = ScreenMetrics.getScreenHeight(context)
+        val statusBarH = ScreenMetrics.getStatusBarHeight(context)
+        val bottomInset = ScreenMetrics.getBottomSystemInset(context)
+        val pillW = reactions.size * btnW + pad * 2
+        val pillH = btnH + pad * 2
         val overlayCenterOffset = (80 * density).toInt()
-        val barOffset = (88 * density).toInt()
+        val visualCenterX = dosComX + overlayCenterOffset
         val visualCenterY = dosComY + overlayCenterOffset
-        val safeY = if (visualCenterY > barOffset * 2) max(0, visualCenterY - barOffset - overlayCenterOffset / 2) else visualCenterY + overlayCenterOffset / 2 + (12 * density).toInt()
+
+        val minX = (8 * density).toInt()
+        val maxX = max(minX, screenW - pillW - minX)
+        val safeX = (visualCenterX - pillW / 2).coerceIn(minX, maxX)
+
+        val minY = statusBarH + (4 * density).toInt()
+        val maxY = max(minY, screenH - bottomInset - pillH - (8 * density).toInt())
+        val rawY = if (visualCenterY > (screenH - bottomInset) / 2) {
+            visualCenterY - (60 * density).toInt() - pillH
+        } else {
+            visualCenterY + (60 * density).toInt()
+        }
+        val safeY = min(maxY, max(minY, rawY))
+
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
+            pillW,
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -80,7 +106,7 @@ class ReactionBox(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 0
+            x = safeX
             y = safeY
         }
 
@@ -130,12 +156,12 @@ class ReactionBox(
     }
 
     private fun dismiss() {
+        handler.removeCallbacks(dismissRunnable)
         view?.let {
             try {
                 windowManager.removeView(it)
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
             view = null
         }
-        handler.removeCallbacks(dismissRunnable)
     }
 }

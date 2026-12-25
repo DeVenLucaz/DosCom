@@ -56,6 +56,13 @@ class DosComAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        val eventType = event.eventType
+        if (eventType != AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED &&
+            eventType != AccessibilityEvent.TYPE_VIEW_SELECTED
+        ) {
+            return
+        }
         val currentMode = ModeManager.getMode(this)
         if (currentMode == CompanionMode.AWARE && passiveObservationEnabled) {
             val pkg = event.packageName?.toString() ?: ""

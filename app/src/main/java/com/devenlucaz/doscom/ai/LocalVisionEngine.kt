@@ -10,7 +10,7 @@ import kotlinx.coroutines.tasks.await
 
 object LocalVisionEngine {
     private const val TAG = "LocalVisionEngine"
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     data class VisionResponse(
         val found: Boolean,
@@ -19,6 +19,43 @@ object LocalVisionEngine {
         val explanation: String,
         val elementDescription: String = ""
     )
+
+    private val ocrNoiseWords = setOf("the", "and", "for", "with", "on", "at", "in", "to", "my", "is", "it")
+    private val wordSplitRegex = Regex("""[^a-z0-9]+""")
+
+    /**
+     * Pure-JVM OCR candidate scorer: prefers full phrase hits, then multi-word overlap,
+     * then whole-word matches over weak partial substrings.
+     */
+    internal fun scoreOcrCandidate(candidateText: String, exactQuery: String, queryWords: List<String>): Int {
+        val cand = candidateText.lowercase().trim()
+        if (cand.isEmpty() || exactQuery.isEmpty()) return 0
+        if (cand == exactQuery) return 120
+        if (cand.contains(exactQuery)) return 100
+
+        val candTokens = cand.split(wordSplitRegex).filter { it.isNotBlank() }
+        if (candTokens.isEmpty() || queryWords.isEmpty()) return 0
+
+        var matchedWords = 0
+        var wholeWordHits = 0
+        var partialHits = 0
+        for (qw in queryWords) {
+            when {
+                candTokens.any { it == qw } -> {
+                    matchedWords++
+                    wholeWordHits++
+                }
+                qw.length >= 3 && candTokens.any { it.contains(qw) } -> {
+                    matchedWords++
+                    partialHits++
+                }
+            }
+        }
+        if (matchedWords == 0) return 0
+
+        val allMatchedBonus = if (matchedWords == queryWords.size) 35 else 0
+        return allMatchedBonus + (wholeWordHits * 25) + (partialHits * 10)
+    }
 
     suspend fun analyze(screenshot: Bitmap, query: String): VisionResponse? {
         try {
@@ -29,40 +66,37 @@ object LocalVisionEngine {
             if (queryLower.isEmpty()) {
                 return VisionResponse(false, 0f, 0f, "No target keyword to search on screen.")
             }
-            val queryWords = queryLower.split(Regex("""\s+""")).filter { it.length >= 2 }
+            val rawWords = queryLower.split(Regex("""\s+""")).filter { it.length >= 2 }
+            val queryWords = rawWords.filter { it !in ocrNoiseWords }.ifEmpty { rawWords }
 
-            // 1. Exact phrase match on full line text (most precise)
+            var bestScore = 0
+            var bestBox: android.graphics.Rect? = null
+            var bestText = ""
+
             for (block in result.textBlocks) {
                 for (line in block.lines) {
-                    val lineLow = line.text.lowercase()
-                    if (lineLow.contains(queryLower)) {
-                        val box = line.boundingBox
-                        if (box != null) {
-                            val xPercent = box.centerX() / screenshot.width.toFloat()
-                            val yPercent = box.centerY() / screenshot.height.toFloat()
-                            BrainInput.recordVisualDetection(true)
-                            return VisionResponse(true, xPercent, yPercent, "Found \"${line.text.trim()}\" on screen!", line.text)
+                    val lineScore = scoreOcrCandidate(line.text, queryLower, queryWords)
+                    if (lineScore > bestScore && line.boundingBox != null) {
+                        bestScore = lineScore
+                        bestBox = line.boundingBox
+                        bestText = line.text.trim()
+                    }
+                    for (element in line.elements) {
+                        val elemScore = scoreOcrCandidate(element.text, queryLower, queryWords)
+                        if (elemScore > bestScore && (element.boundingBox ?: line.boundingBox) != null) {
+                            bestScore = elemScore
+                            bestBox = element.boundingBox ?: line.boundingBox
+                            bestText = element.text.trim()
                         }
                     }
                 }
             }
 
-            // 2. Fallback: individual word match on OCR elements (e.g., "play store" -> "Play")
-            if (queryWords.isNotEmpty()) {
-                for (block in result.textBlocks) {
-                    for (line in block.lines) {
-                        for (element in line.elements) {
-                            val wordLow = element.text.lowercase().trim()
-                            if (wordLow.length >= 2 && queryWords.any { wordLow == it || wordLow.contains(it) }) {
-                                val box = element.boundingBox ?: line.boundingBox ?: continue
-                                val xPercent = box.centerX() / screenshot.width.toFloat()
-                                val yPercent = box.centerY() / screenshot.height.toFloat()
-                                BrainInput.recordVisualDetection(true)
-                                return VisionResponse(true, xPercent, yPercent, "Found \"${element.text.trim()}\" on screen!", element.text)
-                            }
-                        }
-                    }
-                }
+            if (bestBox != null && bestScore >= 15) {
+                val xPercent = bestBox.centerX() / screenshot.width.toFloat()
+                val yPercent = bestBox.centerY() / screenshot.height.toFloat()
+                BrainInput.recordVisualDetection(true)
+                return VisionResponse(true, xPercent, yPercent, "Found \"$bestText\" on screen!", bestText)
             }
 
             BrainInput.recordVisualDetection(false)

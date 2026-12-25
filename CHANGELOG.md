@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.0.2] - 2026-12-25
+### Fixed
+- **Audit Repair of `v3.9.2` – `v4.0.1` Features**:
+  - **Shimeji & Peek-a-Boo Visuals (`PeekABooOverlayView.kt`, `CompanionRenderer.kt`, `IdleAnimationEngine.kt`)**: Replaced the generic dark Peek-a-Boo oval + eye dot with the actual cropped waving DosCom sprite (`body_r06` + mode-tinted `eyes_r06`); wired `squashFactor` into live `scaleX`/`squashY` bounce squashes; hid mid-air floor shadows during ceiling/wall clings and mapped 3D `Climb_Ladder` wall-cling cleanly to `Interact`.
+  - **No More Standing Sleep & Off-Screen Strides (`IdleAnimationEngine.kt`, `TimeReactionEngine.kt`, `WanderEngine.kt`, `ScreenMetrics.kt`, `companion.html`)**: Delayed `isSleeping` & `Zzz` until floor arrival, guarded photobomb/birthday/physics/shake resets when sleeping, mapped 2D `Lie_StandUp` to rising row 8, synced 3D lying camera orbit, subtracted `WindowInsets` bottom nav bar height, added safe horizontal stride padding + deceleration, and re-clamped on rotation.
+  - **`find` & Safety Shield Repairs (`DosComIntentCatalog.kt`, `QueryRouter.kt`, `LocalVisionEngine.kt`, `AccessibilityScanner.kt`, `ActionSafetyShield.kt`)**: Enabled `screen_find` in `AWAKE` mode, separated `"show me treasures"` (`creature_treasures`), ranked OCR/Accessibility matches by full-phrase/multi-word score instead of first substring hit, and scanned captured OCR text in `AWAKE` before confirming/copying OTPs even without Usage Access.
+  - **Discoveries, Bubbles, Audio & Permissions (`DiscoverySystem.kt`, `SpeechBubble.kt`, `SoundChirpEngine.kt`, `SettingsActivity.kt`, `MainActivity.kt`, `VoiceInputService.kt`, `RepeatDetector.kt`, `ReactionBox.kt`)**: Fixed the 1.85s discovery Show-and-Tell wipe race + wired Show-and-Tell to manual explore & birthday gifts; replaced stacked overlapping bubbles and measured tall bubbles dynamically; fixed `SoundChirpEngine` `Dispatchers.Default` blocking + HAL buffer size; kept Screen Vision refreshable on Android 14+; exposed Notification Peeks & Battery Keep-Alive buttons in Settings; filtered `RepeatDetector` to real click events; added `RECORD_AUDIO` & cancel cleanup in `VoiceInputService`; and made `ReactionBox` a compact clamped pill.
+
+## [4.0.1] - 2026-12-25
+### Fixed
+- **Fixed `"find ..."` OCR & Missing-Permission Feedback (`ScreenReader.kt`, `LocalVisionEngine.kt`, `KeywordExtractor.kt`, `CompanionOverlayService.kt`)**: Fixed `"find X"` passing raw phrases to OCR and added clear missing-permission messages.
+
 ## [4.0.0] - 2026-12-25
 ### Added & Refactored
 - **Modular Service Architecture (`TouchCoordinator.kt`, `QueryRouter.kt`, `OverlayLifecycle.kt`)**: Extracted gesture/headpat/velocity tracking, DosCom-Vernux query & safety routing, and window/FGS/ladder/Ghost Mode lifecycle cleanly out of `CompanionOverlayService.kt`.

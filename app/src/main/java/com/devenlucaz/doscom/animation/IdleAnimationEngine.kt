@@ -30,6 +30,7 @@ class IdleAnimationEngine(
     private var lastInteractionTime = System.currentTimeMillis()
     private var isRunning = false
     var isSleeping = false
+    @Volatile private var isPreparingSleep = false
 
     val currentState = AnimationState()
     val targetState = AnimationState()
@@ -51,6 +52,7 @@ class IdleAnimationEngine(
 
     fun stop() {
         isRunning = false
+        isPreparingSleep = false
         Choreographer.getInstance().removeFrameCallback(this)
         handler.removeCallbacksAndMessages(null)
         sleepIdleRunnable = null
@@ -60,6 +62,7 @@ class IdleAnimationEngine(
     fun interact() {
         lastInteractionTime = System.currentTimeMillis()
         BrainInput.lastInteractionTimeMs = lastInteractionTime
+        isPreparingSleep = false
         if (isSleeping) {
             wakeUp()
         }
@@ -75,18 +78,22 @@ class IdleAnimationEngine(
         }
 
         val elapsed = System.currentTimeMillis() - lastInteractionTime
-        if (sleepTimerMs != Long.MAX_VALUE && elapsed > sleepTimerMs && !isSleeping) {
+        if (sleepTimerMs != Long.MAX_VALUE && elapsed > sleepTimerMs && !isSleeping && !isPreparingSleep) {
             fallAsleep()
         }
 
         targetState.animationSpeed = animSpeedMultiplier
         val rate = (0.06f * animSpeedMultiplier).coerceIn(0.02f, 0.30f)
+        val springRate = (rate * 2.2f).coerceIn(0.08f, 0.45f)
+        targetState.scaleX += (1f - targetState.scaleX) * springRate
+        targetState.squashY += (1f - targetState.squashY) * springRate
         lerpState(currentState, targetState, rate)
 
         // Avoid waking WebGL JS bridge on every vsync when resting in 3D Idle_A (Idle_A already breathes natively)
         val shouldEmit = if (isModel3DMode && targetState.animationName == "Idle_A") {
             frameCount % 6L == 0L || kotlin.math.abs(targetState.bodyOffsetY - currentState.bodyOffsetY) > 0.5f ||
-                kotlin.math.abs(targetState.bodyRotation - currentState.bodyRotation) > 0.25f
+                kotlin.math.abs(targetState.bodyRotation - currentState.bodyRotation) > 0.25f ||
+                kotlin.math.abs(1f - currentState.squashY) > 0.01f
         } else {
             !isSleeping || frameCount % 4L == 0L
         }
@@ -118,7 +125,8 @@ class IdleAnimationEngine(
         current.bodyRotationY = target.bodyRotationY
         current.antennaGlow += (target.antennaGlow - current.antennaGlow) * rate
         current.scale = target.scale
-        current.scaleX = target.scaleX
+        current.scaleX += (target.scaleX - current.scaleX) * (rate * 2.5f).coerceIn(0.12f, 0.65f)
+        current.squashY += (target.squashY - current.squashY) * (rate * 2.5f).coerceIn(0.12f, 0.65f)
         current.activeProp = target.activeProp
         current.animationName = target.animationName
         current.animationPlayOnce = target.animationPlayOnce
@@ -131,7 +139,11 @@ class IdleAnimationEngine(
         if (!isSleeping && targetState.animationName == "Idle_A") {
             android.util.Log.w("IdleAnimationEngine", "Safety fallback: forcing wander")
             targetState.animationName = "Idle_B" // Brief variety
-            handler.postDelayed({ targetState.animationName = "Idle_A" }, 3000)
+            handler.postDelayed({
+                if (!isSleeping && targetState.animationName == "Idle_B") {
+                    targetState.animationName = "Idle_A"
+                }
+            }, 3000)
         }
         scheduleNextSubAnimation(60000L) // Check again in 60s
     }
@@ -165,13 +177,15 @@ class IdleAnimationEngine(
     }
 
     private fun fallAsleep() {
-        if (isSleeping) return
-        isSleeping = true
+        if (isSleeping || isPreparingSleep) return
+        isPreparingSleep = true
         wakeIdleRunnable?.let { handler.removeCallbacks(it) }
         sleepIdleRunnable?.let { handler.removeCallbacks(it) }
 
         val enterSleepPose = {
-            if (isSleeping) {
+            if (isPreparingSleep) {
+                isPreparingSleep = false
+                isSleeping = true
                 targetState.activeProp = com.devenlucaz.doscom.character.PropType.NONE
                 targetState.bodyRotationY = 0f
                 targetState.bodyRotation = 0f
@@ -203,6 +217,7 @@ class IdleAnimationEngine(
     }
 
     fun wakeUp() {
+        isPreparingSleep = false
         if (!isSleeping) return
         isSleeping = false
         sleepIdleRunnable?.let { handler.removeCallbacks(it) }

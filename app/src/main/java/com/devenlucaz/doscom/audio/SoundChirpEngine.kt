@@ -5,9 +5,11 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.exp
@@ -31,10 +33,11 @@ object SoundChirpEngine {
     }
 
     const val SAMPLE_RATE = 22050
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile var chirpsEnabled: Boolean = false
     @Volatile var isSilentContext: Boolean = false
+    @Volatile private var lastPlayedMs: Long = 0L
 
     /**
      * Generates normalized PCM 16-bit samples for one tiny chirp. Pure JVM math — unit-testable.
@@ -78,12 +81,27 @@ object SoundChirpEngine {
         if (!chirpsEnabled || isSilentContext) return
         val audioMgr = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (audioMgr != null && audioMgr.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastPlayedMs < 85L) return
+        lastPlayedMs = now
 
         scope.launch {
-            runCatching {
+            var track: AudioTrack? = null
+            try {
                 val samples = synthesizeSamples(chirp)
-                val byteCount = samples.size * 2
-                val track = AudioTrack.Builder()
+                val rawBytes = samples.size * 2
+                val minBuf = AudioTrack.getMinBufferSize(
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT
+                ).coerceAtLeast(rawBytes)
+                val paddedSamples = if (minBuf > rawBytes) {
+                    samples.copyOf((minBuf + 1) / 2)
+                } else {
+                    samples
+                }
+                val bufferBytes = paddedSamples.size * 2
+                track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -98,14 +116,16 @@ object SoundChirpEngine {
                             .build()
                     )
                     .setTransferMode(AudioTrack.MODE_STATIC)
-                    .setBufferSizeInBytes(byteCount)
+                    .setBufferSizeInBytes(bufferBytes)
                     .build()
-                track.write(samples, 0, samples.size)
+                track.write(paddedSamples, 0, paddedSamples.size)
                 track.play()
-                val sleepMs = (samples.size * 1000L / SAMPLE_RATE) + 40L
-                Thread.sleep(sleepMs)
-                track.stop()
-                track.release()
+                val sleepMs = (samples.size * 1000L / SAMPLE_RATE) + 45L
+                delay(sleepMs)
+            } catch (_: Exception) {
+            } finally {
+                runCatching { track?.stop() }
+                runCatching { track?.release() }
             }
         }
     }

@@ -48,6 +48,7 @@
         let savedEyeHex = '#00FFFF';
         let savedGlow = 1.0;
         let savedTimeScale = 1.0;
+        let savedYawDeg = 0;
         let pendingAnim = null;
         let activeFinishListener = null;
         let animRequestToken = 0;
@@ -86,12 +87,20 @@
             }
         }
 
+        function syncCameraOrbit(animName, rotationYDeg) {
+            const isLying = animName === 'Lie_Idle' || animName === 'Lie_Down';
+            const orbitYaw = (isLying && Math.abs(rotationYDeg) < 1) ? -52 : -rotationYDeg;
+            const orbitPitch = isLying ? 76 : 90;
+            viewer.cameraOrbit = `${orbitYaw}deg ${orbitPitch}deg auto`;
+        }
+
         async function applyAnimationNow(animName, playOnce) {
             const token = ++animRequestToken;
             clearFinishListener();
             viewer.setAttribute('autoplay', '');
             if (viewer.animationName !== animName) {
                 viewer.animationName = animName;
+                syncCameraOrbit(animName, savedYawDeg);
                 if (viewer.updateComplete) {
                     await viewer.updateComplete;
                     if (token !== animRequestToken) return;
@@ -136,11 +145,9 @@
 
         window.updateTransforms = function(scaleX, scaleY, rotationDeg, rotationYDeg, offsetYPx, timeScale, glow) {
             const yOffset = offsetYPx || 0;
-            const isLying = viewer.animationName === 'Lie_Idle' || viewer.animationName === 'Lie_Down';
-            const orbitYaw = (isLying && Math.abs(rotationYDeg) < 1) ? -52 : -rotationYDeg;
-            const orbitPitch = isLying ? 76 : 90;
+            savedYawDeg = rotationYDeg || 0;
             viewer.style.transform = `translateY(${yOffset}px) scale(${scaleX}, ${scaleY}) rotateZ(${rotationDeg}deg)`;
-            viewer.cameraOrbit = `${orbitYaw}deg ${orbitPitch}deg auto`;
+            syncCameraOrbit(viewer.animationName, savedYawDeg);
             if (typeof timeScale === 'number' && Math.abs(timeScale - savedTimeScale) > 0.01) {
                 savedTimeScale = timeScale;
                 if (viewer.model) viewer.timeScale = savedTimeScale;

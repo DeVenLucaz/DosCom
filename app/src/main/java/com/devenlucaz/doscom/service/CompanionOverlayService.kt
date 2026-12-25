@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -111,6 +112,7 @@ class CompanionOverlayService : Service() {
     private var clingReleaseRunnable: Runnable? = null
     private var pendingDiscoveryPocketRunnable: Runnable? = null
     private var pendingShowDiscovery: Discovery? = null
+    private var activeSpeechBubble: com.devenlucaz.doscom.ui.SpeechBubble? = null
 
     @Volatile private var currentGhostMode: Int = 0
     @Volatile private var userAnimSpeedMultiplier: Float = 1.0f
@@ -132,7 +134,7 @@ class CompanionOverlayService : Service() {
                             idleEngine.targetState.activeProp = PropType.BOOK
                         }
                         showSpeechBubble(nudge.message, layoutParams.x, layoutParams.y) {
-                            RoutineEngine.reinforceLastInteraction(this@CompanionOverlayService, 0.4f)
+                            EmotionalMemory.recordPositive(this@CompanionOverlayService, 0.1f)
                         }
                     }
                 }
@@ -173,16 +175,30 @@ class CompanionOverlayService : Service() {
         val screenWidth = ScreenMetrics.getScreenWidth(this)
         val screenHeight = ScreenMetrics.getScreenHeight(this)
         val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
-        val fallbackSizePx = (160 * resources.displayMetrics.density).toInt()
+        val bottomInset = ScreenMetrics.getBottomSystemInset(this)
+        val density = resources.displayMetrics.density
+        val fallbackSizePx = (160 * density).toInt()
         val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallbackSizePx
         val viewH = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else fallbackSizePx
         val edgeOffset = getHorizontalEdgeOffsetPx(viewW)
-        val floorY = screenHeight - viewH - statusBarHeight + getBottomVisualPadPx(viewH)
+        val floorY = max(0, screenHeight - viewH - statusBarHeight - bottomInset + getBottomVisualPadPx(viewH))
+        val minX = -edgeOffset
+        val maxX = max(minX + 1, screenWidth - viewW + edgeOffset)
+        val strideMargin = getVisualHeightPx(viewW) * 0.36f + 10f * density
+        val safeMinX = max(minX, (strideMargin - viewW * 0.5f).roundToInt())
+        val safeMaxX = max(safeMinX + 1, min(maxX, screenWidth - viewW - safeMinX))
         return WanderBounds(
-            minX = -edgeOffset,
-            maxX = max(-edgeOffset + 1, screenWidth - viewW + edgeOffset),
-            floorY = floorY
+            minX = minX,
+            maxX = maxX,
+            floorY = floorY,
+            safeMinX = safeMinX,
+            safeMaxX = safeMaxX
         )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        handler.post { clampOverlayToBounds() }
     }
 
     private fun clampOverlayToBounds() {
@@ -587,7 +603,7 @@ class CompanionOverlayService : Service() {
                     this@CompanionOverlayService,
                     this,
                     idleEngine,
-                    exploreBounds = bounds.minX to bounds.maxX
+                    exploreBounds = bounds.safeMinX to bounds.safeMaxX
                 ) { discovery ->
                     val mode = ModeManager.getMode(this@CompanionOverlayService)
                     if (mode != CompanionMode.ALIVE) {
@@ -645,7 +661,6 @@ class CompanionOverlayService : Service() {
                 idleEngine.targetState.animationName = "Cheering"
                 idleEngine.targetState.animationPlayOnce = true
                 EmotionalMemory.recordPositive(this@CompanionOverlayService, 0.3f)
-                RoutineEngine.reinforceLastInteraction(this@CompanionOverlayService, 1.0f)
                 scheduleResetToIdle(1800, scheduleNextWander = true)
             } else if (BirthdaySystem.isUserBirthday(this@CompanionOverlayService)) {
                 if (idleEngine.targetState.activeProp == PropType.GIFT_BOX) {
@@ -657,10 +672,10 @@ class CompanionOverlayService : Service() {
                         engine = idleEngine,
                         context = this@CompanionOverlayService,
                         wanderEngine = wanderEngine,
-                        exploreBounds = bounds.minX to bounds.maxX,
+                        exploreBounds = bounds.safeMinX to bounds.safeMaxX,
                         onDiscovery = { discovery ->
                             if (ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE) {
-                                showSpeechBubble("Found ${discovery.emoji} ${discovery.name}!", layoutParams.x, layoutParams.y)
+                                showDiscoveryShowAndTell(discovery)
                             }
                         },
                         onSleepRequested = { idleEngine.triggerBookNap() },
@@ -892,6 +907,7 @@ class CompanionOverlayService : Service() {
         try { touchCoordinator?.release(); touchCoordinator = null } catch (_: Exception) {}
         try { queryRouter?.clearPending(); queryRouter = null } catch (_: Exception) {}
         try { stopChaseMyFinger() } catch (_: Exception) {}
+        try { activeSpeechBubble?.dismissNow(); activeSpeechBubble = null } catch (_: Exception) {}
         try { overlayLifecycle.releaseAll(windowManager) } catch (_: Exception) {}
         try { serviceScope.cancel() } catch (e: Exception) { e.printStackTrace() }
         try {
@@ -951,6 +967,7 @@ class CompanionOverlayService : Service() {
 
     fun triggerShakeReaction() {
         if (!::overlayView.isInitialized || !::layoutParams.isInitialized) return
+        if (::idleEngine.isInitialized && idleEngine.isSleeping) return
         val screenWidth = ScreenMetrics.getScreenWidth(this)
         val viewW = if (overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
         val edgeOffset = getHorizontalEdgeOffsetPx(viewW)
@@ -1039,7 +1056,10 @@ class CompanionOverlayService : Service() {
         val pocket = Runnable {
             if (pendingShowDiscovery === discovery) {
                 pendingShowDiscovery = null
-                if (!idleEngine.isSleeping) idleEngine.targetState.activeProp = PropType.NONE
+                if (!idleEngine.isSleeping) {
+                    idleEngine.targetState.activeProp = PropType.NONE
+                    scheduleResetToIdle(350L, scheduleNextWander = true)
+                }
             }
         }
         pendingDiscoveryPocketRunnable = pocket
@@ -1066,9 +1086,10 @@ class CompanionOverlayService : Service() {
         val screenW = ScreenMetrics.getScreenWidth(this)
         val viewW = if (overlayView.width > 0) overlayView.width else (160 * density).toInt()
         val isLeft = (layoutParams.x + viewW / 2) < screenW / 2
-        val peekW = (34 * density).toInt()
-        val peekH = (64 * density).toInt()
-        val peekY = (layoutParams.y + viewW / 2 - peekH / 2).coerceIn((60 * density).toInt(), (ScreenMetrics.getScreenHeight(this) - peekH - (80 * density).toInt()))
+        val peekW = (48 * density).toInt()
+        val peekH = (80 * density).toInt()
+        val bottomInset = ScreenMetrics.getBottomSystemInset(this)
+        val peekY = (layoutParams.y + viewW / 2 - peekH / 2).coerceIn((60 * density).toInt(), max((60 * density).toInt(), ScreenMetrics.getScreenHeight(this) - bottomInset - peekH - (16 * density).toInt()))
 
         val peek = PeekABooOverlayView(this, isLeft, modeToAntennaColor(ModeManager.getMode(this)))
         val params = WindowManager.LayoutParams(
@@ -1285,6 +1306,10 @@ class CompanionOverlayService : Service() {
             layoutParams.x = state.x.roundToInt()
             layoutParams.y = state.y.roundToInt()
             idleEngine.targetState.bodyRotation = state.rotationDeg
+            if (state.squashFactor < 0.99f) {
+                idleEngine.targetState.squashY = state.squashFactor
+                idleEngine.targetState.scaleX = (1f / kotlin.math.sqrt(state.squashFactor)).coerceIn(0.85f, 1.30f)
+            }
             updateRobotLayout()
 
             syncAudioQuietFlag()
@@ -1341,6 +1366,7 @@ class CompanionOverlayService : Service() {
     }
 
     private fun onPhysicsLanding(landing: ShimejiPhysics.LandingType, wasHardBonk: Boolean) {
+        if (idleEngine.isSleeping) return
         when (landing) {
             ShimejiPhysics.LandingType.LEFT_WALL, ShimejiPhysics.LandingType.RIGHT_WALL -> {
                 isClingingToWallOrCeiling = true
@@ -1471,10 +1497,14 @@ class CompanionOverlayService : Service() {
         autoDismissMs: Long = 4000L,
         onClick: (() -> Unit)? = null
     ) {
+        activeSpeechBubble?.dismissNow()
         val speechBubble = com.devenlucaz.doscom.ui.SpeechBubble(this)
         speechBubble.setText(text)
         speechBubble.autoDismissMs = autoDismissMs
         speechBubble.onBubbleClick = onClick
+        speechBubble.onDismissed = {
+            if (activeSpeechBubble === speechBubble) activeSpeechBubble = null
+        }
 
         val bubbleFlags = if (onClick != null) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -1495,26 +1525,39 @@ class CompanionOverlayService : Service() {
         val density = resources.displayMetrics.density
         val screenHeight = ScreenMetrics.getScreenHeight(this)
         val screenWidth = ScreenMetrics.getScreenWidth(this)
+        val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
+        val bottomInset = ScreenMetrics.getBottomSystemInset(this)
         val fallbackSizePx = (160 * density).toInt()
         val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallbackSizePx
         val visualCenterX = dosComX + viewW / 2
         val visualCenterY = dosComY + viewW / 2
         val visualHalfH = (getVisualHeightPx(viewW) * 0.5f).toInt()
-        val estBubbleWidthPx = (228 * density).toInt()
-        val estBubbleHeightPx = (72 * density).toInt()
 
-        params.x = max((8 * density).toInt(), min(visualCenterX - estBubbleWidthPx / 2, screenWidth - estBubbleWidthPx - (8 * density).toInt()))
-        val isAbove = visualCenterY > screenHeight / 2
+        val isAbove = visualCenterY > (screenHeight - bottomInset) / 2
         speechBubble.setDirection(isAbove)
+        speechBubble.measure(
+            View.MeasureSpec.makeMeasureSpec((232 * density).toInt(), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec((screenHeight * 0.45f).toInt(), View.MeasureSpec.AT_MOST)
+        )
+        val measuredW = speechBubble.measuredWidth.coerceAtLeast((88 * density).toInt())
+        val measuredH = speechBubble.measuredHeight.coerceAtLeast((44 * density).toInt())
 
-        if (isAbove) {
-            params.y = max(0, visualCenterY - visualHalfH - estBubbleHeightPx)
+        val minX = (8 * density).toInt()
+        val maxX = max(minX, screenWidth - measuredW - minX)
+        params.x = (visualCenterX - measuredW / 2).coerceIn(minX, maxX)
+
+        val minY = statusBarHeight + (4 * density).toInt()
+        val maxY = max(minY, screenHeight - bottomInset - measuredH - (4 * density).toInt())
+        val rawY = if (isAbove) {
+            visualCenterY - visualHalfH - measuredH - (4 * density).toInt()
         } else {
-            params.y = max(0, visualCenterY + visualHalfH + (6 * density).toInt())
+            visualCenterY + visualHalfH + (6 * density).toInt()
         }
+        params.y = rawY.coerceIn(minY, maxY)
 
         try {
             windowManager.addView(speechBubble, params)
+            activeSpeechBubble = speechBubble
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -1558,20 +1601,25 @@ class CompanionOverlayService : Service() {
                 idleEngine.interact()
                 
                 handler.postDelayed({
-                    idleEngine.targetState.mouthExpression = 0
-                    idleEngine.targetState.leftArmAngle = 0f
-                    idleEngine.targetState.bodyOffsetY = 0f
-                }, 2000)
+                    if (!idleEngine.isSleeping) {
+                        idleEngine.targetState.animationName = "Idle_A"
+                        idleEngine.targetState.antennaGlow = 1f
+                        idleEngine.targetState.bodyOffsetY = 0f
+                    }
+                }, 800)
             },
             onVoiceStart = {
                 idleEngine.interact()
-                idleEngine.targetState.mouthExpression = 1 // LISTEN
+                idleEngine.targetState.antennaGlow = 1.65f
+                idleEngine.targetState.animationName = "Idle_B"
+                idleEngine.targetState.animationPlayOnce = false
             },
             onVoiceError = {
-                showSpeechBubble("Couldn't hear that, try typing?", layoutParams.x, layoutParams.y)
+                showSpeechBubble("Couldn't hear that, try typing or grant Mic permission!", layoutParams.x, layoutParams.y)
                 idleEngine.interact()
-                idleEngine.targetState.mouthExpression = 0
-                idleEngine.targetState.leftArmAngle = 0f
+                idleEngine.targetState.antennaGlow = 1f
+                idleEngine.targetState.animationName = "Idle_A"
+                idleEngine.targetState.animationPlayOnce = false
                 idleEngine.targetState.bodyOffsetY = 0f
             }
         )
@@ -1654,10 +1702,10 @@ class CompanionOverlayService : Service() {
                     engine = idleEngine,
                     context = this,
                     wanderEngine = wanderEngine,
-                    exploreBounds = bounds.minX to bounds.maxX,
+                    exploreBounds = bounds.safeMinX to bounds.safeMaxX,
                     onDiscovery = { d ->
                         if (ModeManager.getMode(this) != CompanionMode.ALIVE) {
-                            showSpeechBubble("Found ${d.emoji} ${d.name}!", layoutParams.x, layoutParams.y)
+                            showDiscoveryShowAndTell(d)
                         }
                     },
                     onSleepRequested = { idleEngine.triggerBookNap() },
@@ -1733,6 +1781,9 @@ class CompanionOverlayService : Service() {
                     VernuxResponseFormatter.formatReply("Active in $appLabel ✓", "Yay! Back to playful mode in $appLabel!", style, "✨"),
                     layoutParams.x, layoutParams.y
                 )
+            }
+            "creature_treasures" -> {
+                showSpeechBubble(com.devenlucaz.doscom.systems.DiscoverySystem.formatCollectionSummary(), layoutParams.x, layoutParams.y, autoDismissMs = 7000L)
             }
             "creature_help" -> {
                 showSpeechBubble(
@@ -1829,6 +1880,15 @@ class CompanionOverlayService : Service() {
             "tool_copy_otp", "tool_copy_screen" -> {
                 serviceScope.launch {
                     val text = VernuxActionExecutor.extractVisibleText(screenshot, DosComAccessibilityService.instance)
+                    val postCheckCtx = queryRouter?.buildActionContext(visibleOverride = text)
+                        ?: ActionContext(visibleTextSnippet = text)
+                    val postSafety = ActionSafetyShield.evaluate(pattern, postCheckCtx)
+                    if (!postSafety.allowed) {
+                        withContext(Dispatchers.Main) {
+                            showSpeechBubble(VernuxResponseFormatter.formatBlocked(postSafety, style), layoutParams.x, layoutParams.y, autoDismissMs = 6500L)
+                        }
+                        return@launch
+                    }
                     val toCopy = if (pattern.id == "tool_copy_otp") VernuxActionExecutor.extractOtpFromText(text) else text
                     val ok = !toCopy.isNullOrBlank() && VernuxActionExecutor.copyToClipboard(this@CompanionOverlayService, "DosCom", toCopy)
                     val msg = when {

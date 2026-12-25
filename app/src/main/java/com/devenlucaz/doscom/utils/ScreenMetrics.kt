@@ -49,4 +49,21 @@ object ScreenMetrics {
         }
         return result
     }
+
+    /**
+     * Returns actual bottom navigation / cutout inset so DosCom stays cleanly above
+     * both 3-button and gesture navigation bars on Android 11+.
+     */
+    fun getBottomSystemInset(context: Context): Int {
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return runCatching {
+                val insets = windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.displayCutout()
+                )
+                insets.bottom
+            }.getOrElse { getNavigationBarHeight(context) }
+        }
+        return getNavigationBarHeight(context)
+    }
 }

@@ -80,4 +80,18 @@ class ActionSafetyShieldTest {
         assertTrue(ActionSafetyShield.isProtectedApp("com.sbi.lotusintouch", "YONO SBI"))
         assertTrue(ActionSafetyShield.isProtectedApp("com.dreamplug.androidapp", "CRED"))
     }
+
+    @Test
+    fun blocksSensitiveCopyFromOcrSnippetEvenWithoutUsageAccessPackage() {
+        val gpayOcr = ActionContext(foregroundPackage = "", visibleTextSnippet = "GPay · Enter UPI PIN to check bank balance")
+        val copyOtpDecision = ActionSafetyShield.evaluate(copyOtp, gpayOcr)
+        assertFalse(copyOtpDecision.allowed)
+        assertEquals(SafetyTier.HARD_BLOCKED, copyOtpDecision.tier)
+
+        val phonePeOcr = ActionContext(foregroundPackage = "", visibleTextSnippet = "PhonePe · Link Bank Account · Net Banking")
+        val copyScreen = DosComIntentCatalog.findById("tool_copy_screen")!!
+        val phonePeDecision = ActionSafetyShield.evaluate(copyScreen, phonePeOcr)
+        assertFalse(phonePeDecision.allowed)
+        assertEquals(SafetyTier.RED_PROTECTED, phonePeDecision.tier)
+    }
 }

@@ -438,6 +438,20 @@
                     android:layout_marginBottom="8dp"/>
 
                 <Button
+                    android:id="@+id/btnGrantNotificationAccess"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Enable Notification Peeks"
+                    android:layout_marginBottom="8dp"/>
+
+                <Button
+                    android:id="@+id/btnBatteryOptimization"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Battery Optimization (Keep Alive)"
+                    android:layout_marginBottom="8dp"/>
+
+                <Button
                     android:id="@+id/btnOpenAppInfo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

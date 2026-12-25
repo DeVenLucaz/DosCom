@@ -12,7 +12,9 @@ import kotlin.random.Random
 data class WanderBounds(
     val minX: Int,
     val maxX: Int,
-    val floorY: Int
+    val floorY: Int,
+    val safeMinX: Int = minX,
+    val safeMaxX: Int = maxX
 )
 
 class WanderEngine(
@@ -123,8 +125,10 @@ class WanderEngine(
     private fun pickDestination() {
         if (isSleepingCheck()) return
         val bounds = getBounds()
-        val safeMaxX = max(bounds.minX + 1, bounds.maxX)
-        val destX = Random.nextInt(bounds.minX, safeMaxX)
+        // Keep spontaneous walking/running destinations comfortably inside visible safe bounds
+        val safeMin = bounds.safeMinX
+        val safeMax = max(safeMin + 1, bounds.safeMaxX)
+        val destX = Random.nextInt(safeMin, safeMax)
         val destY = bounds.floorY
 
         val anim: String
@@ -271,13 +275,20 @@ class WanderEngine(
 
             MovePhase.FLOOR_WALK -> {
                 val dx = finalDestX - posX
-                if (abs(dx) <= stepPx) {
+                val decelWindowPx = 18f * density
+                val decelScale = if (abs(dx) < decelWindowPx) {
+                    (abs(dx) / decelWindowPx).coerceIn(0.35f, 1f)
+                } else {
+                    1f
+                }
+                val walkStepPx = (stepPx * decelScale).coerceAtLeast(0.5f)
+                if (abs(dx) <= walkStepPx) {
                     posX = finalDestX.toFloat()
                     posY = finalDestY.toFloat()
                     setPos(finalDestX, finalDestY)
                     finishNavigation()
                 } else {
-                    posX += sign(dx) * stepPx
+                    posX += sign(dx) * walkStepPx
                     // Strictly keep Y pinned while walking horizontally along bottom/floor!
                     setPos(posX.roundToInt(), finalDestY)
                     if (lastFootstepX.isNaN() || abs(posX - lastFootstepX) >= 26f * density) {

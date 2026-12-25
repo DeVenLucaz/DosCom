@@ -73,42 +73,36 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 
 > **Goal:** Fix every visual/movement rough edge *first* so DosCom feels genuinely polished and alive on-device before handing fuller decision control over to its brain.
 
-### Phase 8 (`v4.0.2`): Critical Bug Fixes & Core Visual Polish *(Priority — Do First)*
-- [ ] **Fix "Sleeping While Standing" & 2D Wake-Up Bug:**
-  - `IdleAnimationEngine.fallAsleep()`: delay `isSleeping = true` / `Zzz` particles until `onBeforeSleep` actually arrives at the floor and enters `Lie_Down` (no floating `Zzz` while climbing/standing).
-  - `TimeReactionEngine.kt`: guard `triggerPhotobomb()` and `checkBirthdays()` with `if (engine.isSleeping) return`.
-  - `CompanionOverlayService.kt`: guard `onPhysicsLanding()` and `triggerShakeReaction()` with `if (idleEngine.isSleeping) return` so drops/shakes never reset him upright while `Zzz` stays on.
-  - `CompanionRenderer.kt`: `animName.startsWith("Lie_")` currently maps `Lie_StandUp` to sleeping `row 9` in 2D — give `Lie_StandUp` its own rising frame / transition instead of staying flat for `2.4s`.
-  - `companion.html` (3D `AWARE`): sync `isLying` camera orbit cleanly *after* `viewer.animationName` updates to `Lie_Down` so the camera never snaps awkwardly mid-transition.
-- [ ] **Fix Movement, Nav-Bar Overlap & Screen-Edge Clipping ("Trying to Run Off-Screen"):**
-  - Give `WanderEngine.pickDestination()` safe inner horizontal padding (keep stride nose, arms & feet completely inside screen bounds instead of running straight into `-edgeOffset` / `screenWidth - viewW + edgeOffset`).
-  - Only allow tight bezel hugging when intentionally resting/tucked or clinging to a wall — not during `Walking_A` / `Running_A`.
-  - `ScreenMetrics.kt` / `getWanderBounds()`: subtract `navigationBarHeight` (3-button nav bars on Android 11+ currently let DosCom sink behind the nav bar).
-  - Handle `onConfigurationChanged` in `CompanionOverlayService.kt` so rotating between portrait and landscape re-clamps DosCom on-screen immediately.
-  - Recalibrate `Walking_A` / `Running_A` speed (`dp/sec`) with gentle deceleration before stopping so feet match `body_r02..r05` stride cadence.
+### Phase 8 (`v4.0.2`): Critical Bug Fixes & Core Visual Polish *(Priority — Code Fixes Done, Prop Art Rebuild Remaining)*
+- [x] **Fix "Sleeping While Standing" & 2D Wake-Up Bug:**
+  - `IdleAnimationEngine.fallAsleep()`: delays `isSleeping = true` / `Zzz` particles (`isPreparingSleep` guard) until `onBeforeSleep` actually arrives at the floor and enters `Lie_Down`.
+  - `TimeReactionEngine.kt`: guards `triggerPhotobomb()` and `checkBirthdays()` with `if (engine.isSleeping) return`.
+  - `CompanionOverlayService.kt`: guards `onPhysicsLanding()` and `triggerShakeReaction()` with `if (idleEngine.isSleeping) return`.
+  - `CompanionRenderer.kt`: maps `Lie_StandUp` to rising `row 8` instead of sleeping `row 9`.
+  - `companion.html` (3D `AWARE`): syncs `isLying` camera orbit immediately when `viewer.animationName` updates.
+- [x] **Fix Movement, Nav-Bar Overlap & Screen-Edge Clipping ("Trying to Run Off-Screen"):**
+  - `WanderBounds` `safeMinX` / `safeMaxX` keep spontaneous walking & running inside safe visible horizontal bounds (bezel hug reserved for resting snaps).
+  - `ScreenMetrics.getBottomSystemInset()` subtracts gesture & 3-button navigation bar height from `floorY` and drag floor.
+  - `CompanionOverlayService.onConfigurationChanged()` re-clamps DosCom on orientation changes, and `WanderEngine` decelerates gently over the final `18dp`.
 - [ ] **Recreate All Toys, Accessories & Discoveries for the New Astro-ink-drop Model:**
   - Replace the legacy flat vector `toy_props_sheet.webp` (originally made for the old model) with a **brand-new cohesive prop & accessory atlas** matching the *overall* 3D glossy sculpted toy/buddy theme (proportions, smooth shading, polished finish) — **NOT DosCom's dark-navy color** — using **distinct, contrasting colors** (warm reds, amber/gold, teals, crisp whites, coral, emerald, wood tones, etc. with subtle dark outlines) so every prop reads instantly against both DosCom's dark-navy body and light/dark app backgrounds (fixing old invisible items like pale fossil bone & bug legs).
   - Give **every single `PropType` its own unique artwork** (zero shared/duplicate slots): `FISHING_ROD`, `TREASURE_MAP`, `MAGNIFYING_GLASS`, `CARDBOARD_SWORD`, `BINOCULARS`, `BOOK`, `BOOMBOX`, `ABACUS`, `TINY_CAKE`, `GIFT_BOX`, `PARTY_HAT`, `PILOT_HAT`, `SUNGLASSES`, `DETECTIVE_HAT`, `PIRATE_HAT`, `OVERSIZED_GLASSES`, `PARTY_HORN`, `TINY_PHONE`, `UMBRELLA`, `FLASHLIGHT`, plus all 6 `DISCOVERY_*` items (`26` unique props total!).
   - Replace the single hardcoded offset (`cx ± 0.28f * dim * scale, cy - 0.02f`) in `CompanionRenderer.drawActiveProp()` with a **per-prop Grip Table** (`anchorX`, `anchorY`, `rotationDeg`, `scaleMult`, `flipWithFacing`, `drawBehindBody`, `handSocketByRow`) calibrated directly against the new model's hands, eyes, head, and feet.
   - Horizontally flip directional props (`FISHING_ROD`, `CARDBOARD_SWORD`, `MAGNIFYING_GLASS`, `FLASHLIGHT`, `UMBRELLA`) when facing left; seat `BOOMBOX` on the floor beside feet, `PILOT_HAT` / `SUNGLASSES` / `OVERSIZED_GLASSES` properly **over the eyes**, hats on the teardrop crown, and discovery show-and-tell directly in front of chest.
-- [ ] **Replace Scary Peek-a-Boo Oval:**
-  - Remove the generic dark oval + floating single eye in `PeekABooOverlayView.kt`.
-  - Render the **actual cropped DosCom sprite/head** (matching active antenna color & real shape) peeking shyly from behind the left/right screen bezel, blinking gently until tapped, then hopping cleanly out onto the floor.
+- [x] **Replace Scary Peek-a-Boo Oval & Fix Shimeji Bounce/Cling Rendering:**
+  - Replaced the generic dark oval + floating single eye in `PeekABooOverlayView.kt` with the actual cropped waving DosCom sprite (`body_r06` + mode-tinted `eyes_r06`) peeking shyly from the bezel.
+  - Wired real `squashFactor` bounce squash/stretch into `AnimationState`, `IdleAnimationEngine`, and 2D/3D `CompanionRenderer`; hid upside-down ceiling/wall-cling floor shadows and mapped 3D `Climb_Ladder` wall-cling to `Interact`.
 
 ### Phase 9 (`v4.0.3`): Stability, UX, Bubble & 2D/3D Parity Audit
-- [ ] **Single Active `SpeechBubble` Queue / Replace:** Track the active `SpeechBubble` in `OverlayLifecycle` and dismiss it cleanly before showing a new one so rapid events never stack unreadable overlapping bubbles.
-- [ ] **`ReactionBox` Positioning & Lifecycle:** Anchor `ReactionBox` near DosCom (compact floating pill instead of full-width `MATCH_PARENT`), clamp away from status/nav bars, and cancel its handler/view in `onDetachedFromWindow()`.
-- [ ] **`RepeatDetector` False-Trigger & Memory Leak Fix:** Stop firing on noisy `typeWindowContentChanged` scroll/typing events (filter to real repeated clicks/state changes) and cap/prune `eventCounts` & `cooldowns` maps.
-- [ ] **`VoiceInputService` Safety Fix:** Check `RECORD_AUDIO` permission before starting (show clear message if denied), destroy `SpeechRecognizer` on `catch` errors, and cancel active listening when `ChatInputOverlay` is dismissed.
+- [x] **Single Active `SpeechBubble` Replace & Tall-Bubble Measurement:** Dismisses active `SpeechBubble` before showing a new one and measures height dynamically so multi-line bubbles never overlap DosCom.
+- [x] **`ReactionBox` Positioning & Lifecycle:** Anchored compact pill near DosCom, clamped away from status/nav bars, with detach handler cleanup.
+- [x] **`RepeatDetector` False-Trigger & Memory Leak Fix:** Filtered accessibility events to real clicks/selections and pruned/capped `eventCounts` & `cooldowns` maps.
+- [x] **`VoiceInputService` Safety Fix:** Checks `RECORD_AUDIO` permission before starting, cleans up on `catch`, and cancels active listening on chat dismiss.
 - [ ] **Main-Thread ANR Guard & Single State Cache:** Remove cold-start `runBlocking(Dispatchers.IO)` calls from `ModeManager`, `BirthdaySystem`, and `EmotionalMemory` where called on Main thread; unify `TouchModeManager` vs `settingsRepo.ghostMode` cache.
-- [ ] **Onboarding Speed & Cleanup:** Switch `OnboardingActivity` Step 1 from heavy 3D WebView (`MODEL_3D`) to instant `SPRITE_2D` (zero blank flash on budget phones); delete dead `ClimbEngine.startClimb()`, `CoordinateMapper.kt`, and orphaned `SettingsRepository.EMOTION_MEMORY` key.
-- [ ] **Expose Hidden / Unwired Existing Features *(From Full Audit)*:**
-  - **Add Notification Access Button (`DosComNotificationListener`):** Service + curious peek tilts are already built, **but there is zero UI button** to open `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS` in `MainActivity`, `SettingsActivity`, or `OnboardingActivity` — so notification peeks never activate unless found manually in Android Settings!
-  - **Add Battery / Auto-Launch Settings Shortcut:** Expose `BatteryOptimizationHelper` in `SettingsActivity` for users who skipped Step 7 (especially ColorOS / OnePlus).
-  - **Allow Re-enabling Screen Vision (`MediaProjection`):** Keep the Screen Vision button clickable/refreshable when Android 14 invalidates a one-shot capture instead of locking `isEnabled = !hasCapture`.
-  - **Hook Voice-Listen Visual Feedback:** `ChatInputOverlay` sets `mouthExpression = 1` / `leftArmAngle = 0f` when listening, but `CompanionRenderer` ignores 11 of 13 legacy `AnimationState` fields — switch voice-listen cue to a visible animation/glow (`antennaGlow` pulse / `"Idle_B"` curious tilt) and remove dead unused fields.
-  - **Wire Show-and-Tell + Unused Props:** Call `showDiscoveryShowAndTell()` on manual Vernux `"go exploring"` and birthday gift-box discoveries (currently plain `showSpeechBubble`); equip `PropType.FLASHLIGHT` on `"torch on"` and clean up or wire the other 7 unused `PropType` entries (`SUNGLASSES`, `DETECTIVE_HAT`, `PIRATE_HAT`, `OVERSIZED_GLASSES`, `PARTY_HORN`, `TINY_PHONE`, `UMBRELLA`).
-  - **Fix Shadowed Queries & Stale Timers:** Add a Vernux `creature_treasures` intent so `"show me treasures"` doesn't get hijacked by `screen_find`; re-run `TimeReactionEngine.checkTime()` periodically instead of once at `onCreate()`; warn clearly in Settings that banking-app shield works best with Usage Access / Accessibility active; remove or implement dead `AppCategory.NEW_INSTALL` and empty `ACTION_BATTERY_CHANGED` stub.
+- [x] **Onboarding Step 1 Speed & Cleanup *(Code Dead-Field Cleanup Remaining)*:** Switched `OnboardingActivity` Step 1 from `MODEL_3D` to instant `SPRITE_2D` (`[ ]` still left: delete dead `ClimbEngine.startClimb()`, `CoordinateMapper.kt`, `SettingsRepository.EMOTION_MEMORY`, unused `AnimationState` fields).
+- [x] **Expose Hidden / Unwired Existing Features & Fix `find` / Safety Gaps:**
+  - Exposed **Notification Peeks** (`DosComNotificationListener`) and **Battery Keep-Alive** (`BatteryOptimizationHelper`) buttons in `SettingsActivity`; kept **Screen Vision** clickable/refreshable on Android 14+.
+  - Wired voice-listen feedback (`"Idle_B"` + glow pulse), fixed the `1.85s` `DiscoverySystem` Show-and-Tell race + manual explore/birthday Show-and-Tell, added `creature_treasures`, enabled `screen_find` in `AWAKE`, ranked OCR/Accessibility matches by full score, closed the `AWAKE` OCR `ActionSafetyShield` blind spot, fixed `SoundChirpEngine` `AudioTrack` thread/buffer handling, and added periodic `TimeReactionEngine.checkTime()`. (`[ ]` Still left for Prop Rebuild: equipping unique 26-prop `FLASHLIGHT` + other new props and removing dead `NEW_INSTALL` / empty `ACTION_BATTERY_CHANGED` stub.)
 - [ ] **2D / 3D Parity & Real-Device QA:** Audit `Walk`, `Run`, `Jump` (`body_r10` airborne pose polish + floor shadow scaling), `Sit`, `Lie_Down`, `Climb_Ladder`, `Sword`, `Fishing`, `Digging`, `Hammering`, and `Sneaking` side-by-side in 2D vs `AWARE` 3D; test `"find X"` across real apps + Android 14+ `MediaProjection` re-prompt flow + `ToyBox` show-and-tell alignment.
 - [ ] *(Reserved for additional items from user on-device testing)*
 
