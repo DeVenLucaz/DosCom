@@ -1,0 +1,46 @@
+name: Build Smart Meaning Pack
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-pack:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install LiteRT and NumPy
+        run: python -m pip install --upgrade pip && pip install ai-edge-litert numpy
+
+      - name: Build and Evaluate Meaning Pack
+        run: python scripts/build_meaning_pack.py
+
+      - name: Upload Pack Metadata Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-meaning-pack-meta
+          path: |
+            pack_meta.json
+            pack_out/anchors.json
+
+      - name: Publish Meaning Pack Release Asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view meaning-pack-v1 >/dev/null 2>&1; then
+            gh release upload meaning-pack-v1 smart-meaning-pack-v1.zip --clobber
+          else
+            gh release create meaning-pack-v1 smart-meaning-pack-v1.zip \
+              --title "DosCom Smart Meaning Pack v1" \
+              --notes "Unbundled INT8 quantized all-MiniLM-L6-v2 sentence encoder + 34-intent anchor embeddings for DosCom Phase 11 (optional download from Settings)."
+          fi
