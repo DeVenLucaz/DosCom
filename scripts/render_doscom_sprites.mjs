@@ -30,32 +30,32 @@ const ROW_SPECS = [
   { row: 5,  clip: 'Running_A',            yaw: -90, pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
   { row: 6,  clip: 'Waving',               yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
   { row: 7,  clip: 'Cheering',             yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
-  { row: 8,  clip: 'Sit_Floor_Idle',       yaw: -16, pitch: 90, targetY: 0.72, radius: 5.05, cols: 4, rows: 4 },
-  { row: 9,  clip: 'Lie_Idle',             yaw: -52, pitch: 76, targetY: 0.42, radius: 4.95, cols: 4, rows: 3 },
+  { row: 8,  clip: 'Sit_Floor_Idle',       yaw: -16, pitch: 90, targetY: 0.96, radius: 5.05, cols: 4, rows: 4 },
+  { row: 9,  clip: 'Lie_Idle',             yaw: -52, pitch: 76, targetY: 0.65, radius: 4.95, cols: 4, rows: 3 },
   { row: 10, clip: 'Jump_Idle',            yaw: 0,   pitch: 90, targetY: 1.08, radius: 5.05, cols: 4, rows: 4 },
   { row: 11, clip: 'Dodge_Backward',       yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
   { row: 12, clip: 'Working_A',            yaw: -20, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
-  { row: 13, clip: 'Push_Ups',             yaw: -45, pitch: 86, targetY: 0.55, radius: 5.05, cols: 4, rows: 4 },
+  { row: 13, clip: 'Push_Ups',             yaw: -45, pitch: 86, targetY: 0.72, radius: 5.05, cols: 4, rows: 4 },
   { row: 14, clip: 'Interact',             yaw: 70,  pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
   { row: 15, clip: 'Interact',             yaw: -70, pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
   { row: 16, clip: 'Melee_1H_Attack_Chop', yaw: -15, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
   { row: 17, clip: 'Fishing_Idle',         yaw: -30, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
-  { row: 18, clip: 'Sneaking',             yaw: 90,  pitch: 90, targetY: 0.94, radius: 5.05, cols: 6, rows: 4 },
-  { row: 19, clip: 'Sneaking',             yaw: -90, pitch: 90, targetY: 0.94, radius: 5.05, cols: 6, rows: 4 },
+  { row: 18, clip: 'Sneaking',             yaw: 90,  pitch: 90, targetY: 0.96, radius: 5.05, cols: 6, rows: 4 },
+  { row: 19, clip: 'Sneaking',             yaw: -90, pitch: 90, targetY: 0.96, radius: 5.05, cols: 6, rows: 4 },
   // r20..r32: missing Shimeji/companion rows from Phase 13 roadmap
-  { row: 20, clip: 'Sit_Chair_Idle',       yaw: -12, pitch: 90, targetY: 0.78, radius: 5.05, cols: 4, rows: 4 },
-  { row: 21, clip: 'Lie_Down',             yaw: -45, pitch: 80, targetY: 0.65, radius: 5.00, cols: 4, rows: 4 },
-  { row: 22, clip: 'Lie_StandUp',          yaw: -40, pitch: 82, targetY: 0.72, radius: 5.00, cols: 4, rows: 4 },
+  { row: 20, clip: 'Sit_Chair_Idle',       yaw: -12, pitch: 90, targetY: 1.04, radius: 5.05, cols: 4, rows: 4 },
+  { row: 21, clip: 'Lie_Down',             yaw: -45, pitch: 80, targetY: 0.78, radius: 5.00, cols: 4, rows: 4 },
+  { row: 22, clip: 'Lie_StandUp',          yaw: -40, pitch: 82, targetY: 0.84, radius: 5.00, cols: 4, rows: 4 },
   { row: 23, clip: 'Jump_Start',           yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 3 },
-  { row: 24, clip: 'Jump_Land',            yaw: 0,   pitch: 90, targetY: 0.96, radius: 5.05, cols: 4, rows: 3 },
-  { row: 25, clip: 'Crawling',             yaw: 90,  pitch: 90, targetY: 0.55, radius: 5.05, cols: 6, rows: 4 },
-  { row: 26, clip: 'Crawling',             yaw: -90, pitch: 90, targetY: 0.55, radius: 5.05, cols: 6, rows: 4 },
+  { row: 24, clip: 'Jump_Land',            yaw: 0,   pitch: 90, targetY: 0.98, radius: 5.05, cols: 4, rows: 3 },
+  { row: 25, clip: 'Crawling',             yaw: 90,  pitch: 90, targetY: 0.72, radius: 5.05, cols: 6, rows: 4 },
+  { row: 26, clip: 'Crawling',             yaw: -90, pitch: 90, targetY: 0.72, radius: 5.05, cols: 6, rows: 4 },
   { row: 27, clip: 'Fishing_Cast',         yaw: -28, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
   { row: 28, clip: 'Fishing_Reeling',      yaw: -28, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
   { row: 29, clip: 'Fishing_Catch',        yaw: -20, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
-  { row: 30, clip: 'Sit_Chair_Down',       yaw: -12, pitch: 90, targetY: 0.85, radius: 5.05, cols: 4, rows: 3 },
-  { row: 31, clip: 'Sit_Floor_Down',       yaw: -16, pitch: 90, targetY: 0.84, radius: 5.05, cols: 4, rows: 3 },
-  { row: 32, clip: 'Sit_Floor_StandUp',    yaw: -16, pitch: 90, targetY: 0.84, radius: 5.05, cols: 4, rows: 3 },
+  { row: 30, clip: 'Sit_Chair_Down',       yaw: -12, pitch: 90, targetY: 1.02, radius: 5.05, cols: 4, rows: 3 },
+  { row: 31, clip: 'Sit_Floor_Down',       yaw: -16, pitch: 90, targetY: 0.98, radius: 5.05, cols: 4, rows: 3 },
+  { row: 32, clip: 'Sit_Floor_StandUp',    yaw: -16, pitch: 90, targetY: 0.98, radius: 5.05, cols: 4, rows: 3 },
 ];
 
 function buildServerHtml() {
@@ -86,18 +86,22 @@ renderer.setSize(${RENDER_SIZE}, ${RENDER_SIZE}, false);
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.05;
 renderer.setClearColor(0x000000, 0);
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
 
-const keyLight = new THREE.DirectionalLight(0xeef6ff, 1.35);
-keyLight.position.set(2.2, 4.2, 4.5);
+// Soft cosmic satin lighting without harsh chrome glare streaks
+const hemiLight = new THREE.HemisphereLight(0x5b94ff, 0x0b1733, 0.85);
+scene.add(hemiLight);
+const keyLight = new THREE.DirectionalLight(0xcfe4ff, 0.55);
+keyLight.position.set(-1.8, 3.6, 4.5);
 scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x88ccff, 0.65);
-rimLight.position.set(-3.0, 2.5, -3.5);
+const rimLight = new THREE.DirectionalLight(0x74b9ff, 0.35);
+rimLight.position.set(2.5, 2.0, -3.5);
 scene.add(rimLight);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
@@ -111,8 +115,13 @@ let bodyMesh = null;
 let faceMesh = null;
 let origBodyMat = null;
 let origFaceMat = null;
+const byCleanName = new Map();
 
 model.traverse((obj) => {
+  if (obj.name) {
+    byCleanName.set(obj.name, obj);
+    byCleanName.set(obj.name.replace(/\./g, ''), obj);
+  }
   if (obj.isMesh) {
     obj.frustumCulled = false;
     const n = (obj.name || '').toLowerCase();
@@ -123,6 +132,12 @@ model.traverse((obj) => {
     } else if (n.includes('body') || mName.includes('skin')) {
       bodyMesh = obj;
       origBodyMat = obj.material;
+      // Soften metallic clearcoat glare while boosting deep cosmic blue richness
+      if (obj.material && obj.material.isMeshStandardMaterial) {
+        obj.material.roughness = Math.max(0.36, obj.material.roughness);
+        obj.material.metalness = Math.min(0.08, obj.material.metalness);
+        obj.material.emissiveIntensity = Math.max(0.82, obj.material.emissiveIntensity || 0.75);
+      }
     }
   }
 });
@@ -133,14 +148,21 @@ const whiteEyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: f
 const mixer = new THREE.AnimationMixer(model);
 const clipMap = new Map(gltf.animations.map((a) => [a.name, a]));
 
+function findBone(name) {
+  return byCleanName.get(name) || byCleanName.get(name.replace(/\./g, '')) || model.getObjectByName(name) || model.getObjectByName(name.replace(/\./g, ''));
+}
+
 const bones = {
-  handR: model.getObjectByName('handslot.r') || model.getObjectByName('hand.r'),
-  handL: model.getObjectByName('handslot.l') || model.getObjectByName('hand.l'),
-  wristR: model.getObjectByName('wrist.r'),
-  wristL: model.getObjectByName('wrist.l'),
-  head: model.getObjectByName('head'),
-  hips: model.getObjectByName('hips'),
+  handR: findBone('handslot.r') || findBone('hand.r'),
+  handL: findBone('handslot.l') || findBone('hand.l'),
+  wristR: findBone('wrist.r'),
+  wristL: findBone('wrist.l'),
+  head: findBone('head'),
+  hips: findBone('hips'),
 };
+if (!bones.handR || !bones.handL || !bones.head) {
+  throw new Error('Failed to resolve bones: ' + JSON.stringify(Object.keys(bones).filter(k => !bones[k])));
+}
 
 const tmpV = new THREE.Vector3();
 const tmpW = new THREE.Vector3();
@@ -320,8 +342,8 @@ async function main() {
       const tag = String(spec.row).padStart(2, '0');
       const bodyPath = path.join(SPRITES_OUT, `body_r${tag}.webp`);
       const eyesPath = path.join(SPRITES_OUT, `eyes_r${tag}.webp`);
-      await compositeRowSheet(bodyFrames, spec.cols, spec.rows, bodyPath, 80);
-      await compositeRowSheet(eyeFrames, spec.cols, spec.rows, eyesPath, 84);
+      await compositeRowSheet(bodyFrames, spec.cols, spec.rows, bodyPath, 72);
+      await compositeRowSheet(eyeFrames, spec.cols, spec.rows, eyesPath, 78);
 
       tracks.rows[String(spec.row)] = {
         clip: spec.clip,
