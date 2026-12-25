@@ -298,11 +298,20 @@
                     android:text="What Can I Tell DosCom?"
                     android:layout_marginBottom="8dp"/>
 
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchBiometricLock"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Lock Backups &amp; Mind Resets (Device Lock)"
+                    android:textColor="#FFFFFF"
+                    android:checked="false"
+                    android:layout_marginBottom="6dp"/>
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="10dp">
 
                     <Button
                         android:id="@+id/btnExportBackup"
@@ -319,6 +328,36 @@
                         android:layout_weight="1"
                         android:text="Import Backup"
                         android:layout_marginStart="6dp"/>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvMeaningPackStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Smart Meaning Pack (~14.2 MB download): Not installed"
+                    android:textColor="#B8D4E8"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="6dp"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="10dp">
+
+                    <Button
+                        android:id="@+id/btnMeaningPackAction"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Download Pack"
+                        android:layout_marginEnd="6dp"/>
+
+                    <Button
+                        android:id="@+id/btnVerifyMeaningPack"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Verify SHA-256"/>
                 </LinearLayout>
 
                 <androidx.appcompat.widget.SwitchCompat

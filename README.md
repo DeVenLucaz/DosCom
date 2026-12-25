@@ -1,4 +1,4 @@
-# DosCom · v4.0.0
+# DosCom · v4.2.0
 
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*
@@ -85,11 +85,13 @@ Every install grows an individual offline **4-Core Spiking Neural Network** (`Le
 - Masked specialization across **Subconscious (32)**, **Left Logic (56)**, and **Right Creative (56)** cores feeding into **Conscious (80)** → **`22` behavioral outputs** (Chill, Work, Magic, specific ToyBox props, Home Corner nap).
 - **Per-App Quiet Mode (`AppPreferenceMemory`):** Learns which apps you quickly shoo/dismiss DosCom in (or explicitly tell it `"be quiet"`), automatically softening opacity and tucking out of the way next time you open those apps.
 
-### DosCom-Vernux Offline Intent Core & 4-Tier Safety Shield (`com.devenlucaz.doscom.vernux`)
+### DosCom-Vernux Offline Intent Core, Smart Meaning Pack & 4-Tier Safety Shield (`com.devenlucaz.doscom.vernux`, `com.devenlucaz.doscom.ai`)
 Talk or type naturally in English or Hinglish with zero external LLM bloat (`+44 KB`):
 - **4 Domains:** Creature actions (`ALIVE`+: *"take a nap"*, *"grab your sword"*, *"go fishing"*, *"peek a boo"*, *"chase my finger"*, *"summon twin"*, *"stay quiet"*), Phone mini-tools (`AWAKE`+: torch, battery, timers/alarms, app launch, offline math, OCR/OTP copy), Screen actions (`AWARE`: *"scroll down"*, *"go back"*, *"find search"*), and multi-step **Recipes** (*"focus mode"*, *"bedtime"*, *"dev mode"*).
+- **Optional Smart Meaning Pack (~14.2 MB download, Settings):** On-demand unbundled `play-services-tflite-java` INT8 `all-MiniLM-L6-v2` sentence encoder (`34`-intent cosine matcher + WordPiece tokenizer, SHA-256 verified) triggered only when `< 1 ms` `DosCom-Vernux` finds no direct match, auto-unloading after 2 minutes idle (`0 MB` idle RAM).
+- **Brain Autonomy Layer (`BrainAutonomy.kt` + `DosCombrain.kt`):** Rate-coded, baseline-advantage SNN learning with homeostatic decay & episodic replay coupled with persisted grooming traits (`trust`, `energy`, `curiosity`, `shyness`) guiding wander pace, bezel caution, sleep readiness, tap dispositions, playful events, and speech flavor.
 - **4-Tier Safety Shield:** `GREEN_AUTO` → `YELLOW_CONFIRM` (`ConfirmRing` + tap prompt) → `RED_PROTECTED` (blocks automated clicks inside banking/UPI/payment apps, permission dialogs, and uninstall screens) → `HARD_BLOCKED` (password/PIN fields, lock screen, payment confirmation).
-- **100% Local Self-Learning:** Confirms *"Did you mean...?"* suggestions into `vernux_phrases.json`, adapts `CRISP` / `BALANCED` / `PLAYFUL` tone in `vernux_style.json`, and grows from **Baby Spark → Curious Toddler → Grown Buddy** using install days, Spark Core lessons, and learned phrases.
+- **100% Local Self-Learning & Privacy Lock:** Confirms *"Did you mean...?"* suggestions into `vernux_phrases.json`, adapts `CRISP` / `BALANCED` / `PLAYFUL` tone in `vernux_style.json`, grows from **Baby Spark → Curious Toddler → Grown Buddy**, and protects backups & mind resets with an optional system `BiometricPrompt` lock.
 
 ### Next-Level Shimeji Physics & Screen Play
 - **Gravity Throw, Bounce & Cling (`ShimejiPhysics.kt`):** Velocity-tracked tosses drop with gravity, bounce on the floor, cling to side bezels or upside down on the ceiling, and perch directly on real Android app UI ledges in `AWARE` mode.
@@ -106,7 +108,7 @@ Tracks decayed persistent sentiment (`EmotionalMemory`) and celebrates both your
 
 ## Tech Stack
 
-Kotlin · DosCom-Vernux (pure-Kotlin intent core + 4-tier Safety Shield) · Custom 3D `DosCom.glb` (`<model-viewer>`) · `2x`-SSAA WebP Sprites · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN (pure Kotlin LIF v5) · Jetpack `DataStore` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · 29 JVM Unit Tests · GitHub Actions CI/CD
+Kotlin · DosCom-Vernux (pure-Kotlin intent core + 4-tier Safety Shield) · Optional unbundled Play Services TFLite (`all-MiniLM-L6-v2` INT8 Smart Meaning Pack) · Custom 3D `DosCom.glb` (`<model-viewer>`) · `2x`-SSAA WebP Sprites & 26 Vinyl-Toy Props · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN + Brain Autonomy (pure Kotlin LIF v5) · Jetpack `DataStore` · AndroidX `BiometricPrompt` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · 48 JVM Unit Tests · GitHub Actions CI/CD
 
 ---
 

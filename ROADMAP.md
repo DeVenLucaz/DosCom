@@ -116,12 +116,12 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 - [x] **Transparent Mind Inspector & Tests:**
   - Exposed live `Autonomy` stats + last-3 choices inside Settings (`tvBrainStatus`) & Selective/All Resets, and added JVM unit tests (`BrainAutonomyTest`, updated `DosComBrainTest` & `DosComBackupManagerTest`).
 
-### Phase 11 (`v4.2.0`): Modular Resource Packs *(Planned — Keep Core `~8.3 MB`)*
-> Planned **after** Phase 10 (`v4.1.0`). Downloaded on demand from Settings so phones that skip them keep the `~8.3 MB` core with zero extra RAM or background draw.
+### Phase 11 (`v4.2.0`): Modular Resource Packs *(Complete ✓)*
+> Built after Phase 10 (`v4.1.0`). Downloaded on demand from Settings so phones that skip them keep the core APK lightweight with zero extra RAM or background draw.
 
-- [ ] **"Smart Meaning Pack" (`~15–25 MB` Unbundled `play-services-tflite-java` `INT8` Sentence Encoder, no `llama.cpp` or bundled `.so` bloat):**
-  - Use Google Play Services **`play-services-tflite-java`** (`~200–400 KB` in APK instead of `+4–8 MB` native C++ `.so` libs) + a pure-Kotlin **WordPiece tokenizer** + precomputed 33-intent anchor vectors — triggered **only** when the `< 1 ms` `DosCom-Vernux` matcher returns `NoMatch`.
-  - **Midrange-safe runtime & graceful fallback:** `0%` background CPU & `0%` idle RAM; runs ~`15–45 ms` on 2-thread CPU (`XNNPACK`) or ~`5–15 ms` on NPU/NNAPI delegate, uses ~`35–70 MB` RAM only while loaded, **auto-unloads after ~2 min idle**, and falls back cleanly to `DosCom-Vernux` on de-Googled / MicroG phones without Play Services TFLite.
-  - Settings UI: Download from verified GitHub Release asset / Verify SHA-256 / Delete Pack controls.
-- [ ] **Native `BiometricPrompt` Lock (`0 KB`, No Camera):**
-  - Optional Android `BiometricPrompt` lock guarding brain/backup export, import, and destructive mind resets (no camera permission needed).
+- [x] **"Smart Meaning Pack" (`~14.2 MB` Download / `~22.4 MB` Unpacked Unbundled `play-services-tflite-java` `INT8` Sentence Encoder, zero `llama.cpp` or bundled `.so` bloat):**
+  - Uses Google Play Services **`play-services-tflite-java`** (`FROM_SYSTEM_ONLY` runtime, 2-thread XNNPACK CPU) + pure-Kotlin **`WordPieceTokenizer`** (`30,522` tokens, fixed `seqLen = 32`) + precomputed **34-intent** `all-MiniLM-L6-v2-quant` (`384`-dim) anchor vectors (`MeaningVectorMatcher`), triggered **only** when the `< 1 ms` `DosCom-Vernux` matcher returns `NoMatch`.
+  - **Midrange-safe runtime & graceful fallback:** `0%` background CPU & `0 MB` idle RAM; **auto-unloads after ~2 min idle** and on service destroy; falls back cleanly to `DosCom-Vernux` / `LocalSpeechEngine` on de-Googled / MicroG phones without Play Services TFLite.
+  - **Verified Distribution (`meaning-pack-v1` GitHub Release):** `smart-meaning-pack-v1.zip` (`14,918,728` bytes, `sha256: 09ee4b418d7a20b58d5cc8f4e589b4d778f0b9b1088dbfc95a6a42a3e246dfe8`) with Settings controls to **Download Pack**, **Verify SHA-256 / TFL3 integrity**, and **Delete Pack**.
+- [x] **Native `BiometricPrompt` Lock (`0 KB`, Zero Camera Permission):**
+  - Added optional AndroidX `BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL` / `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` on API < 30) lock (`BiometricGuard`) in Settings guarding Backup Export, Backup Import, Selective Mind Reset, and Reset All Settings.

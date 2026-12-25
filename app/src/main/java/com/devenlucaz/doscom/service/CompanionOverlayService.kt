@@ -20,6 +20,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.Choreographer
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.devenlucaz.doscom.ai.SmartMeaningEngine
 import com.devenlucaz.doscom.animation.ClimbEngine
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import com.devenlucaz.doscom.animation.MimeEngine
@@ -946,6 +947,7 @@ class CompanionOverlayService : Service() {
         try { if (::appContextWatcher.isInitialized) appContextWatcher.stop() } catch (e: Exception) { e.printStackTrace() }
         try { if (::timeReactionEngine.isInitialized) timeReactionEngine.stop() } catch (e: Exception) { e.printStackTrace() }
         try { stopIdleBehaviors() } catch (e: Exception) { e.printStackTrace() }
+        try { SmartMeaningEngine.unloadNow() } catch (_: Exception) {}
         try { BrainManager.flushNow(this) } catch (_: Exception) {}
         try { BrainAutonomy.flushNow(this) } catch (_: Exception) {}
         try { cancelPhysicsThrow() } catch (_: Exception) {}

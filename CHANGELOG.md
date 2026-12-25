@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.2.0] - 2026-12-25
+### Added
+- **Optional Smart Meaning Pack (`MeaningPackManager.kt`, `SmartMeaningEngine.kt`, `WordPieceTokenizer.kt`, `MeaningVectorMatcher.kt`)**: Added an on-demand `~14.2 MB` zipped (`~22.4 MB` unpacked) unbundled `play-services-tflite-java` `all-MiniLM-L6-v2` INT8 sentence encoder with pure-Kotlin BERT WordPiece tokenization and precomputed 34-intent cosine anchors (`scripts/build_meaning_pack.py`), triggered only when deterministic `< 1 ms` `DosCom-Vernux` matching returns `NoMatch`.
+- **Midrange-Safe Execution & Safety Parity (`QueryRouter.kt`, `CompanionOverlayService.kt`)**: Uses 2-thread XNNPACK CPU delegates via `FROM_SYSTEM_ONLY`, automatically unloads after 2 minutes idle (`0 MB` idle RAM / `0%` idle CPU), gracefully falls back on de-Googled phones, routes every semantic hit through `ActionSafetyShield`, and learns mid-confidence confirmations via *"Did you mean...?"*.
+- **Settings Pack Controls & SHA-256 Verification (`SettingsActivity.kt`, `activity_settings.xml`)**: Added Download / Progress / Verify SHA-256 / Delete Pack controls backed by `meaning-pack-v1` release asset `09ee4b418d7a20b58d5cc8f4e589b4d778f0b9b1088dbfc95a6a42a3e246dfe8`.
+- **Optional Native `BiometricPrompt` Lock (`BiometricGuard.kt`, `SettingsRepository.kt`, `DosComBackupManager.kt`)**: Guarded Backup Export, Backup Import, Selective Mind Reset, and Reset All Settings using Android's system biometric/PIN credential prompt (`0 KB` camera code).
+- **JVM Unit Tests**: Added `WordPieceTokenizerTest`, `MeaningVectorMatcherTest`, and biometric lock preference coverage in `DosComBackupManagerTest`.
+
 ## [4.1.0] - 2026-12-25
 ### Added & Improved
 - **Smarter `DosCombrain` SNN Rule (`DosCombrain.kt`, `BrainManager.kt`)**: Replaced the naive flat epoch addition loop with spike rate-coding, running reward-baseline advantage, softmax prediction-error gating, L2 homeostatic weight decay, eligibility traces, bounded `MAX_EPISODES = 96` episodic experience replay, and 30-second debounced persistence (`BrainManager.saveDebounced` + `flushNow`).

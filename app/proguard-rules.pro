@@ -8,7 +8,10 @@
 -keep class com.devenlucaz.doscom.audio.** { *; }
 -keep class com.devenlucaz.doscom.vernux.** { *; }
 -keep class com.devenlucaz.doscom.data.** { *; }
+-keep class com.devenlucaz.doscom.utils.** { *; }
 -dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.tflite.**
+-dontwarn org.tensorflow.lite.**
 
 -keepclassmembers class * {
     ** copy(...);

@@ -13,8 +13,8 @@ android {
         applicationId = "com.devenlucaz.doscom"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "4.1.0"
+        versionCode = 30
+        versionName = "4.2.0"
     }
 
     signingConfigs {
@@ -65,10 +65,14 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.8.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
 
-    // Local AI (Unbundled Google Play Services ~200 KB in APK)
+    // Local AI (Unbundled Google Play Services ~200-400 KB in APK — zero native .so bloat)
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
     implementation("com.google.android.gms:play-services-mlkit-smart-reply:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-tflite-java:16.5.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+
+    // Native AndroidX BiometricPrompt lock (0 KB camera code)
+    implementation("androidx.biometric:biometric:1.1.0")
 
     // Unit Tests (pure JVM — zero APK impact)
     testImplementation("junit:junit:4.13.2")

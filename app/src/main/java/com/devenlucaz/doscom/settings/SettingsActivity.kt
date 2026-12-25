@@ -22,6 +22,7 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.lifecycle.lifecycleScope
 import com.devenlucaz.doscom.BuildConfig
 import com.devenlucaz.doscom.R
+import com.devenlucaz.doscom.ai.MeaningPackManager
 import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainManager
@@ -37,6 +38,7 @@ import com.devenlucaz.doscom.systems.BirthdaySystem
 import com.devenlucaz.doscom.systems.DiscoverySystem
 import com.devenlucaz.doscom.systems.HomeCornerSystem
 import com.devenlucaz.doscom.systems.ToddlerGrowthStage
+import com.devenlucaz.doscom.utils.BiometricGuard
 import com.devenlucaz.doscom.utils.HapticFeedbackHelper
 import com.devenlucaz.doscom.vernux.DosComIntentCatalog
 import com.devenlucaz.doscom.vernux.VernuxStore
@@ -62,7 +64,12 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var cardAware: LinearLayout
     private var tvPermissionSummary: TextView? = null
     private var tvBrainStatus: TextView? = null
+    private var tvMeaningPackStatus: TextView? = null
+    private var btnMeaningPackAction: Button? = null
+    private var btnVerifyMeaningPack: Button? = null
     private var btnGrantUsageAccess: Button? = null
+    @Volatile private var biometricLockEnabled = false
+    @Volatile private var isDownloadingMeaningPack = false
     private var btnGrantScreenCapture: Button? = null
     private var btnOpenAccessibility: Button? = null
     private var btnGrantNotificationAccess: Button? = null
@@ -207,9 +214,13 @@ class SettingsActivity : AppCompatActivity() {
         val switchCaretaker = findViewById<SwitchCompat>(R.id.switchCaretaker)
         val switchHaptics = findViewById<SwitchCompat>(R.id.switchHaptics)
         val switchChirps = findViewById<SwitchCompat>(R.id.switchChirps)
+        val switchBiometricLock = findViewById<SwitchCompat>(R.id.switchBiometricLock)
         val btnCommandCheatSheet = findViewById<Button>(R.id.btnCommandCheatSheet)
         val btnExportBackup = findViewById<Button>(R.id.btnExportBackup)
         val btnImportBackup = findViewById<Button>(R.id.btnImportBackup)
+        tvMeaningPackStatus = findViewById(R.id.tvMeaningPackStatus)
+        btnMeaningPackAction = findViewById(R.id.btnMeaningPackAction)
+        btnVerifyMeaningPack = findViewById(R.id.btnVerifyMeaningPack)
         val switchCustomAi = findViewById<SwitchCompat>(R.id.switchCustomAi)
         val panelCustomAi = findViewById<LinearLayout>(R.id.panelCustomAi)
         val btnPresetLlamdrop = findViewById<Button>(R.id.btnPresetLlamdrop)
@@ -309,13 +320,84 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         btnExportBackup.setOnClickListener {
-            val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-            exportBackupLauncher.launch("doscom-backup-$stamp.json")
+            BiometricGuard.authorizeIfEnabled(
+                activity = this,
+                lockEnabled = biometricLockEnabled,
+                title = "Authorize Backup Export",
+                subtitle = "Confirm device lock to export brain & mind memory"
+            ) {
+                val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                exportBackupLauncher.launch("doscom-backup-$stamp.json")
+            }
         }
 
         btnImportBackup.setOnClickListener {
-            importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+            BiometricGuard.authorizeIfEnabled(
+                activity = this,
+                lockEnabled = biometricLockEnabled,
+                title = "Authorize Backup Import",
+                subtitle = "Confirm device lock to overwrite current brain & mind data"
+            ) {
+                importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+            }
         }
+
+        switchBiometricLock.setOnCheckedChangeListener { _, isChecked ->
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            if (isChecked && !BiometricGuard.canAuthenticate(this)) {
+                Toast.makeText(this, "Set a phone PIN/fingerprint in Android Settings first.", Toast.LENGTH_SHORT).show()
+                switchBiometricLock.isChecked = false
+                return@setOnCheckedChangeListener
+            }
+            biometricLockEnabled = isChecked
+            lifecycleScope.launch { settingsRepo.setBiometricLockEnabled(isChecked) }
+        }
+
+        btnMeaningPackAction?.setOnClickListener {
+            if (isDownloadingMeaningPack) return@setOnClickListener
+            if (MeaningPackManager.isInstalled(this)) {
+                AlertDialog.Builder(this)
+                    .setTitle("Delete Smart Meaning Pack?")
+                    .setMessage("Frees ~22.4 MB storage and returns DosCom to crisp <1 ms command matching only.")
+                    .setPositiveButton("Delete") { _, _ ->
+                        MeaningPackManager.deletePack(this)
+                        refreshMeaningPackSection()
+                        refreshBrainStatus()
+                        Toast.makeText(this, "Smart Meaning Pack removed ✓", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            } else {
+                isDownloadingMeaningPack = true
+                btnMeaningPackAction?.isEnabled = false
+                btnMeaningPackAction?.text = "Downloading 0%..."
+                lifecycleScope.launch {
+                    val res = MeaningPackManager.downloadAndInstall(this@SettingsActivity) { pct ->
+                        runOnUiThread {
+                            btnMeaningPackAction?.text = "Downloading $pct%..."
+                        }
+                    }
+                    isDownloadingMeaningPack = false
+                    btnMeaningPackAction?.isEnabled = true
+                    res.onSuccess {
+                        Toast.makeText(this@SettingsActivity, "Smart Meaning Pack installed ✓", Toast.LENGTH_SHORT).show()
+                    }.onFailure { err ->
+                        Toast.makeText(this@SettingsActivity, "Pack install failed: ${err.message}", Toast.LENGTH_LONG).show()
+                    }
+                    refreshMeaningPackSection()
+                    refreshBrainStatus()
+                }
+            }
+        }
+
+        btnVerifyMeaningPack?.setOnClickListener {
+            lifecycleScope.launch {
+                val (ok, msg) = MeaningPackManager.verifyInstalledPack(this@SettingsActivity)
+                Toast.makeText(this@SettingsActivity, if (ok) msg else "Pack check failed: $msg", Toast.LENGTH_LONG).show()
+                refreshMeaningPackSection()
+            }
+        }
+        refreshMeaningPackSection()
 
         switchCustomAi.setOnCheckedChangeListener { _, isChecked ->
             panelCustomAi.visibility = if (isChecked) View.VISIBLE else View.GONE
@@ -362,6 +444,9 @@ class SettingsActivity : AppCompatActivity() {
             val chirpsOn = settingsRepo.chirpsEnabled.first()
             switchHaptics.isChecked = hapticsOn
             switchChirps.isChecked = chirpsOn
+            val lockOn = settingsRepo.biometricLockEnabled.first()
+            biometricLockEnabled = lockOn
+            switchBiometricLock.isChecked = lockOn
             HapticFeedbackHelper.hapticsEnabled = hapticsOn
             SoundChirpEngine.chirpsEnabled = chirpsOn
             val customEnabled = settingsRepo.customAiEnabled.first()
@@ -411,52 +496,59 @@ class SettingsActivity : AppCompatActivity() {
 
         btnResetBrain.text = "Selective Reset..."
         btnResetBrain.setOnClickListener {
-            val options = arrayOf(
-                "Reset SNN Brain Weights Only",
-                "Reset Learned Phrases & Style (Vernux)",
-                "Reset Quiet Apps & Favorite Corner",
-                "Reset ToyBox Discoveries",
-                "Reset All Brain & Mind Data"
-            )
-            AlertDialog.Builder(this)
-                .setTitle("Choose What to Reset")
-                .setItems(options) { _, which ->
-                    lifecycleScope.launch {
-                        when (which) {
-                            0 -> {
-                                withContext(Dispatchers.IO) { BrainManager.brain.reset(this@SettingsActivity) }
-                                Toast.makeText(this@SettingsActivity, "SNN Brain reset ✓", Toast.LENGTH_SHORT).show()
+            BiometricGuard.authorizeIfEnabled(
+                activity = this,
+                lockEnabled = biometricLockEnabled,
+                title = "Authorize Mind Reset",
+                subtitle = "Confirm device lock to reset brain or learned memory"
+            ) {
+                val options = arrayOf(
+                    "Reset SNN Brain Weights Only",
+                    "Reset Learned Phrases & Style (Vernux)",
+                    "Reset Habits, Corner & Autonomy",
+                    "Reset ToyBox Discoveries",
+                    "Reset All Brain & Mind Data"
+                )
+                AlertDialog.Builder(this)
+                    .setTitle("Choose What to Reset")
+                    .setItems(options) { _, which ->
+                        lifecycleScope.launch {
+                            when (which) {
+                                0 -> {
+                                    withContext(Dispatchers.IO) { BrainManager.brain.reset(this@SettingsActivity) }
+                                    Toast.makeText(this@SettingsActivity, "SNN Brain reset ✓", Toast.LENGTH_SHORT).show()
+                                }
+                                1 -> {
+                                    VernuxStore.reset(this@SettingsActivity)
+                                    Toast.makeText(this@SettingsActivity, "Learned phrases & style cleared ✓", Toast.LENGTH_SHORT).show()
+                                }
+                                2 -> {
+                                    AppPreferenceMemory.reset(this@SettingsActivity)
+                                    HomeCornerSystem.reset(this@SettingsActivity)
+                                    BrainAutonomy.reset(this@SettingsActivity)
+                                    Toast.makeText(this@SettingsActivity, "Habits, corner & autonomy cleared ✓", Toast.LENGTH_SHORT).show()
+                                }
+                                3 -> {
+                                    DiscoverySystem.clear(this@SettingsActivity)
+                                    btnViewDiscoveries.text = "ToyBox Discoveries (0)"
+                                    Toast.makeText(this@SettingsActivity, "Discoveries cleared ✓", Toast.LENGTH_SHORT).show()
+                                }
+                                4 -> {
+                                    withContext(Dispatchers.IO) { BrainManager.brain.reset(this@SettingsActivity) }
+                                    PersonalityGrowth.reset(this@SettingsActivity)
+                                    AppPreferenceMemory.reset(this@SettingsActivity)
+                                    HomeCornerSystem.reset(this@SettingsActivity)
+                                    BrainAutonomy.reset(this@SettingsActivity)
+                                    VernuxStore.reset(this@SettingsActivity)
+                                    Toast.makeText(this@SettingsActivity, "All brain & mind data reset ✓", Toast.LENGTH_SHORT).show()
+                                }
                             }
-                            1 -> {
-                                VernuxStore.reset(this@SettingsActivity)
-                                Toast.makeText(this@SettingsActivity, "Learned phrases & style cleared ✓", Toast.LENGTH_SHORT).show()
-                            }
-                            2 -> {
-                                AppPreferenceMemory.reset(this@SettingsActivity)
-                                HomeCornerSystem.reset(this@SettingsActivity)
-                                BrainAutonomy.reset(this@SettingsActivity)
-                                Toast.makeText(this@SettingsActivity, "Habits, corner & autonomy cleared ✓", Toast.LENGTH_SHORT).show()
-                            }
-                            3 -> {
-                                DiscoverySystem.clear(this@SettingsActivity)
-                                btnViewDiscoveries.text = "ToyBox Discoveries (0)"
-                                Toast.makeText(this@SettingsActivity, "Discoveries cleared ✓", Toast.LENGTH_SHORT).show()
-                            }
-                            4 -> {
-                                withContext(Dispatchers.IO) { BrainManager.brain.reset(this@SettingsActivity) }
-                                PersonalityGrowth.reset(this@SettingsActivity)
-                                AppPreferenceMemory.reset(this@SettingsActivity)
-                                HomeCornerSystem.reset(this@SettingsActivity)
-                                BrainAutonomy.reset(this@SettingsActivity)
-                                VernuxStore.reset(this@SettingsActivity)
-                                Toast.makeText(this@SettingsActivity, "All brain & mind data reset ✓", Toast.LENGTH_SHORT).show()
-                            }
+                            refreshBrainStatus()
                         }
-                        refreshBrainStatus()
                     }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
         }
 
         // Permissions Section
@@ -501,42 +593,51 @@ class SettingsActivity : AppCompatActivity() {
                 .setTitle("Reset All Settings?")
                 .setMessage("Are you sure you want to revert to default settings?")
                 .setPositiveButton("Reset") { _, _ ->
-                    lifecycleScope.launch {
-                        spinnersReady = false
-                        settingsRepo.resetAllSettings()
-                        EmotionalMemory.reset(this@SettingsActivity)
-                        PersonalityGrowth.reset(this@SettingsActivity)
-                        AppPreferenceMemory.reset(this@SettingsActivity)
-                        HomeCornerSystem.reset(this@SettingsActivity)
-                        BrainAutonomy.reset(this@SettingsActivity)
-                        VernuxStore.reset(this@SettingsActivity)
-                        DiscoverySystem.clear(this@SettingsActivity)
-                        ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
+                    BiometricGuard.authorizeIfEnabled(
+                        activity = this,
+                        lockEnabled = biometricLockEnabled,
+                        title = "Authorize Full Reset",
+                        subtitle = "Confirm device lock to reset all DosCom data"
+                    ) {
+                        lifecycleScope.launch {
+                            spinnersReady = false
+                            settingsRepo.resetAllSettings()
+                            biometricLockEnabled = false
+                            EmotionalMemory.reset(this@SettingsActivity)
+                            PersonalityGrowth.reset(this@SettingsActivity)
+                            AppPreferenceMemory.reset(this@SettingsActivity)
+                            HomeCornerSystem.reset(this@SettingsActivity)
+                            BrainAutonomy.reset(this@SettingsActivity)
+                            VernuxStore.reset(this@SettingsActivity)
+                            DiscoverySystem.clear(this@SettingsActivity)
+                            ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
 
-                        updateModeUI(CompanionMode.ALIVE)
-                        seekMascotSize.progress = 7
-                        seekAnimSpeed.progress = 2
-                        switchPassiveObservation.isChecked = true
-                        switchSmartReply.isChecked = true
-                        switchCaretaker.isChecked = true
-                        switchHaptics.isChecked = true
-                        switchChirps.isChecked = false
-                        HapticFeedbackHelper.hapticsEnabled = true
-                        SoundChirpEngine.chirpsEnabled = false
-                        switchCustomAi.isChecked = false
-                        panelCustomAi.visibility = View.GONE
-                        etCustomAiUrl.setText(SettingsRepository.DEFAULT_LOCAL_AI_URL)
-                        etCustomAiModel.setText("")
-                        etCustomAiKey.setText("")
-                        btnViewDiscoveries.text = "ToyBox Discoveries (0)"
-                        spinnerSleepTimer.setSelection(1, false)
-                        spinnerGhostMode.setSelection(0, false)
-                        spinnerMonth.setSelection(0, false)
-                        spinnerDay.setSelection(0, false)
-                        spinnersReady = true
-                        refreshBrainStatus()
+                            updateModeUI(CompanionMode.ALIVE)
+                            seekMascotSize.progress = 7
+                            seekAnimSpeed.progress = 2
+                            switchPassiveObservation.isChecked = true
+                            switchSmartReply.isChecked = true
+                            switchCaretaker.isChecked = true
+                            switchHaptics.isChecked = true
+                            switchChirps.isChecked = false
+                            switchBiometricLock.isChecked = false
+                            HapticFeedbackHelper.hapticsEnabled = true
+                            SoundChirpEngine.chirpsEnabled = false
+                            switchCustomAi.isChecked = false
+                            panelCustomAi.visibility = View.GONE
+                            etCustomAiUrl.setText(SettingsRepository.DEFAULT_LOCAL_AI_URL)
+                            etCustomAiModel.setText("")
+                            etCustomAiKey.setText("")
+                            btnViewDiscoveries.text = "ToyBox Discoveries (0)"
+                            spinnerSleepTimer.setSelection(1, false)
+                            spinnerGhostMode.setSelection(0, false)
+                            spinnerMonth.setSelection(0, false)
+                            spinnerDay.setSelection(0, false)
+                            spinnersReady = true
+                            refreshBrainStatus()
 
-                        Toast.makeText(this@SettingsActivity, "Settings Reset!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@SettingsActivity, "Settings Reset!", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
                 .setNegativeButton("Cancel", null)
@@ -631,14 +732,43 @@ class SettingsActivity : AppCompatActivity() {
             brainLessons = BrainManager.brain.totalLearnSteps,
             learnedPhrases = VernuxStore.phraseMemory.size()
         )
+        val packStatus = MeaningPackManager.getStatus(this)
+        val packSummary = if (packStatus.installed) {
+            "MiniLM INT8 Installed (${String.format(Locale.US, "%.1f", packStatus.diskMb)} MB · ${packStatus.intentCount} intents)"
+        } else {
+            "Core Spark (<1 ms) · Pack optional"
+        }
         tvBrainStatus?.text = buildString {
             appendLine("Tier: Spark Core · Stage: ${stage.displayName} (Day ${days + 1})")
             appendLine("Trait: ${PersonalityGrowth.getSummary()}")
             appendLine("Brain: ${BrainManager.brain.getTelemetrySummary()}")
             appendLine("Autonomy: ${BrainAutonomy.getInspectorSummary()}")
+            appendLine("Meaning Pack: $packSummary")
             appendLine("Favorite Corner: ${HomeCornerSystem.getSummary()}")
             appendLine("Quiet Apps: ${AppPreferenceMemory.getSummary()}")
             append("Vernux: ${VernuxStore.getStatusSummary()}")
+        }
+    }
+
+    private fun refreshMeaningPackSection() {
+        val status = MeaningPackManager.getStatus(this)
+        if (status.installed) {
+            val loadedNote = if (status.modelLoaded) "active in RAM" else "idle 0 MB RAM (auto-unloaded)"
+            tvMeaningPackStatus?.text =
+                "Smart Meaning Pack: Installed (${String.format(Locale.US, "%.1f", status.diskMb)} MB · SHA ${status.sha256Prefix}… · $loadedNote)"
+            if (!isDownloadingMeaningPack) {
+                btnMeaningPackAction?.text = "Delete Pack"
+                btnMeaningPackAction?.isEnabled = true
+            }
+            btnVerifyMeaningPack?.visibility = View.VISIBLE
+        } else {
+            tvMeaningPackStatus?.text =
+                "Smart Meaning Pack (~14.2 MB download · MiniLM INT8 unbundled): Not installed (0% idle CPU/RAM)"
+            if (!isDownloadingMeaningPack) {
+                btnMeaningPackAction?.text = "Download Pack (~14.2 MB)"
+                btnMeaningPackAction?.isEnabled = true
+            }
+            btnVerifyMeaningPack?.visibility = View.GONE
         }
     }
 
@@ -648,6 +778,7 @@ class SettingsActivity : AppCompatActivity() {
             updateModeUI(ModeManager.getMode(this))
         }
         refreshPermissionSection()
+        refreshMeaningPackSection()
         refreshBrainStatus()
     }
 }

@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.devenlucaz.doscom.ai.LocalSpeechEngine
 import com.devenlucaz.doscom.ai.LocalVisionEngine
+import com.devenlucaz.doscom.ai.MeaningPackManager
+import com.devenlucaz.doscom.ai.SmartMeaningEngine
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
@@ -227,27 +229,17 @@ class QueryRouter(
             }
             is VernuxDecision.NeedsConfirm -> {
                 if (!canRunInMode(decision.pattern, currentMode)) {
-                    val need = decision.pattern.minModeName
-                    val msg = VernuxResponseFormatter.formatReply(
-                        crispText = "Switch to $need mode for ${decision.pattern.label.lowercase()}.",
-                        playfulText = "Switch me to $need mode first for ${decision.pattern.label.lowercase()}! ✨",
-                        style = VernuxStore.styleMemory
-                    )
-                    onShowBubble(msg, 5500L, null)
+                    showNeedModeBubble(decision.pattern, currentMode)
                     return
                 }
-                val checkCtx = actionCtx.copy(requestedTargetText = decision.params["target"].orEmpty())
-                runWithSafeContext(decision.pattern, checkCtx, screenshot) {
-                    val action = PendingVernuxAction(decision.pattern, decision.params, decision.originalQuery, screenshot)
-                    pendingAction = action
-                    onShowConfirmRing()
-                    onShowBubble(decision.prompt, 7500L) {
-                        if (pendingAction === action) {
-                            pendingAction = null
-                            onExecuteVernux(action.pattern, action.params, action.originalQuery, action.screenshot, false)
-                        }
-                    }
-                }
+                confirmAndRunPattern(
+                    pattern = decision.pattern,
+                    params = decision.params,
+                    originalQuery = decision.originalQuery,
+                    prompt = decision.prompt,
+                    actionCtx = actionCtx,
+                    screenshot = screenshot
+                )
                 return
             }
             is VernuxDecision.DidYouMean -> {
@@ -255,20 +247,7 @@ class QueryRouter(
                     onShowBubble("...", 4000L, null)
                     return
                 }
-                val sugg = PendingVernuxSuggestion(decision.originalQuery, decision.candidates, screenshot)
-                pendingSuggestion = sugg
-                onShowBubble(decision.message, 7500L) {
-                    if (pendingSuggestion === sugg) {
-                        pendingSuggestion = null
-                        val first = sugg.candidates.first()
-                        VernuxStore.learnAliasAndSave(context, sugg.originalQuery, first)
-                        val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, first)
-                        val ctx = buildActionContext(params["target"].orEmpty())
-                        runWithSafeContext(first, ctx, sugg.screenshot) {
-                            onExecuteVernux(first, params, sugg.originalQuery, sugg.screenshot, true)
-                        }
-                    }
-                }
+                offerSuggestion(decision.originalQuery, decision.candidates, decision.message, screenshot)
                 return
             }
             VernuxDecision.NoMatch -> {}
@@ -279,15 +258,13 @@ class QueryRouter(
             return
         }
 
-        val isLocateRequest = qLower.startsWith("find") || qLower.startsWith("where is") ||
+        val isExplicitLocate = qLower.startsWith("find") || qLower.startsWith("where is") ||
             qLower.startsWith("show me") || qLower.startsWith("locate")
-        if (isLocateRequest) {
+        if (isExplicitLocate) {
             onLocateRequest(query, screenshot)
             return
         }
 
-        EmotionalMemory.recordPositive(context, 0.05f)
-        VernuxStore.recordOutcomeAndSyncBrain(context, trimmed, wasCommand = false)
         onShowBubble("Hmm...", 4000L, null)
 
         var screenCtx = ""
@@ -303,6 +280,19 @@ class QueryRouter(
 
         val appName = getForegroundLabel().ifBlank { "your phone" }
         scope.launch {
+            // Phase 11: Unbundled on-demand Play Services TFLite semantic meaning fallback (~15-45ms)
+            if (MeaningPackManager.isInstalled(context)) {
+                val semantic = SmartMeaningEngine.classifyIfAvailable(context, trimmed)
+                if (semantic is SmartMeaningEngine.Outcome.Hit) {
+                    val dispatched = withContext(Dispatchers.Main) {
+                        handleSemanticHit(semantic, trimmed, actionCtx, currentMode, screenshot)
+                    }
+                    if (dispatched) return@launch
+                }
+            }
+
+            EmotionalMemory.recordPositive(context, 0.05f)
+            VernuxStore.recordOutcomeAndSyncBrain(context, trimmed, wasCommand = false)
             val response = LocalSpeechEngine.speak(
                 trigger = query,
                 screenContext = screenCtx,
@@ -319,6 +309,99 @@ class QueryRouter(
                 conversationHistory.addMessage("model", response)
             }
         }
+    }
+
+    private fun showNeedModeBubble(pattern: IntentPattern, currentMode: CompanionMode) {
+        val need = pattern.minModeName
+        val msg = VernuxResponseFormatter.formatReply(
+            crispText = "Switch to $need mode for ${pattern.label.lowercase()}.",
+            playfulText = "Switch me to $need mode first for ${pattern.label.lowercase()}! ✨",
+            style = VernuxStore.styleMemory
+        )
+        onShowBubble(msg, 5500L, null)
+    }
+
+    private fun confirmAndRunPattern(
+        pattern: IntentPattern,
+        params: Map<String, String>,
+        originalQuery: String,
+        prompt: String,
+        actionCtx: ActionContext,
+        screenshot: Bitmap?
+    ) {
+        val checkCtx = actionCtx.copy(requestedTargetText = params["target"].orEmpty())
+        runWithSafeContext(pattern, checkCtx, screenshot) {
+            val action = PendingVernuxAction(pattern, params, originalQuery, screenshot)
+            pendingAction = action
+            onShowConfirmRing()
+            onShowBubble(prompt, 7500L) {
+                if (pendingAction === action) {
+                    pendingAction = null
+                    onExecuteVernux(action.pattern, action.params, action.originalQuery, action.screenshot, false)
+                }
+            }
+        }
+    }
+
+    private fun offerSuggestion(
+        originalQuery: String,
+        candidates: List<IntentPattern>,
+        message: String,
+        screenshot: Bitmap?
+    ) {
+        val sugg = PendingVernuxSuggestion(originalQuery, candidates, screenshot)
+        pendingSuggestion = sugg
+        onShowBubble(message, 7500L) {
+            if (pendingSuggestion === sugg) {
+                pendingSuggestion = null
+                val first = sugg.candidates.first()
+                VernuxStore.learnAliasAndSave(context, sugg.originalQuery, first)
+                val params = VernuxStore.engine.matcher.extractParams(sugg.originalQuery, first)
+                val ctx = buildActionContext(params["target"].orEmpty())
+                runWithSafeContext(first, ctx, sugg.screenshot) {
+                    onExecuteVernux(first, params, sugg.originalQuery, sugg.screenshot, true)
+                }
+            }
+        }
+    }
+
+    private fun handleSemanticHit(
+        hit: SmartMeaningEngine.Outcome.Hit,
+        trimmed: String,
+        actionCtx: ActionContext,
+        currentMode: CompanionMode,
+        screenshot: Bitmap?
+    ): Boolean {
+        val pattern = hit.pattern
+        if (!canRunInMode(pattern, currentMode)) {
+            showNeedModeBubble(pattern, currentMode)
+            return true
+        }
+        if (pattern.id == "screen_find" && hit.params["target"].isNullOrBlank()) {
+            onLocateRequest(trimmed, screenshot)
+            return true
+        }
+        if (hit.askSuggestionFirst) {
+            val msg = "Did you mean \"${pattern.label}\"? Tap to run & remember! ✨"
+            offerSuggestion(trimmed, listOf(pattern), msg, screenshot)
+            return true
+        }
+        val evalCtx = actionCtx.copy(requestedTargetText = hit.params["target"].orEmpty())
+        val safety = ActionSafetyShield.evaluate(pattern, evalCtx)
+        if (!safety.allowed) {
+            VernuxStore.recordOutcomeAndSyncBrain(context, trimmed, wasCommand = true, reward = 0.0f)
+            onShowBubble(VernuxResponseFormatter.formatBlocked(safety, VernuxStore.styleMemory), 6500L, null)
+            return true
+        }
+        if (safety.requiresConfirmation) {
+            val prompt = safety.reason ?: "Run ${pattern.label}? Tap me or say yes."
+            confirmAndRunPattern(pattern, hit.params, trimmed, prompt, actionCtx, screenshot)
+            return true
+        }
+        runWithSafeContext(pattern, evalCtx, screenshot) {
+            onExecuteVernux(pattern, hit.params, trimmed, screenshot, false)
+        }
+        return true
     }
 
     fun clearPending() {
