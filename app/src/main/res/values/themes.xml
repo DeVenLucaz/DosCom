@@ -6,7 +6,7 @@
         <item name="colorSecondary">@color/cosmic_cyan</item>
         <item name="colorSecondaryVariant">@color/cosmic_mint</item>
         <item name="colorOnSecondary">@color/cosmic_bg</item>
-        <item name="android:windowBackground">@color/cosmic_bg</color>
+        <item name="android:windowBackground">@color/cosmic_bg</item>
         <item name="android:statusBarColor" tools:targetApi="l">@color/cosmic_bg</item>
         <item name="android:navigationBarColor" tools:targetApi="o_mr1">@color/cosmic_bg</item>
         <item name="android:textColorPrimary">@color/cosmic_text_primary</item>
