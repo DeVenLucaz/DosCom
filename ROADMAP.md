@@ -148,6 +148,11 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 - [ ] **Choose `AWARE` Renderer (`2D Smooth Sprites` vs. `3D Model`):**
   - Decouple intelligence mode (`ALIVE` / `AWAKE` / `AWARE`) from renderer (`SPRITE_2D` vs. `MODEL_3D`) via a toggle in Settings (`AWARE_RENDER_STYLE`).
   - Run full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, `find`, `scroll/back/home`) on either engine — choosing crisp low-battery 2D Shimeji *or* expressive 3D acting freely.
+- [ ] **Live 60–120 FPS Reactive Eyes, Blinking & Rotating Galaxy Chest (`CompanionRenderer.kt`):**
+  - Upgrade front/near-front 2D poses (`Idle`, `Sit`, `Wave`, `Cheer`, `Lie`) with a live procedural `Canvas` layer rendering at full display refresh rate: smooth eye blinking, gaze tracking toward touches/bubbles/curious notifications, happy `^_^` crescent eyes on headpats, wide `O_O` eyes during throws, sleepy half-lids, glowing dash mouth expressions, and a gently rotating stardust nebula glint over his chest spiral (`astro-front.png` look!).
+- [ ] **Accessibility-Optional Daily Magic & Earned Props Rule:**
+  - Keep core presence (`keyboard top-edge perch`, `VIDEO`/landscape chill resting, `WORK`/reading quiet corner tuck, `Screen Vision OCR` finding) magical with **Overlay + Usage Access** alone (Accessibility stays an optional Pro bonus so ColorOS Restricted Settings never breaks the creature).
+  - Reserve props/hats cleanly for **earned special moments** (headphone boombox, birthday cake/party horn, night reading book, rare discovered treasures) so they complement instead of constantly covering his glowing eyes & spiral galaxy chest.
 - [ ] **Foot-Synced Motion & Natural Easing (`WanderEngine.kt` + `CompanionRenderer.kt`):**
   - Replace flat constant-speed horizontal slides with smooth acceleration/deceleration curves synced to actual sprite step cadence (no *"ice-skating"* drift).
   - Add brief anticipation, squash/lean, and settle frames (`~120–180ms`) between walking, stopping, jumping, and sitting so transitions stop snapping abruptly.
@@ -169,6 +174,10 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
   - Train `DosCombrain` SNN inside `DosComSim` for timing, resting vs. playful pacing, and natural **3D clip-chain grammar** (unlocking smooth multi-clip `DosCom.glb` sequences like `Sit_Floor_Down → Sit_Floor_Idle → Sit_Floor_StandUp`, `Jump_Start → Jump_Idle → Jump_Land`, `Fishing_Cast → Bite → Reeling → Catch`) tailored specifically to 3D movement without locking 2D to the same timing — while continuing to learn uniquely from *your* real grooming.
 - [ ] **Automated Spatial & Naturalness Regression Tests:**
   - Verify zero bezel/edge cutoffs across all poses (stand, wave, sit, lie, ceiling crawl, UI ledge perch) and smooth pacing recovery in CI before APK release.
+- [ ] **`LifeLoop` 10–30 Min Continuity Arcs & Memory Callbacks:**
+  - Replace isolated 5-second random timer interrupts with cohesive **mood arcs** (*Cozy Evening*, *Curious Explorer*, *Quiet Focus*, *Playful Bezel*) across `RoutineEngine` & `BrainAutonomy`, plus warm memory callbacks in `LocalSpeechEngine` (*remembering learned slang, late-night pace, and shared milestones*).
 
-### Phase 15 (`v5.0.0`): Behavior Feel Presets & On-Device Polish Release
-- [ ] **Companion Pace Presets in Settings:** Add simple behavior pacing profiles (`Shimeji Playful` / `Balanced` / `Calm Desk Pet`) on top of `BrainAutonomy`, then run full on-device side-by-side Shimeji & 3D/2D `AWARE` polish QA.
+### Phase 15 (`v5.0.0`): Decluttered UX, Pace Presets & Final Polish Release
+- [ ] **Simple vs. Advanced Settings Reorganization:**
+  - Keep main Settings focused on clean daily choices (**Mode**, **2D/3D Renderer**, **Pace Preset**, **Size**, **Sleep**), tucking telemetry/Weights Inspector/Biometrics/Meaning Pack/Custom AI behind an expandable **"Advanced Mind & Packs"** card.
+- [ ] **Companion Pace Presets:** Add `Shimeji Playful` / `Balanced` / `Calm Desk Pet` pacing presets on top of `BrainAutonomy`, then run full on-device side-by-side Shimeji & 3D/2D `AWARE` polish QA.
