@@ -41,7 +41,7 @@ class SettingsRepository @Inject constructor(
         val CARETAKER_ENABLED = booleanPreferencesKey("caretaker_enabled")
         val CHIRPS_ENABLED = booleanPreferencesKey("chirps_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
-        val COMPANION_MODE = stringPreferencesKey("companion_mode")
+        val PROPS_ENABLED = booleanPreferencesKey("props_enabled")
         val PACE_PRESET = stringPreferencesKey("pace_preset")
         val AWARE_USE_3D = booleanPreferencesKey("aware_use_3d")
         val BIOMETRIC_LOCK_ENABLED = booleanPreferencesKey("biometric_lock_enabled")
