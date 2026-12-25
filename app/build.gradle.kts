@@ -71,7 +71,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
 
     // Local AI (Unbundled Google Play Services ~200-400 KB in APK — zero native .so bloat)
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     implementation("com.google.android.gms:play-services-mlkit-smart-reply:16.0.0-beta1")
     implementation("com.google.android.gms:play-services-tflite-java:16.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
