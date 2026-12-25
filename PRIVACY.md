@@ -13,7 +13,7 @@ DosCom is designed to be **100% offline-first and privacy-preserving**.
 
 ## 2. On-Device Data Storage
 
-All companion state lives exclusively inside Android's private app storage (`filesDir` and Jetpack `DataStore`) with OS cloud Auto Backup disabled (`android:allowBackup="false"`):
+All companion state lives exclusively inside Android's private app storage (`filesDir` and Jetpack `DataStore`) with both OS cloud Auto Backup and device-transfer backups disabled (`android:allowBackup="false"`, `data_extraction_rules.xml`, `backup_rules.xml`):
 - `brain.json`: SNN weights & behavioral reinforcement history (`DosCombrain`).
 - `vernux_phrases.json` & `vernux_style.json`: Locally confirmed slang shortcuts and reply tone preferences.
 - Autonomy traits, favorite screen corner, ToyBox discoveries, and per-app Quiet Mode preferences.
