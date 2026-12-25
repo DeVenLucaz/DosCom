@@ -230,19 +230,36 @@ class IdleAnimationEngine(
         onDrawZzz(emptyList())
         lastInteractionTime = System.currentTimeMillis()
         BrainInput.lastInteractionTimeMs = lastInteractionTime
+        targetState.activeProp = com.devenlucaz.doscom.character.PropType.NONE
+        targetState.bodyRotation = 0f
         targetState.bodyRotationY = 0f
+        targetState.bodyOffsetX = 0f
+        targetState.bodyOffsetY = 0f
+        currentState.bodyRotation = 0f
+        currentState.bodyRotationY = 0f
         targetState.antennaGlow = 1f
-        targetState.animationName = "Lie_StandUp"
-        targetState.animationPlayOnce = true
-        wakeIdleRunnable = Runnable {
-            if (!isSleeping && targetState.animationName == "Lie_StandUp") {
-                targetState.animationName = "Idle_A"
-                targetState.animationPlayOnce = false
+
+        if (isModel3DMode) {
+            targetState.scaleX = 1f
+            targetState.squashY = 1f
+            targetState.animationName = "Lie_StandUp"
+            targetState.animationPlayOnce = true
+            wakeIdleRunnable = Runnable {
+                if (!isSleeping && targetState.animationName == "Lie_StandUp") {
+                    targetState.animationName = "Idle_A"
+                    targetState.animationPlayOnce = false
+                }
             }
+            // Lie_StandUp in DosCom.glb is 2.333s
+            val standUpMs = (2400f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong()
+            handler.postDelayed(wakeIdleRunnable!!, standUpMs)
+        } else {
+            // In 2D sprite mode stand straight up immediately (avoid holding sideways-angled Sit row 8)
+            targetState.scaleX = 0.93f
+            targetState.squashY = 1.09f
+            targetState.animationName = "Idle_A"
+            targetState.animationPlayOnce = false
         }
-        // Lie_StandUp in DosCom.glb is 2.333s
-        val standUpMs = (2400f / animSpeedMultiplier.coerceIn(0.25f, 3f)).toLong()
-        handler.postDelayed(wakeIdleRunnable!!, standUpMs)
     }
 
     val particles = mutableListOf<ZzzParticle>()

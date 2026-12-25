@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.2.3] - 2026-12-25
+### Fixed
+- **Wake-Up Upright Alignment (`IdleAnimationEngine.kt`, `CompanionRenderer.kt`, `TouchCoordinator.kt`)**: Fixed DosCom appearing sideways/half-tilted when tapped awake from sleep — `wakeUp()` now clears lingering tilt/yaw offsets (`bodyRotation`, `bodyRotationY`) immediately, stands straight up in 2D (`Idle_A`) instead of holding the 3/4-angled `body_r08` sitting frame for `2.4s`, and uses density-scaled `8dp` tap-drag slop so waking taps don't misfire drag tilts.
+
 ## [4.2.2] - 2026-12-25
 ### Fixed
 - **Voice Input Visibility on Android 11–15 (`AndroidManifest.xml`)**: Added `<intent><action android:name="android.speech.RecognitionService" /></intent>` inside `<queries>` so `SpeechRecognizer.isRecognitionAvailable()` does not hide the chat microphone button on Android 11+.

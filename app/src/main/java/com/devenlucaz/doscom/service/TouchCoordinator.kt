@@ -155,7 +155,8 @@ class TouchCoordinator(
                     }
                 }
 
-                if (!headpatTriggeredThisTouch && (abs(deltaX) > 10 || abs(deltaY) > 10)) {
+                val touchSlopPx = (8f * density).toInt().coerceAtLeast(12)
+                if (!headpatTriggeredThisTouch && (abs(deltaX) > touchSlopPx || abs(deltaY) > touchSlopPx)) {
                     if (!isDragging) {
                         isDragging = true
                         tapActionRunnable?.let { handler.removeCallbacks(it) }

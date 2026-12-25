@@ -297,7 +297,8 @@ class CompanionRenderer @JvmOverloads constructor(
             animName == "Waving" || animName == "Interact" -> 6
             animName == "Cheering" || animName.startsWith("Ranged_Magic") -> 7
             animName.startsWith("Sit_Floor") || animName.startsWith("Sit_Chair") ||
-                animName == "Crouching" || animName == "PickUp" || animName == "Lie_StandUp" -> 8
+                animName == "Crouching" || animName == "PickUp" -> 8
+            animName == "Lie_StandUp" -> 0
             animName.startsWith("Lie_") || animName.contains("Floor") -> 9
             animName.startsWith("Jump_") -> 10
             animName.startsWith("Dodge_") || animName.startsWith("Hit_") || animName.startsWith("Death_") || animName == "Throw" -> 11
