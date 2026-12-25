@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.0.0] - 2026-12-25
+### Added & Improved (Phases 13–15)
+- **33-Row Up-to-24-FPS `2x`-SSAA Sprite Atlas (`render_doscom_sprites.mjs`, `CompanionRenderer.kt`)**: Re-rendered and expanded sprites from `20` to `33` rows (`r00..r32`), upgrading locomotion, idles, wave, cheer, climbs, sneak, and crawls to crisp `24`-frame (`6x4`) sheets alongside new dedicated poses (`Sit_Chair_Idle/Down`, `Sit_Floor_Down/StandUp`, `Lie_Down/StandUp`, `Jump_Start/Land`, `Crawling`, `Fishing_Cast/Reeling/Catch`).
+- **Bone-Tracked Held Props (`extract_glb_bone_tracks.py`, `PropMotionTracks.kt`, `PropGripTable.kt`)**: Projected true glTF Forward-Kinematics bone trajectories (`handslot.r`, `handslot.l`, `head`, wrist angles) into `prop_motion_tracks.json` and shifted sword/rod/umbrella/flashlight rotation pivots directly to the hand grip (`gripPivotX`, `gripPivotY`), eliminating static floating stickers.
+- **Calibrated LIF Spiking + `DosComSim` Day-1 Brain (`DosCombrain.kt`, `doscom_sim.py`, `base_brain.json`)**: Calibrated LIF firing threshold (`vThresh = -59.5f`, `inputGain = 1.4f / 3.4f`) so `consciousCore` spikes richly (`20–43/80` neurons) instead of stalling at rest, trained `4,000` simulated phone contexts (`77.5%` held-out instinct accuracy), and bundled `base_brain.json` Day-1 priors for fresh installs.
+- **3D Clip-Chain Grammar & `LifeLoop` Continuity (`ClipChainGrammar.kt`, `LifeLoopEngine.kt`, `LocalSpeechEngine.kt`, `companion.html`)**: Added smooth skeletal `Down -> Idle -> StandUp` & multi-stage fishing chains (`180ms` crossfades), `10–25 min` continuity arcs (*Cozy Evening*, *Curious Explorer*, *Quiet Focus*, *Playful Bezel*), and warm memory callbacks in speech.
+- **Decluttered Settings & Companion Pace Presets (`SettingsActivity.kt`, `activity_settings.xml`, `BrainAutonomy.kt`, `SettingsRepository.kt`, `DosComBackupManager.kt`)**: Organized daily controls at the top, tucked diagnostics/Backup/Meaning Pack/Custom AI behind an expandable **"Advanced Mind, Packs & Backups"** card, and added **Companion Pace Presets** (`Balanced`, `Shimeji Playful`, `Calm Desk Pet`).
+- **Regression Tests**: Added [PropMotionTracksTest.kt](app/src/test/java/com/devenlucaz/doscom/character/PropMotionTracksTest.kt) and [SpatialAndLifeLoopTest.kt](app/src/test/java/com/devenlucaz/doscom/brain/SpatialAndLifeLoopTest.kt) plus pace preset coverage in `BrainAutonomyTest` and `DosComBackupManagerTest`.
+
 ## [4.3.0] - 2026-12-25
 ### Added & Improved
 - **Whisper-Thin Bezel Wall Track (`LadderOverlayView.kt`, `OverlayLifecycle.kt`)**: Replaced the oversized `38dp`-wide bright cyan ladder scaffold with an ultra-subtle `10dp` translucent bezel micro-rail (`4.2dp` grip track fading softly at both ends) so bezel climbs never cover content or dwarf DosCom.

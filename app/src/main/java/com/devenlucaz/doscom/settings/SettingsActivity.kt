@@ -27,6 +27,8 @@ import com.devenlucaz.doscom.ai.MeaningPackManager
 import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.CompanionPacePreset
+import com.devenlucaz.doscom.brain.LifeLoopEngine
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.mode.CompanionMode
@@ -213,12 +215,22 @@ class SettingsActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        // Behavior Section
+        // Behavior & Pace Section
+        val spinnerPacePreset = findViewById<Spinner>(R.id.spinnerPacePreset)
         val spinnerSleepTimer = findViewById<Spinner>(R.id.spinnerSleepTimer)
         val spinnerGhostMode = findViewById<Spinner>(R.id.spinnerGhostMode)
         val switchPassiveObservation = findViewById<SwitchCompat>(R.id.switchPassiveObservation)
         val switchPropsEnabled = findViewById<SwitchCompat>(R.id.switchPropsEnabled)
         val switchAwareUse3D = findViewById<SwitchCompat>(R.id.switchAwareUse3D)
+
+        val pacePresets = arrayOf(
+            CompanionPacePreset.BALANCED,
+            CompanionPacePreset.PLAYFUL,
+            CompanionPacePreset.CALM
+        )
+        val paceAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, pacePresets.map { it.displayLabel })
+        paceAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerPacePreset.adapter = paceAdapter
 
         val sleepAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, arrayOf("1min", "5min", "10min", "Never"))
         sleepAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -235,7 +247,18 @@ class SettingsActivity : AppCompatActivity() {
         val btnResetBrain = findViewById<Button>(R.id.btnResetBrain)
         val tvInstallDate = findViewById<TextView>(R.id.tvInstallDate)
 
-        // Spark Core & Extensions Section
+        // Spark Core & Extensions Section (inside collapsible Advanced Mind, Packs & Backups drawer)
+        val btnToggleAdvancedSettings = findViewById<Button>(R.id.btnToggleAdvancedSettings)
+        val panelAdvancedSettings = findViewById<LinearLayout>(R.id.panelAdvancedSettings)
+        btnToggleAdvancedSettings.setOnClickListener {
+            val opening = panelAdvancedSettings.visibility != View.VISIBLE
+            panelAdvancedSettings.visibility = if (opening) View.VISIBLE else View.GONE
+            btnToggleAdvancedSettings.text = if (opening) {
+                "Advanced Mind, Packs & Backups ▴"
+            } else {
+                "Advanced Mind, Packs & Backups ▾"
+            }
+        }
         tvBrainStatus = findViewById(R.id.tvBrainStatus)
         val switchSmartReply = findViewById<SwitchCompat>(R.id.switchSmartReply)
         val switchCaretaker = findViewById<SwitchCompat>(R.id.switchCaretaker)
@@ -267,6 +290,15 @@ class SettingsActivity : AppCompatActivity() {
         spinnerDay.adapter = dayAdapter
 
         var spinnersReady = false
+
+        spinnerPacePreset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!spinnersReady) return
+                val preset = pacePresets.getOrElse(position) { CompanionPacePreset.BALANCED }
+                lifecycleScope.launch { settingsRepo.setPacePreset(preset.name) }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
         spinnerSleepTimer.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -495,11 +527,14 @@ class SettingsActivity : AppCompatActivity() {
             etCustomAiModel.setText(settingsRepo.customAiModel.first())
             etCustomAiKey.setText(settingsRepo.customAiKey.first())
 
+            val savedPaceName = settingsRepo.pacePreset.first()
+            val pacePos = pacePresets.indexOfFirst { it.name == savedPaceName }.let { if (it >= 0) it else 0 }
             val sleepPos = settingsRepo.sleepTimer.first().coerceIn(0, 3)
             val ghostPos = settingsRepo.ghostMode.first().coerceIn(0, 2)
             val savedMonth = settingsRepo.birthdayMonth.first().coerceIn(0, 12)
             val savedDay = settingsRepo.birthdayDay.first().coerceIn(0, 31)
 
+            spinnerPacePreset.setSelection(pacePos, false)
             spinnerSleepTimer.setSelection(sleepPos, false)
             spinnerGhostMode.setSelection(ghostPos, false)
             spinnerMonth.setSelection(savedMonth, false)
@@ -682,6 +717,7 @@ class SettingsActivity : AppCompatActivity() {
                             etCustomAiModel.setText("")
                             etCustomAiKey.setText("")
                             btnViewDiscoveries.text = "ToyBox Discoveries (0)"
+                            spinnerPacePreset.setSelection(0, false)
                             spinnerSleepTimer.setSelection(1, false)
                             spinnerGhostMode.setSelection(0, false)
                             spinnerMonth.setSelection(0, false)
@@ -805,6 +841,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         tvBrainStatus?.text = buildString {
             appendLine("Tier: Spark Core · Stage: ${stage.displayName} (Day ${days + 1})")
+            appendLine("LifeLoop Arc: ${LifeLoopEngine.currentArcSummary()} · Pace: ${BrainAutonomy.pacePreset.displayLabel}")
             appendLine("Trait: ${PersonalityGrowth.getSummary()}")
             appendLine("Brain: ${BrainManager.brain.getTelemetrySummary()}")
             appendLine("Autonomy: ${BrainAutonomy.getInspectorSummary()}")

@@ -11,11 +11,12 @@ import kotlin.math.exp
 class LIFCore(
     val nIn: Int,
     val nHid: Int,
-    private val activeMask: BooleanArray? = null
+    private val activeMask: BooleanArray? = null,
+    private val inputGain: Float = 1.4f
 ) {
     val membrane = FloatArray(nHid) { -65f }
     val vRest = -65f
-    val vThresh = -50f
+    val vThresh = -59.5f
     val tau = 10f
 
     private val random = Random()
@@ -54,7 +55,7 @@ class LIFCore(
             for (k in 0 until nHid) {
                 current += lastSpikes[k] * recurrent[k][j]
             }
-            val dv = (vRest - membrane[j] + current) / tau
+            val dv = (vRest - membrane[j] + current * inputGain) / tau
             val nextV = (membrane[j] + dv).coerceIn(vRest - 18f, vThresh + 8f)
             if (nextV >= vThresh) {
                 spikes[j] = 1f
@@ -100,7 +101,7 @@ class DosCombrain {
     val subCore = LIFCore(inputSize, subSize, maskOf(inputSize, 0, 2, 10, 11, 13, 14, 15, 16, 22, 23))
     val leftCore = LIFCore(inputSize, leftSize, maskOf(inputSize, 0, 1, 2, 3, 10, 11, 12, 17, 19, 20, 21, 22, 23))
     val rightCore = LIFCore(inputSize, rightSize, maskOf(inputSize, 4, 5, 6, 7, 8, 9, 13, 18))
-    val consciousCore = LIFCore(subSize + leftSize + rightSize, consciousSize)
+    val consciousCore = LIFCore(subSize + leftSize + rightSize, consciousSize, inputGain = 3.4f)
 
     private val random = Random()
     private fun gaussian() = random.nextGaussian().toFloat()
@@ -433,12 +434,33 @@ class DosCombrain {
         }
     }
 
-    fun load(context: Context): Boolean = loadFromFile(File(context.filesDir, "brain.json"))
+    fun load(context: Context): Boolean {
+        if (loadFromFile(File(context.filesDir, "brain.json"))) return true
+        return loadFromAsset(context, "base_brain.json")
+    }
 
-    fun loadFromFile(file: File): Boolean = synchronized(lock) {
-        if (!file.exists()) return@synchronized false
+    fun loadFromAsset(context: Context, assetName: String): Boolean {
+        return try {
+            val raw = context.applicationContext.assets.open(assetName).bufferedReader().use { it.readText() }
+            loadFromJsonString(raw)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun loadFromFile(file: File): Boolean {
+        if (!file.exists()) return false
+        return try {
+            loadFromJsonString(file.readText())
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    fun loadFromJsonString(rawJson: String): Boolean = synchronized(lock) {
         return@synchronized try {
-            val json = JSONObject(file.readText())
+            val json = JSONObject(rawJson)
             if (!json.has("version") || json.getInt("version") != BRAIN_VERSION) return@synchronized false
 
             totalLearnSteps = json.optInt("learnSteps", 0)

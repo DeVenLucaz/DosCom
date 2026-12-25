@@ -44,6 +44,16 @@ enum class PlayfulChoice {
     BUDDY_TWIN
 }
 
+enum class CompanionPacePreset(
+    val displayLabel: String,
+    val delayScale: Float,
+    val sleepTimerScale: Float
+) {
+    PLAYFUL("Shimeji Playful", 0.70f, 1.20f),
+    BALANCED("Balanced", 1.00f, 1.00f),
+    CALM("Calm Desk Pet", 1.45f, 0.80f)
+}
+
 data class GroomingSnapshot(
     val trust: Float,
     val energy: Float,
@@ -162,7 +172,8 @@ class AutonomyModel {
         hour: Int,
         isCharging: Boolean,
         unitRoll1: Float = Random.nextFloat(),
-        unitRoll2: Float = Random.nextFloat()
+        unitRoll2: Float = Random.nextFloat(),
+        preset: CompanionPacePreset = CompanionPacePreset.BALANCED
     ): WanderPlan = synchronized(lock) {
         val safeMin = bounds.safeMinX
         val safeMax = max(safeMin + 2, bounds.safeMaxX)
@@ -192,17 +203,20 @@ class AutonomyModel {
             )
         }
 
-        // Tired: takes short, calm strolls nearby
-        if (effectiveEnergy < 0.28f || brainCategory == DosCombrain.CAT_HOME_NAP) {
+        // Tired or Calm Desk Pet gentle mode: takes short, calm strolls nearby
+        if (effectiveEnergy < 0.28f || brainCategory == DosCombrain.CAT_HOME_NAP ||
+            (preset == CompanionPacePreset.CALM && unitRoll2 > 0.35f)
+        ) {
             val delta = ((unitRoll1 - 0.5f) * span * 0.36f).roundToInt()
             val dest = (currentX + delta).coerceIn(safeMin, safeMax)
-            recordChoice("Strolling gently (energy ${(energy * 100).toInt()}%)")
+            recordChoice(if (preset == CompanionPacePreset.CALM) "Calm desk stroll" else "Strolling gently (energy ${(energy * 100).toInt()}%)")
             return@synchronized WanderPlan(dest, "Walking_A", 46f)
         }
 
         // High energetic + curious + trusting mood: occasional autonomous bezel climb & ceiling crawl
-        if (shyness < 0.45f && effectiveEnergy >= 0.72f && curiosity >= 0.65f && trust >= 0.55f &&
-            unitRoll1 >= 0.78f && unitRoll2 < 0.35f
+        val climbChanceBoost = if (preset == CompanionPacePreset.PLAYFUL) 0.48f else 0.35f
+        if (preset != CompanionPacePreset.CALM && shyness < 0.45f && effectiveEnergy >= 0.72f &&
+            curiosity >= 0.65f && trust >= 0.55f && unitRoll1 >= 0.78f && unitRoll2 < climbChanceBoost
         ) {
             val mid = (safeMin + safeMax) / 2
             val dest = if (currentX < mid) safeMax else safeMin
@@ -211,8 +225,9 @@ class AutonomyModel {
         }
 
         // Warm & playful + strong energy/magic/toy lean: dashes briskly across center stage
-        val playfulBoost = if (brainCategory == DosCombrain.CAT_MAGIC || brainCategory == DosCombrain.CAT_TOY) 0.25f else 0f
-        if (trust >= 0.66f && effectiveEnergy >= 0.48f && (unitRoll2 < 0.45f + playfulBoost)) {
+        val playfulBoost = (if (brainCategory == DosCombrain.CAT_MAGIC || brainCategory == DosCombrain.CAT_TOY) 0.25f else 0f) +
+            (if (preset == CompanionPacePreset.PLAYFUL) 0.22f else 0f)
+        if (preset != CompanionPacePreset.CALM && trust >= 0.66f && effectiveEnergy >= 0.48f && (unitRoll2 < 0.45f + playfulBoost)) {
             val dest = (safeMin + (span * 0.12f) + unitRoll1 * (span * 0.76f)).roundToInt()
             val runAnim = if (unitRoll1 < 0.55f) "Running_A" else "Running_B"
             recordChoice("Zooming playfully (trust ${(trust * 100).toInt()}%)")
@@ -230,7 +245,11 @@ class AutonomyModel {
         return@synchronized WanderPlan(dest.coerceIn(safeMin, safeMax), walkAnim, if (walkAnim == "Walking_C") 62f else 56f)
     }
 
-    fun nextWanderDelayMs(isQuiet: Boolean, roll: Float = Random.nextFloat()): Long = synchronized(lock) {
+    fun nextWanderDelayMs(
+        isQuiet: Boolean,
+        roll: Float = Random.nextFloat(),
+        preset: CompanionPacePreset = CompanionPacePreset.BALANCED
+    ): Long = synchronized(lock) {
         val baseMin: Long
         val baseMax: Long
         when {
@@ -247,10 +266,16 @@ class AutonomyModel {
                 baseMax = 80_000L
             }
         }
-        baseMin + ((baseMax - baseMin) * roll.coerceIn(0f, 1f)).toLong()
+        val raw = baseMin + ((baseMax - baseMin) * roll.coerceIn(0f, 1f)).toLong()
+        (raw * preset.delayScale).toLong().coerceIn(15_000L, 160_000L)
     }
 
-    fun effectiveSleepTimerMs(baseTimerMs: Long, isCharging: Boolean, hour: Int): Long = synchronized(lock) {
+    fun effectiveSleepTimerMs(
+        baseTimerMs: Long,
+        isCharging: Boolean,
+        hour: Int,
+        preset: CompanionPacePreset = CompanionPacePreset.BALANCED
+    ): Long = synchronized(lock) {
         if (baseTimerMs == Long.MAX_VALUE) return@synchronized Long.MAX_VALUE
         val isNight = hour >= 22 || hour < 6
         val mult = when {
@@ -260,7 +285,7 @@ class AutonomyModel {
             energy >= 0.78f && (curiosity >= 0.65f || isCharging) -> 1.28f
             else -> 1.0f
         }
-        (baseTimerMs * mult).toLong().coerceAtLeast(45_000L)
+        (baseTimerMs * mult * preset.sleepTimerScale).toLong().coerceAtLeast(45_000L)
     }
 
     fun evaluatePlayfulEvent(
@@ -346,6 +371,9 @@ object BrainAutonomy {
     val model = AutonomyModel()
 
     @Volatile
+    var pacePreset: CompanionPacePreset = CompanionPacePreset.BALANCED
+
+    @Volatile
     private var initialized = false
 
     @Volatile
@@ -389,17 +417,17 @@ object BrainAutonomy {
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val (_, isCharging) = BrainInput.getBatteryInfo(context)
-        val plan = model.planWander(bounds, currentX, brainCategory, isSilentMode, hour, isCharging)
+        val plan = model.planWander(bounds, currentX, brainCategory, isSilentMode, hour, isCharging, preset = pacePreset)
         saveDebounced(context)
         return plan
     }
 
-    fun nextWanderDelayMs(isQuiet: Boolean): Long = model.nextWanderDelayMs(isQuiet)
+    fun nextWanderDelayMs(isQuiet: Boolean): Long = model.nextWanderDelayMs(isQuiet, preset = pacePreset)
 
     fun effectiveSleepTimerMs(context: Context, baseTimerMs: Long): Long {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val (_, isCharging) = BrainInput.getBatteryInfo(context)
-        return model.effectiveSleepTimerMs(baseTimerMs, isCharging, hour)
+        return model.effectiveSleepTimerMs(baseTimerMs, isCharging, hour, preset = pacePreset)
     }
 
     fun chooseTapReaction(): TapDisposition = model.chooseTapReaction()

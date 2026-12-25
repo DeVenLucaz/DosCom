@@ -1,4 +1,4 @@
-# DosCom · v4.3.0
+# DosCom · v5.0.0
 
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*
@@ -47,8 +47,8 @@ Speaks naturally using app awareness, mood, session length, ML Kit unbundled **S
 
 Antenna / eyes glow **sky blue**.
 
-### AWARE 🧠 (Full 3D + Screen Sense)
-Everything in AWAKE, rendered using the custom-sculpted **Astro-ink-drop 3D model** (`DosCom.glb`, `132` animations via hardware-accelerated `<model-viewer>`), plus on-device **Screen Vision (OCR)** and optional Accessibility pointing so DosCom can find elements on screen and read visible text.
+### AWARE 🧠 (2D/3D Toggle + Screen Sense)
+Everything in AWAKE, rendered with either the custom-sculpted **Astro-ink-drop 3D model** (`DosCom.glb`, `76` pruned companion animations via hardware-accelerated `<model-viewer>`) or ultra-smooth **2D WebP sprites** (switchable in Settings), plus on-device **Screen Vision (OCR)** and optional Accessibility pointing/ledge perching.
 
 Antenna / eyes glow **emerald green**.
 
@@ -57,9 +57,9 @@ Antenna / eyes glow **emerald green**.
 ## What DosCom Does
 
 ### Hybrid 2D/3D Astro-ink-drop Visuals
-- **3D Model (`AWARE`):** Custom sculpted `DosCom.glb` with spiral galaxy torso emittance and `132` skeletal animations.
-- **HD Sprite Sheets (`ALIVE` / `AWAKE`):** `20` ultra-crisp `384×384` `2x`-SSAA WebP rows (`12` frames each) covering idle, walk, run, airborne dangling kick, wall-ladder climbs, sword chop, fishing reel, hammering, sneaking, waving, cheering, sitting, and side-back sleeping with closed crescent eyelids.
-- **Cutout ToyBox Sprites:** `256×256` lossless WebP cutouts for every handheld toy, headgear, and discovery item.
+- **3D Model (`AWARE` option):** Custom sculpted `DosCom.glb` with spiral galaxy torso emittance and `76` curated skeletal companion clips (`180ms` smooth crossfades + `ClipChainGrammar`).
+- **HD Sprite Sheets (`33` Rows, up to `24` Frames):** `384×384` `2x`-SSAA WebP sheets covering idle, walk, run, jump chains, wall climbs, crawl, chair/floor sit transitions, sleep lie/rise transitions, sword chop, fishing cast/reel/catch, and live 60–120 FPS procedural eye blinks, gaze, `^_^` crescents, and chest galaxy shimmer.
+- **Bone-Tracked Vinyl-Toy Props:** `26` contrasting `256×256` lossless WebP cutouts driven by `prop_motion_tracks.json` skeletal wrist/head trajectories and handle grip pivots.
 
 ### Moves Like a Creature
 - **Wall-Ladder Descent → Bottom Walk:** When perched high on a screen edge, DosCom spawns a glowing holographic wall ladder (`LadderOverlayView`) along the bezel, climbs straight down rung-by-rung, steps onto the floor, and walks or runs horizontally across the bottom.

@@ -154,25 +154,25 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
   - Added smoothstep acceleration & deceleration curves (`computeStrideEaseFactor`) across floor strides and bezel climbs so starts and stops feel weighted instead of flat sliding.
   - Upgraded `WanderEngine` + `BrainAutonomy` so energetic/curious DosCom can **climb up** side bezels (`ClimbState.CLIMBING_UP`), **crawl upside down** along the top edge (`Crawling`, `180°` roll), and descend smoothly back to the floor.
 
-### Phase 13 (`v4.4.0`): `24-FPS` Sprite Sheets, Missing Action Rows & Bone-Tracked Held Props
-- [ ] **Upgrade Core Sprite Sheets (`12` → `24` Frames / Expanded Row Atlas):**
-  - Build a reproducible rendering pipeline (headless Blender / Three.js over `DosCom.glb` in CI) rendering smooth `24-frame` (`~24–30 FPS`) `2x`-SSAA WebP sheets for core locomotion and Shimeji poses (or optional downloadable HD 24-FPS Sprite Pack if size exceeds core target).
-- [ ] **Add Missing Poses & Screen-Aligned Camera Angles (`20` → `30+` Rows):**
-  - Render true 2D screen-aligned Shimeji rows from the pruned `DosCom.glb` companion clip set: front-friendly **Sit (`Down` / `Idle` / `StandUp`)**, smooth rising **`Lie_Down` & `Lie_StandUp`**, **`Jump_Start` / `Jump_Idle` / `Jump_Land`**, **`Crawling` (top-edge / floor crawl)**, **wall-gripping climbs**, **`Fishing_Cast` / `Fishing_Reeling` / `Fishing_Catch`**, and **blinking / glancing micro-idles** so DosCom feels alive even when standing still.
-- [ ] **Skeleton Bone-Tracked Props (Fix "Floating Sticker Props"):**
-  - Export frame-by-frame `(x, y, rotationDeg)` tracks directly from `DosCom.glb` bones (`handslot.r`, `handslot.l`, `head`) into `prop_motion_tracks.json` so held tools follow wrist swings per frame, plus bake dedicated hand-in-grip hero variants for flagship toys (`Sword`, `Fishing Rod`, `Umbrella`).
+### Phase 13 (`v4.4.0`): `24-FPS` Sprite Sheets, Missing Action Rows & Bone-Tracked Held Props *(Complete ✓)*
+- [x] **Upgrade Core Sprite Sheets (`12` → `24` Frames / Expanded Row Atlas):**
+  - Built reproducible CI Three.js + Playwright rendering pipeline (`scripts/render_doscom_sprites.mjs` + `.github/workflows/render-sprites.yml`) outputting calibrated `2x`-SSAA WebP sheets (`24` frames `6x4` for idle/walk/run/wave/cheer/climb/sneak/crawl; `12–16` frames for sit/lie/jump/fishing/work, total `3.8 MB` across all `33` rows) with dynamic grid decoding & ~`24 FPS` cadence in `CompanionRenderer.kt`.
+- [x] **Add Missing Poses & Screen-Aligned Camera Angles (`20` → `33` Rows):**
+  - Rendered and wired rows `r20..r32`: `Sit_Chair_Idle` / `Sit_Chair_Down`, `Sit_Floor_Down` / `Sit_Floor_StandUp`, `Lie_Down` / `Lie_StandUp`, `Jump_Start` / `Jump_Land`, `Crawling` (L/R), and `Fishing_Cast` / `Fishing_Reeling` / `Fishing_Catch`.
+- [x] **Skeleton Bone-Tracked Props (Fix "Floating Sticker Props"):**
+  - Exported exact glTF Forward-Kinematics projections of `handslot.r`, `handslot.l`, and `head` plus wrist swing angles into `app/src/main/assets/prop_motion_tracks.json` (`scripts/extract_glb_bone_tracks.py`, loaded by `PropMotionTracks.kt`) and anchored held tool rotation directly at handle/hilt grip pivots (`gripPivotX`, `gripPivotY` in `PropGripTable.kt`), guarded by `PropMotionTracksTest`.
 
-### Phase 14 (`v4.5.0`): Virtual Phone Simulator (`DosComSim`), 3D Clip-Chain Grammar & Pre-Trained Instincts
-- [ ] **Offline Multi-Screen Phone Simulator (`DosComSim`):**
-  - Build a fast JVM/Python environment simulating `10,000+` phone episodes across Home, Video/YouTube, Messaging, Reading, Music, Gaming, Late-Night, Charging, and Banking contexts across portrait/landscape resolutions (`720p`, `1080p`, `1440p`).
-- [ ] **Simulation-Trained "Day-1 Instincts" (`base_brain.json`) & 3D Transition Graph:**
-  - Train `DosCombrain` SNN inside `DosComSim` for timing, resting vs. playful pacing, and natural **3D clip-chain grammar** (unlocking smooth multi-clip `DosCom.glb` sequences like `Sit_Floor_Down → Sit_Floor_Idle → Sit_Floor_StandUp`, `Jump_Start → Jump_Idle → Jump_Land`, `Fishing_Cast → Bite → Reeling → Catch`) tailored specifically to 3D movement without locking 2D to the same timing — while continuing to learn uniquely from *your* real grooming.
-- [ ] **Automated Spatial & Naturalness Regression Tests:**
-  - Verify zero bezel/edge cutoffs across all poses (stand, wave, sit, lie, ceiling crawl, UI ledge perch) and smooth pacing recovery in CI before APK release.
-- [ ] **`LifeLoop` 10–30 Min Continuity Arcs & Memory Callbacks:**
-  - Replace isolated 5-second random timer interrupts with cohesive **mood arcs** (*Cozy Evening*, *Curious Explorer*, *Quiet Focus*, *Playful Bezel*) across `RoutineEngine` & `BrainAutonomy`, plus warm memory callbacks in `LocalSpeechEngine` (*remembering learned slang, late-night pace, and shared milestones*).
+### Phase 14 (`v4.5.0`): Virtual Phone Simulator (`DosComSim`), 3D Clip-Chain Grammar & Pre-Trained Instincts *(Complete ✓)*
+- [x] **Offline Multi-Screen Phone Simulator (`DosComSim`):**
+  - Built `scripts/doscom_sim.py` simulating `4,000` episodes across Home, Video, Messaging, Reading, Music, Gaming, Late-Night, Charging, Low-Battery, and Quiet Focus across portrait & landscape configurations, reaching `77.5%` held-out scenario accuracy with calibrated LIF excitability (`vThresh = -59.5f`, `inputGain = 1.4f / 3.4f`).
+- [x] **Simulation-Trained "Day-1 Instincts" (`base_brain.json`) & 3D Transition Graph:**
+  - Exported pre-trained weights to `app/src/main/assets/base_brain.json` (auto-loaded by `DosCombrain.load()` when no user save exists yet) alongside `ClipChainGrammar.kt` (`Sit_Chair_Down -> Idle -> StandUp`, `Jump_Start -> Idle`, `Fishing_*`, seated/lying exit bridges) and smooth `companion.html` crossfades (`180ms`).
+- [x] **Automated Spatial & Naturalness Regression Tests (`SpatialAndLifeLoopTest.kt`):**
+  - Verified zero standing/arm edge clipping across `720x1280`, `1080x2400`, `1440x3120`, and `2400x1080` at all scales (`0.50..1.00`), valid `base_brain.json` SNN confidence, `ClipChainGrammar`, and `LifeLoop` persistence.
+- [x] **`LifeLoop` 10–25 Min Continuity Arcs & Memory Callbacks (`LifeLoopEngine.kt`, `LocalSpeechEngine.kt`):**
+  - Added cohesive 10–25 minute arcs (*Cozy Evening*, *Curious Explorer*, *Quiet Focus*, *Playful Bezel*) shaping `RoutineEngine` continuity plus warm callbacks to learned custom phrases, install-day milestones, and active mood arcs in `LocalSpeechEngine`.
 
-### Phase 15 (`v5.0.0`): Decluttered UX, Pace Presets & Final Polish Release
-- [ ] **Simple vs. Advanced Settings Reorganization:**
-  - Keep main Settings focused on clean daily choices (**Mode**, **2D/3D Renderer**, **Pace Preset**, **Size**, **Sleep**), tucking telemetry/Weights Inspector/Biometrics/Meaning Pack/Custom AI behind an expandable **"Advanced Mind & Packs"** card.
-- [ ] **Companion Pace Presets:** Add `Shimeji Playful` / `Balanced` / `Calm Desk Pet` pacing presets on top of `BrainAutonomy`, then run full on-device side-by-side Shimeji & 3D/2D `AWARE` polish QA.
+### Phase 15 (`v5.0.0`): Decluttered UX, Pace Presets & Final Polish Release *(Implementation Complete · Ready for Final On-Device QA)*
+- [x] **Simple vs. Advanced Settings Reorganization (`activity_settings.xml`, `SettingsActivity.kt`):**
+  - Kept daily settings focused at the top (**Mode**, **3D in AWARE Toggle**, **Pace Preset**, **Size**, **Speed**, **Props**, **Sleep**, **Ghost Mode**, **Permissions**), while tucking Spark Core telemetry, birthdays, toggles, backups, Smart Meaning Pack, and Custom AI neatly behind the expandable **"Advanced Mind, Packs & Backups ▾"** card.
+- [x] **Companion Pace Presets (`CompanionPacePreset`, `BrainAutonomy.kt`, `SettingsRepository.kt`, `DosComBackupManager.kt`):** Added `Balanced`, `Shimeji Playful`, and `Calm Desk Pet` presets persisted in DataStore + backups and wired live into wander cadence, ceiling/dash activity, and sleep readiness; ready for final user install & side-by-side QA!

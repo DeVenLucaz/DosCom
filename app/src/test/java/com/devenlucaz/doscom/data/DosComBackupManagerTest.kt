@@ -24,6 +24,7 @@ class DosComBackupManagerTest {
             longPrefs = mapOf("last_decay_tick" to 123456L),
             stringPrefs = mapOf(
                 "companion_mode" to "AWARE",
+                "pace_preset" to "PLAYFUL",
                 "install_date" to "2026-12-18",
                 "autonomy_state" to """{"version":1,"trust":0.78,"energy":0.84,"curiosity":0.7,"shyness":0.12,"choices":["Zooming playfully"]}""",
                 "custom_ai_key" to "super-secret-must-not-export"
@@ -45,6 +46,7 @@ class DosComBackupManagerTest {
         assertEquals(true, parsed.boolPrefs["biometric_lock_enabled"])
         assertEquals(0.45f, parsed.floatPrefs["sentiment_score"]!!, 0.001f)
         assertEquals("AWARE", parsed.stringPrefs["companion_mode"])
+        assertEquals("PLAYFUL", parsed.stringPrefs["pace_preset"])
         assertTrue(parsed.stringPrefs["autonomy_state"]!!.contains("0.78"))
         assertNull(parsed.stringPrefs["custom_ai_key"])
     }

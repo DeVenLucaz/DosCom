@@ -41,7 +41,8 @@ class SettingsRepository @Inject constructor(
         val CARETAKER_ENABLED = booleanPreferencesKey("caretaker_enabled")
         val CHIRPS_ENABLED = booleanPreferencesKey("chirps_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
-        val PROPS_ENABLED = booleanPreferencesKey("props_enabled")
+        val COMPANION_MODE = stringPreferencesKey("companion_mode")
+        val PACE_PRESET = stringPreferencesKey("pace_preset")
         val AWARE_USE_3D = booleanPreferencesKey("aware_use_3d")
         val BIOMETRIC_LOCK_ENABLED = booleanPreferencesKey("biometric_lock_enabled")
         val CUSTOM_AI_ENABLED = booleanPreferencesKey("custom_ai_enabled")
@@ -68,6 +69,7 @@ class SettingsRepository @Inject constructor(
     val hapticsEnabled: Flow<Boolean> = dataStore.data.map { it[HAPTICS_ENABLED] ?: true }
     val propsEnabled: Flow<Boolean> = dataStore.data.map { it[PROPS_ENABLED] ?: true }
     val awareUse3D: Flow<Boolean> = dataStore.data.map { it[AWARE_USE_3D] ?: true }
+    val pacePreset: Flow<String> = dataStore.data.map { it[PACE_PRESET] ?: "BALANCED" }
     val biometricLockEnabled: Flow<Boolean> = dataStore.data.map { it[BIOMETRIC_LOCK_ENABLED] ?: false }
     val customAiEnabled: Flow<Boolean> = dataStore.data.map { it[CUSTOM_AI_ENABLED] ?: false }
     val customAiUrl: Flow<String> = dataStore.data.map { it[CUSTOM_AI_URL] ?: DEFAULT_LOCAL_AI_URL }
@@ -143,6 +145,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAwareUse3D(enabled: Boolean) {
         dataStore.edit { it[AWARE_USE_3D] = enabled }
+    }
+
+    suspend fun setPacePreset(preset: String) {
+        dataStore.edit { it[PACE_PRESET] = preset }
     }
 
     suspend fun setBiometricLockEnabled(enabled: Boolean) {

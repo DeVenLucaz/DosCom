@@ -104,6 +104,21 @@ class BrainAutonomyTest {
     }
 
     @Test
+    fun pacePresetsAdjustWanderCadenceSleepReadinessAndCeilingPlay() {
+        val model = AutonomyModel()
+        val bounds = WanderBounds(minX = 0, maxX = 1000, floorY = 1800, safeMinX = 40, safeMaxX = 960, topY = 16)
+        val balancedDelay = model.nextWanderDelayMs(isQuiet = false, roll = 0.5f, preset = CompanionPacePreset.BALANCED)
+        val playfulDelay = model.nextWanderDelayMs(isQuiet = false, roll = 0.5f, preset = CompanionPacePreset.PLAYFUL)
+        val calmDelay = model.nextWanderDelayMs(isQuiet = false, roll = 0.5f, preset = CompanionPacePreset.CALM)
+        assertTrue(playfulDelay < balancedDelay)
+        assertTrue(calmDelay > balancedDelay)
+
+        val calmPlan = model.planWander(bounds, 500, DosCombrain.CAT_MAGIC, isSilentMode = false, hour = 14, isCharging = true, unitRoll1 = 0.88f, unitRoll2 = 0.40f, preset = CompanionPacePreset.CALM)
+        assertEquals("Walking_A", calmPlan.animName)
+        assertEquals(null, calmPlan.destY)
+    }
+
+    @Test
     fun jsonSerializationRoundTripsTraitsAndLastThreeChoices() {
         val original = AutonomyModel()
         repeat(3) { original.recordEvent(GroomingEvent.HEADPAT) }

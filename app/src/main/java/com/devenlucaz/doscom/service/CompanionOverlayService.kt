@@ -22,6 +22,7 @@ import android.view.Choreographer
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.devenlucaz.doscom.ai.SmartMeaningEngine
 import com.devenlucaz.doscom.animation.ClimbEngine
+import com.devenlucaz.doscom.animation.ClipChainGrammar
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import com.devenlucaz.doscom.animation.MimeEngine
 import com.devenlucaz.doscom.animation.RoutineEngine
@@ -33,6 +34,7 @@ import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.CompanionPacePreset
 import com.devenlucaz.doscom.brain.GroomingEvent
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
@@ -549,6 +551,13 @@ class CompanionOverlayService : Service() {
                     withContext(Dispatchers.Main) {
                         applyCompanionModeVisuals(ModeManager.getMode(this@CompanionOverlayService))
                     }
+                }
+            }
+            serviceScope.launch {
+                settingsRepo.pacePreset.collect { name ->
+                    BrainAutonomy.pacePreset = runCatching {
+                        CompanionPacePreset.valueOf(name)
+                    }.getOrDefault(CompanionPacePreset.BALANCED)
                 }
             }
             handler.postDelayed(caretakerRunnable, 5 * 60 * 1000L)
@@ -1478,14 +1487,15 @@ class CompanionOverlayService : Service() {
         physicsLastFrameNanos = 0L
         isPhysicsActive = true
         if (vy < -280f * density) {
-            idleEngine.targetState.animationName = "Jump_Start"
-            idleEngine.targetState.animationPlayOnce = true
+            val jumpChain = ClipChainGrammar.jumpLaunchChain()
+            idleEngine.targetState.animationName = jumpChain[0].animName
+            idleEngine.targetState.animationPlayOnce = jumpChain[0].playOnce
             handler.postDelayed({
                 if (isPhysicsActive && !idleEngine.isSleeping) {
-                    idleEngine.targetState.animationName = "Jump_Idle"
-                    idleEngine.targetState.animationPlayOnce = false
+                    idleEngine.targetState.animationName = jumpChain[1].animName
+                    idleEngine.targetState.animationPlayOnce = jumpChain[1].playOnce
                 }
-            }, 220L)
+            }, jumpChain[0].durationMs)
         } else {
             idleEngine.targetState.animationName = "Jump_Idle"
             idleEngine.targetState.animationPlayOnce = false
@@ -1539,14 +1549,15 @@ class CompanionOverlayService : Service() {
             ShimejiPhysics.LandingType.LEDGE -> {
                 isPerchingOnLedge = true
                 idleEngine.targetState.bodyRotation = 0f
-                idleEngine.targetState.animationName = "Sit_Chair_Down"
-                idleEngine.targetState.animationPlayOnce = true
+                val perchChain = ClipChainGrammar.ledgePerchChain()
+                idleEngine.targetState.animationName = perchChain[0].animName
+                idleEngine.targetState.animationPlayOnce = perchChain[0].playOnce
                 handler.postDelayed({
                     if (isPerchingOnLedge && !idleEngine.isSleeping) {
-                        idleEngine.targetState.animationName = "Sit_Chair_Idle"
-                        idleEngine.targetState.animationPlayOnce = false
+                        idleEngine.targetState.animationName = perchChain[1].animName
+                        idleEngine.targetState.animationPlayOnce = perchChain[1].playOnce
                     }
-                }, 650L)
+                }, perchChain[0].durationMs)
                 if (ModeManager.getMode(this) != CompanionMode.ALIVE && !isQuietNow()) {
                     showSpeechBubble("Ooh, comfy ledge! 😊", layoutParams.x, layoutParams.y)
                 }

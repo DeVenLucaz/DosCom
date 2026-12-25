@@ -6,6 +6,7 @@ import com.devenlucaz.doscom.brain.AppPreferenceMemory
 import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.LifeLoopEngine
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.data.dataStore
@@ -103,8 +104,9 @@ object LocalSpeechEngine {
             val lessons = BrainManager.brain.totalLearnSteps
             val focus = BrainManager.brain.getCategoryLabel()
             val autonomy = BrainAutonomy.getInspectorSummary()
+            val arc = LifeLoopEngine.currentArcSummary()
             val vernux = VernuxStore.getStatusSummary()
-            return "Feeling ${mood.name.lowercase()}! Trait: $trait · $lessons brain lessons ($focus) · $discoveries treasures · Home: $corner · Autonomy: $autonomy · Vernux: $vernux"
+            return "Feeling ${mood.name.lowercase()}! Arc: $arc · Trait: $trait · $lessons brain lessons ($focus) · $discoveries treasures · Home: $corner · Autonomy: $autonomy · Vernux: $vernux"
         }
         if (triggerLower.contains("treasure") || triggerLower.contains("discovery") || triggerLower.contains("found")) {
             val count = DiscoverySystem.getCollectionSnapshot().size
@@ -201,8 +203,9 @@ object LocalSpeechEngine {
                 }
             }
             triggerLower.contains("what") && triggerLower.contains("doing") -> {
-                if (sessionMinutes >= 20) "Chilling with you on $appName for ${sessionMinutes}m! 👀"
-                else "Just exploring $appName with you!"
+                val arc = LifeLoopEngine.currentArcSummary()
+                if (sessionMinutes >= 20) "$arc on $appName for ${sessionMinutes}m! 👀"
+                else "$arc — exploring $appName with you!"
             }
             triggerLower.contains("sleep") || triggerLower.contains("tired") -> {
                 if (isLateNight) "Yawn... it's late, let's both rest soon! 😴"
@@ -229,8 +232,13 @@ object LocalSpeechEngine {
                 } else "Checking power levels... beep!"
             }
             triggerLower.contains("before") || triggerLower.contains("remember") -> {
+                val alias = VernuxStore.phraseMemory.snapshot().firstOrNull()
                 val lastUser = history.toApiMessages().lastOrNull { it["role"] == "user" }?.get("text")
-                if (!lastUser.isNullOrBlank()) "Earlier you told me: \"$lastUser\"! 🧠" else null
+                when {
+                    !lastUser.isNullOrBlank() -> "Earlier you told me: \"$lastUser\"! 🧠"
+                    alias != null -> "I still remember you taught me \"${alias.phrase}\"! 🧠"
+                    else -> null
+                }
             }
             else -> null
         }
@@ -324,6 +332,19 @@ object LocalSpeechEngine {
         if (!prevTopic.isNullOrBlank() && prevTopic.length <= 28) {
             pool.add("Still thinking about \"$prevTopic\"!")
         }
+        val topPhrase = VernuxStore.phraseMemory.snapshot().firstOrNull()
+        if (topPhrase != null) {
+            pool.add("Still remember our shortcut \"${topPhrase.phrase}\" ✨")
+        }
+        if (appContext != null) {
+            val days = runCatching {
+                ChronoUnit.DAYS.between(BirthdaySystem.getInstallDate(appContext), LocalDate.now()).coerceAtLeast(0L)
+            }.getOrDefault(0L)
+            if (days >= 7L) {
+                pool.add("${days} days hanging out together! 🌌")
+            }
+        }
+        pool.add("${LifeLoopEngine.currentArcSummary()} mode with you here!")
         return pool.random()
     }
 

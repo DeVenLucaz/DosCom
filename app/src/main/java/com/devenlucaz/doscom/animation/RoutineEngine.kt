@@ -9,6 +9,7 @@ import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.DosCombrain
 import com.devenlucaz.doscom.brain.GroomingEvent
+import com.devenlucaz.doscom.brain.LifeLoopEngine
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.brain.PersonalityType
@@ -179,9 +180,18 @@ object RoutineEngine {
                 val useBrain = confidence > 4.0f || learnedSteps >= 5
                 val brainCategory = decisions[4]
                 val snap = BrainAutonomy.model.snapshot()
+                val nowCal = java.util.Calendar.getInstance()
+                val isChargingNow = BrainInput.getBatteryInfo(appContext).second
+                LifeLoopEngine.evaluateArc(
+                    hour = nowCal.get(java.util.Calendar.HOUR_OF_DAY),
+                    isCharging = isChargingNow,
+                    isQuietApp = isQuietApp,
+                    snapshot = snap
+                )
 
-                // Decide cluster using learned Brain (80% exploit, 20% explore) + Grooming & Quiet-App protection
-                val category: Int = when {
+                // Decide cluster using learned Brain (80% exploit, 20% explore), LifeLoop arc continuity,
+                // Grooming & Quiet-App protection
+                val baseCategory: Int = when {
                     isQuietApp -> {
                         if (HomeCornerSystem.hasHomeCorner() && Random.nextFloat() < 0.45f) {
                             DosCombrain.CAT_HOME_NAP
@@ -208,6 +218,11 @@ object RoutineEngine {
                         }
                     }
                 }
+                val category: Int = LifeLoopEngine.nudgeCategory(
+                    brainCategory = baseCategory,
+                    isQuietApp = isQuietApp,
+                    hasHomeCorner = HomeCornerSystem.hasHomeCorner()
+                )
 
                 lastActivityStartedMs = System.currentTimeMillis()
                 val activeCatAtStart = BrainInput.lastAppCategory

@@ -16,8 +16,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:background="@drawable/glass_card"
-            >
+            android:background="@drawable/glass_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -79,20 +78,19 @@
                         android:layout_marginStart="4dp">
                         <View android:id="@+id/render_cardAware" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp"/>
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AWARE" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3D + sees screen" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2D / 3D + screen" android:textColor="#AAAAAA" android:textSize="10sp" android:gravity="center"/>
                     </LinearLayout>
 
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Section 2 - APPEARANCE -->
+        <!-- Section 2 - DAILY APPEARANCE & PACE -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:background="@drawable/glass_card"
-            >
+            android:background="@drawable/glass_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -103,10 +101,22 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="APPEARANCE"
+                    android:text="APPEARANCE &amp; PACE"
                     android:textColor="#FFFFFF"
                     android:textStyle="bold"
                     android:layout_marginBottom="12dp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchAwareUse3D"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Use 3D Model in AWARE Mode"
+                    android:textColor="#FFFFFF"
+                    android:checked="true"
+                    android:layout_marginBottom="10dp"/>
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Companion Pace Preset" android:textColor="#FFFFFF"/>
+                <Spinner android:id="@+id/spinnerPacePreset" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"/>
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mascot Size" android:textColor="#FFFFFF"/>
                 <SeekBar
@@ -125,7 +135,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:max="4"
-                    android:progress="2"/>
+                    android:progress="2"
+                    android:layout_marginBottom="10dp"/>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchPropsEnabled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Show Toys, Hats &amp; Glasses (Props)"
+                    android:textColor="#FFFFFF"
+                    android:checked="true"/>
             </LinearLayout>
         </LinearLayout>
 
@@ -134,8 +153,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:background="@drawable/glass_card"
-            >
+            android:background="@drawable/glass_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -154,7 +172,6 @@
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sleep Timer" android:textColor="#FFFFFF"/>
                 <Spinner android:id="@+id/spinnerSleepTimer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp"/>
 
-
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ghost Mode" android:textColor="#FFFFFF"/>
                 <Spinner android:id="@+id/spinnerGhostMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp"/>
 
@@ -165,285 +182,17 @@
                     android:text="Passive Screen Nudges (AWARE)"
                     android:textColor="#FFFFFF"
                     android:checked="true"
-                    android:layout_marginBottom="6dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchPropsEnabled"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Show Toys, Hats &amp; Glasses (Props)"
-                    android:textColor="#FFFFFF"
-                    android:checked="true"
-                    android:layout_marginBottom="6dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchAwareUse3D"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Use 3D Model in AWARE Mode"
-                    android:textColor="#FFFFFF"
-                    android:checked="true"/>
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Section 4 - PERSONALITY -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/glass_card"
-            >
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="PERSONALITY"
-                    android:textColor="#FFFFFF"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="12dp" />
-
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Birthday" android:textColor="#FFFFFF"/>
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="12dp">
-                    <Spinner android:id="@+id/spinnerBirthMonth" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-                    <Spinner android:id="@+id/spinnerBirthDay" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
-                </LinearLayout>
-
-                <Button
-                    android:id="@+id/btnViewDiscoveries"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ToyBox Discoveries (0)"
                     android:layout_marginBottom="10dp"/>
-
-                <Button
-                    android:id="@+id/btnResetBrain"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Reset Brain"
-                    android:layout_marginBottom="12dp"/>
-
-                <TextView
-                    android:id="@+id/tvInstallDate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="DosCom has been with you since [date]"
-                    android:textColor="#AAAAAA"
-                    android:gravity="center"
-                    android:textSize="12sp"/>
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Section 4b - SPARK CORE & MIND -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/glass_card">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="SPARK CORE &amp; MIND"
-                    android:textColor="#FFFFFF"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp"/>
-
-                <TextView
-                    android:id="@+id/tvBrainStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Loading Spark Core status..."
-                    android:textColor="#CCCCCC"
-                    android:textSize="12sp"
-                    android:layout_marginBottom="12dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchSmartReply"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Unbundled Smart Reply (~200 KB offline)"
-                    android:textColor="#FFFFFF"
-                    android:checked="true"
-                    android:layout_marginBottom="6dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchCaretaker"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Gentle Caretaker (Night &amp; Battery)"
-                    android:textColor="#FFFFFF"
-                    android:checked="true"
-                    android:layout_marginBottom="6dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchHaptics"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Micro-Haptics (Bonks, Rungs &amp; Headpats)"
-                    android:textColor="#FFFFFF"
-                    android:checked="true"
-                    android:layout_marginBottom="6dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchChirps"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Soft Chirps (0 KB Pure-Math · Auto-Mutes)"
-                    android:textColor="#FFFFFF"
-                    android:checked="false"
-                    android:layout_marginBottom="8dp"/>
 
                 <Button
                     android:id="@+id/btnCommandCheatSheet"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="What Can I Tell DosCom?"
-                    android:layout_marginBottom="8dp"/>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchBiometricLock"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Lock Backups &amp; Mind Resets (Device Lock)"
-                    android:textColor="#FFFFFF"
-                    android:checked="false"
-                    android:layout_marginBottom="6dp"/>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="10dp">
-
-                    <Button
-                        android:id="@+id/btnExportBackup"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Export Backup"
-                        android:layout_marginEnd="6dp"/>
-
-                    <Button
-                        android:id="@+id/btnImportBackup"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Import Backup"
-                        android:layout_marginStart="6dp"/>
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvMeaningPackStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Smart Meaning Pack (~14.2 MB download): Not installed"
-                    android:textColor="#B8D4E8"
-                    android:textSize="12sp"
-                    android:layout_marginBottom="6dp"/>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="10dp">
-
-                    <Button
-                        android:id="@+id/btnMeaningPackAction"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Download Pack"
-                        android:layout_marginEnd="6dp"/>
-
-                    <Button
-                        android:id="@+id/btnVerifyMeaningPack"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Verify SHA-256"/>
-                </LinearLayout>
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchCustomAi"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Local AI / llamdrop Link (Optional)"
-                    android:textColor="#FFFFFF"
-                    android:checked="false"/>
-
-                <LinearLayout
-                    android:id="@+id/panelCustomAi"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone"
-                    android:layout_marginTop="10dp">
-
-                    <Button
-                        android:id="@+id/btnPresetLlamdrop"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Preset: llamdrop (localhost:8080)"
-                        android:layout_marginBottom="8dp"/>
-
-                    <EditText
-                        android:id="@+id/etCustomAiUrl"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="http://127.0.0.1:8080/v1/chat/completions"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#8888AA"
-                        android:textSize="13sp"
-                        android:inputType="textUri"
-                        android:layout_marginBottom="6dp"/>
-
-                    <EditText
-                        android:id="@+id/etCustomAiModel"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="Model name (optional for llamdrop)"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#8888AA"
-                        android:textSize="13sp"
-                        android:inputType="text"
-                        android:layout_marginBottom="6dp"/>
-
-                    <EditText
-                        android:id="@+id/etCustomAiKey"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="API Key (leave blank for local AI)"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#8888AA"
-                        android:textSize="13sp"
-                        android:inputType="textPassword"
-                        android:layout_marginBottom="8dp"/>
-
-                    <Button
-                        android:id="@+id/btnSaveCustomAi"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Save AI Link"/>
-                </LinearLayout>
+                    android:text="What Can I Tell DosCom?"/>
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Section 5 - PERMISSIONS & COMPATIBILITY -->
+        <!-- Section 4 - PERMISSIONS & SCREEN SENSE -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -530,13 +279,268 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Section 5 - ADVANCED MIND, PACKS & BACKUPS (Expandable) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/glass_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <Button
+                    android:id="@+id/btnToggleAdvancedSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Advanced Mind, Packs &amp; Backups ▾"/>
+
+                <LinearLayout
+                    android:id="@+id/panelAdvancedSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    android:layout_marginTop="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SPARK CORE &amp; MIND INSPECTOR"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp"/>
+
+                    <TextView
+                        android:id="@+id/tvBrainStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Loading Spark Core status..."
+                        android:textColor="#CCCCCC"
+                        android:textSize="12sp"
+                        android:layout_marginBottom="12dp"/>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchSmartReply"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Unbundled Smart Reply (~200 KB offline)"
+                        android:textColor="#FFFFFF"
+                        android:checked="true"
+                        android:layout_marginBottom="6dp"/>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchCaretaker"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Gentle Caretaker (Night &amp; Battery)"
+                        android:textColor="#FFFFFF"
+                        android:checked="true"
+                        android:layout_marginBottom="6dp"/>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchHaptics"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Micro-Haptics (Bonks, Rungs &amp; Headpats)"
+                        android:textColor="#FFFFFF"
+                        android:checked="true"
+                        android:layout_marginBottom="6dp"/>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchChirps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Soft Chirps (0 KB Pure-Math · Auto-Mutes)"
+                        android:textColor="#FFFFFF"
+                        android:checked="false"
+                        android:layout_marginBottom="12dp"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="BIRTHDAY &amp; DISCOVERIES"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp"/>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="10dp">
+                        <Spinner android:id="@+id/spinnerBirthMonth" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+                        <Spinner android:id="@+id/spinnerBirthDay" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="10dp">
+
+                        <Button
+                            android:id="@+id/btnViewDiscoveries"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="ToyBox Discoveries (0)"
+                            android:layout_marginEnd="6dp"/>
+
+                        <Button
+                            android:id="@+id/btnResetBrain"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Reset Brain"/>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvInstallDate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="DosCom has been with you since [date]"
+                        android:textColor="#AAAAAA"
+                        android:gravity="center"
+                        android:textSize="12sp"
+                        android:layout_marginBottom="12dp"/>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchBiometricLock"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Lock Backups &amp; Mind Resets (Device Lock)"
+                        android:textColor="#FFFFFF"
+                        android:checked="false"
+                        android:layout_marginBottom="6dp"/>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="10dp">
+
+                        <Button
+                            android:id="@+id/btnExportBackup"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Export Backup"
+                            android:layout_marginEnd="6dp"/>
+
+                        <Button
+                            android:id="@+id/btnImportBackup"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Import Backup"
+                            android:layout_marginStart="6dp"/>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvMeaningPackStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Smart Meaning Pack (~14.2 MB download): Not installed"
+                        android:textColor="#B8D4E8"
+                        android:textSize="12sp"
+                        android:layout_marginBottom="6dp"/>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="10dp">
+
+                        <Button
+                            android:id="@+id/btnMeaningPackAction"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Download Pack"
+                            android:layout_marginEnd="6dp"/>
+
+                        <Button
+                            android:id="@+id/btnVerifyMeaningPack"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Verify SHA-256"/>
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchCustomAi"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Local AI / llamdrop Link (Optional)"
+                        android:textColor="#FFFFFF"
+                        android:checked="false"/>
+
+                    <LinearLayout
+                        android:id="@+id/panelCustomAi"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone"
+                        android:layout_marginTop="10dp">
+
+                        <Button
+                            android:id="@+id/btnPresetLlamdrop"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Preset: llamdrop (localhost:8080)"
+                            android:layout_marginBottom="8dp"/>
+
+                        <EditText
+                            android:id="@+id/etCustomAiUrl"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="http://127.0.0.1:8080/v1/chat/completions"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#8888AA"
+                            android:textSize="13sp"
+                            android:inputType="textUri"
+                            android:layout_marginBottom="6dp"/>
+
+                        <EditText
+                            android:id="@+id/etCustomAiModel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="Model name (optional for llamdrop)"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#8888AA"
+                            android:textSize="13sp"
+                            android:inputType="text"
+                            android:layout_marginBottom="6dp"/>
+
+                        <EditText
+                            android:id="@+id/etCustomAiKey"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="API Key (leave blank for local AI)"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#8888AA"
+                            android:textSize="13sp"
+                            android:inputType="textPassword"
+                            android:layout_marginBottom="8dp"/>
+
+                        <Button
+                            android:id="@+id/btnSaveCustomAi"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Save AI Link"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- Section 6 - ABOUT -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:background="@drawable/glass_card"
-            >
+            android:background="@drawable/glass_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -556,7 +560,7 @@
                     android:id="@+id/tvVersion"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Version 2.0"
+                    android:text="Version 5.0.0"
                     android:textColor="#FFFFFF"
                     android:layout_marginBottom="12dp"/>
 

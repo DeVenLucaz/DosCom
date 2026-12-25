@@ -43,7 +43,12 @@ class CompanionRenderer @JvmOverloads constructor(
         MODEL_3D
     }
 
-    private data class RowBitmaps(val body: Bitmap, val eyes: Bitmap?)
+    private data class RowBitmaps(
+        val body: Bitmap,
+        val eyes: Bitmap?,
+        val cols: Int,
+        val totalFrames: Int
+    )
 
     private data class FrameFaceAnchor(
         val hasFaceEyes: Boolean,
@@ -65,13 +70,12 @@ class CompanionRenderer @JvmOverloads constructor(
     )
 
     companion object {
-        private const val SPRITE_FRAMES = 12
-        private const val SPRITE_COLS = 4
+        private const val MAX_SPRITE_ROW = 32
         private const val SPRITE_CELL = 384
         private const val PROP_COLS = 6
         private const val PROP_CELL = 256
 
-        private val spriteRowCache = object : LruCache<Int, RowBitmaps>(4) {
+        private val spriteRowCache = object : LruCache<Int, RowBitmaps>(6) {
             override fun entryRemoved(evicted: Boolean, key: Int?, oldValue: RowBitmaps?, newValue: RowBitmaps?) {
                 // Keep GC-managed without forced recycle in case a frame draw is mid-flight
             }
@@ -79,24 +83,32 @@ class CompanionRenderer @JvmOverloads constructor(
 
         private val frameAnchorCache = HashMap<Int, Array<FrameFaceAnchor?>>()
 
+        private fun isFrontFaceRow(row: Int): Boolean =
+            row == 0 || row == 1 || row == 6 || row == 7 || row == 8 ||
+                row == 20 || row == 29 || row == 30 || row == 31 || row == 32
+
         private fun getFrameAnchor(row: Int, frame: Int, rowBitmaps: RowBitmaps): FrameFaceAnchor? {
-            if (row != 0 && row != 1 && row != 6 && row != 7 && row != 8) return null
-            val f = frame.coerceIn(0, SPRITE_FRAMES - 1)
+            if (!isFrontFaceRow(row)) return null
+            val total = rowBitmaps.totalFrames.coerceAtLeast(1)
+            val f = frame.coerceIn(0, total - 1)
             synchronized(frameAnchorCache) {
-                val arr = frameAnchorCache.getOrPut(row) { arrayOfNulls(SPRITE_FRAMES) }
+                val arr = frameAnchorCache[row]?.takeIf { it.size == total }
+                    ?: arrayOfNulls<FrameFaceAnchor?>(total).also { frameAnchorCache[row] = it }
                 arr[f]?.let { return it }
             }
             val computed = extractFrameAnchor(rowBitmaps, f)
             synchronized(frameAnchorCache) {
-                val arr = frameAnchorCache.getOrPut(row) { arrayOfNulls(SPRITE_FRAMES) }
+                val arr = frameAnchorCache[row]?.takeIf { it.size == total }
+                    ?: arrayOfNulls<FrameFaceAnchor?>(total).also { frameAnchorCache[row] = it }
                 arr[f] = computed
             }
             return computed
         }
 
         private fun extractFrameAnchor(rowBitmaps: RowBitmaps, frame: Int): FrameFaceAnchor {
-            val col = frame % SPRITE_COLS
-            val gridRow = frame / SPRITE_COLS
+            val cols = rowBitmaps.cols.coerceAtLeast(1)
+            val col = frame % cols
+            val gridRow = frame / cols
             val baseX = col * SPRITE_CELL
             val baseY = gridRow * SPRITE_CELL
             val eyes = rowBitmaps.eyes ?: return FrameFaceAnchor(
@@ -230,7 +242,7 @@ class CompanionRenderer @JvmOverloads constructor(
         @Volatile private var cachedPropSheet: Bitmap? = null
 
         private fun getRowBitmaps(context: Context, row: Int): RowBitmaps? {
-            val safeRow = row.coerceIn(0, 19)
+            val safeRow = row.coerceIn(0, MAX_SPRITE_ROW)
             spriteRowCache.get(safeRow)?.let { return it }
             synchronized(spriteRowCache) {
                 spriteRowCache.get(safeRow)?.let { return it }
@@ -243,7 +255,10 @@ class CompanionRenderer @JvmOverloads constructor(
                 val eyes = runCatching {
                     assets.open(eyesName).use { BitmapFactory.decodeStream(it) }
                 }.getOrNull()
-                return RowBitmaps(body, eyes).also { spriteRowCache.put(safeRow, it) }
+                val cols = (body.width / SPRITE_CELL).coerceAtLeast(1)
+                val gridRows = (body.height / SPRITE_CELL).coerceAtLeast(1)
+                val totalFrames = (cols * gridRows).coerceAtLeast(1)
+                return RowBitmaps(body, eyes, cols, totalFrames).also { spriteRowCache.put(safeRow, it) }
             }
         }
 
@@ -402,25 +417,28 @@ class CompanionRenderer @JvmOverloads constructor(
         override fun run() {
             if (isReleased || !isAttached || renderMode != RenderMode.SPRITE_2D) return
             val row = resolveSpriteRow(state.animationName, state.bodyRotationY)
+            val rowBitmaps = getRowBitmaps(context, row)
+            val totalFrames = rowBitmaps?.totalFrames ?: 12
             if (row != lastSpriteRow) {
                 lastSpriteRow = row
                 spriteFrame = 0
             } else if (state.animationPlayOnce) {
-                if (spriteFrame < SPRITE_FRAMES - 1) {
+                if (spriteFrame < totalFrames - 1) {
                     spriteFrame++
                 }
             } else {
-                spriteFrame = (spriteFrame + 1) % SPRITE_FRAMES
+                spriteFrame = (spriteFrame + 1) % totalFrames
             }
             invalidate()
 
             val speed = state.animationSpeed.coerceIn(0.25f, 3.0f)
             val intervalMs = when {
-                row == 9 -> 150L // Gentle calm sleeping chest breathing across 12 frames
-                row == 14 || row == 15 -> (55f / speed).toLong().coerceIn(28L, 120L)
-                row == 18 || row == 19 -> (78f / speed).toLong().coerceIn(40L, 170L)
-                row == 0 || row == 1 || row == 8 -> (90f / speed).toLong().coerceIn(45L, 220L)
-                else -> (62f / speed).toLong().coerceIn(28L, 160L)
+                row == 9 -> 145L // Calm sleeping chest breathing
+                row == 14 || row == 15 -> (38f / speed).toLong().coerceIn(24L, 95L)
+                totalFrames >= 24 -> (42f / speed).toLong().coerceIn(24L, 110L) // Smooth 24-FPS locomotion & idles
+                row == 18 || row == 19 -> (55f / speed).toLong().coerceIn(28L, 120L)
+                row == 0 || row == 1 || row == 8 || row == 20 -> (62f / speed).toLong().coerceIn(32L, 140L)
+                else -> (52f / speed).toLong().coerceIn(26L, 130L)
             }
             spriteHandler.postDelayed(this, intervalMs)
         }
@@ -429,6 +447,7 @@ class CompanionRenderer @JvmOverloads constructor(
     init {
         setWillNotDraw(false)
         getPropSheet(context)
+        PropMotionTracks.ensureLoaded(context)
         applyRenderMode()
     }
 
@@ -527,20 +546,32 @@ class CompanionRenderer @JvmOverloads constructor(
         return when {
             animName == "Idle_B" -> 1
             animName == "Climb_Ladder" -> if (yawDeg < 0f) 15 else 14
-            animName == "Sneaking" || animName == "Crawling" -> if (yawDeg < 0f) 19 else 18
+            animName == "Crawling" -> if (yawDeg < 0f) 26 else 25
+            animName == "Sneaking" -> if (yawDeg < 0f) 19 else 18
             animName == "Walking_Backwards" -> if (yawDeg < 0f) 2 else 3
             animName.startsWith("Walking") -> if (yawDeg < 0f) 3 else 2
             animName.startsWith("Running") -> if (yawDeg < 0f) 5 else 4
             animName == "Waving" || animName == "Interact" -> 6
             animName == "Cheering" || animName.startsWith("Ranged_Magic") -> 7
-            animName.startsWith("Sit_Floor") || animName.startsWith("Sit_Chair") ||
-                animName == "Crouching" || animName == "PickUp" -> 8
-            animName == "Lie_StandUp" || animName == "Spawn_Ground" -> 0
+            animName == "Sit_Chair_Down" -> 30
+            animName.startsWith("Sit_Chair") -> 20
+            animName == "Sit_Floor_Down" -> 31
+            animName == "Sit_Floor_StandUp" -> 32
+            animName.startsWith("Sit_Floor") || animName == "Crouching" || animName == "PickUp" -> 8
+            animName == "Lie_Down" -> 21
+            animName == "Lie_StandUp" -> 22
+            animName == "Spawn_Ground" -> 0
             animName.startsWith("Lie_") || animName.contains("Floor") -> 9
+            animName == "Jump_Start" -> 23
+            animName == "Jump_Land" -> 24
             animName.startsWith("Jump_") || animName == "Spawn_Air" -> 10
             animName.startsWith("Dodge_") || animName.startsWith("Hit_") ||
                 animName.startsWith("Death_") || animName == "Throw" -> 11
             animName.startsWith("Melee_") -> 16
+            animName == "Fishing_Cast" -> 27
+            animName == "Fishing_Bite" || animName == "Fishing_Tug" ||
+                animName == "Fishing_Reeling" || animName == "Fishing_Struggling" -> 28
+            animName == "Fishing_Catch" -> 29
             animName.startsWith("Fishing_") -> 17
             animName.startsWith("Work") || animName == "Pickaxing" || animName == "Hammering" ||
                 animName == "Digging" || animName == "Chopping" || animName == "Sawing" ||
@@ -555,9 +586,11 @@ class CompanionRenderer @JvmOverloads constructor(
     private fun drawSprite2D(canvas: Canvas) {
         val row = resolveSpriteRow(state.animationName, state.bodyRotationY)
         val rowBitmaps = getRowBitmaps(context, row) ?: return
-        val frame = spriteFrame.coerceIn(0, SPRITE_FRAMES - 1)
-        val col = frame % SPRITE_COLS
-        val gridRow = frame / SPRITE_COLS
+        val total = rowBitmaps.totalFrames.coerceAtLeast(1)
+        val cols = rowBitmaps.cols.coerceAtLeast(1)
+        val frame = spriteFrame.coerceIn(0, total - 1)
+        val col = frame % cols
+        val gridRow = frame / cols
         srcRect.set(
             col * SPRITE_CELL,
             gridRow * SPRITE_CELL,
@@ -799,7 +832,19 @@ class CompanionRenderer @JvmOverloads constructor(
         if (!propsEnabled) return
         val prop = state.activeProp
         if (prop == PropType.NONE || prop.atlasIndex < 0) return
-        val placement = PropGripTable.resolve(prop, state.animationName, state.bodyRotationY) ?: return
+        val basePlacement = PropGripTable.resolve(prop, state.animationName, state.bodyRotationY) ?: return
+        val currentRow = resolveSpriteRow(state.animationName, state.bodyRotationY)
+        val placement = if (renderMode == RenderMode.SPRITE_2D) {
+            PropMotionTracks.adjustPlacementWithTracks(
+                PropMotionTracks.ensureLoaded(context),
+                prop,
+                currentRow,
+                spriteFrame,
+                basePlacement
+            )
+        } else {
+            basePlacement
+        }
         if (placement.drawBehindBody2D != behindPass && renderMode == RenderMode.SPRITE_2D) return
         if (renderMode == RenderMode.MODEL_3D && behindPass) return
 
@@ -831,7 +876,8 @@ class CompanionRenderer @JvmOverloads constructor(
 
         val px = cx + placement.offsetX * drawW
         val py = squashCy + placement.offsetY * drawH + bobY
-        val half = propSize / 2f
+        val left = px - placement.gripPivotX * propSize
+        val top = py - placement.gripPivotY * propSize
 
         canvas.save()
         if (abs(state.bodyRotation) > 0.25f) {
@@ -843,7 +889,7 @@ class CompanionRenderer @JvmOverloads constructor(
         if (placement.flipHoriz) {
             canvas.scale(-1f, 1f, px, py)
         }
-        propDstRect.set(px - half, py - half, px + half, py + half)
+        propDstRect.set(left, top, left + propSize, top + propSize)
         canvas.drawBitmap(propSheet, propSrcRect, propDstRect, propPaint)
         canvas.restore()
     }
