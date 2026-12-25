@@ -59,14 +59,14 @@ jobs:
         run: rm -f release.keystore
 
       - name: Upload Lint Report Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: DosCom-lint-report
           path: app/build/reports/lint-results-debug.html
 
       - name: Upload APK Artifact
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: DosCom-release
           path: |
