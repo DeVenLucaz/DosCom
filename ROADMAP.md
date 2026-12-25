@@ -115,6 +115,11 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 ### Phase 10 (`v4.1.0`): Brain Autonomy Layer ("Body Skills + Brain Chooses")
 > Built **after** Phases 8 & 9 make every animation, prop, and movement feel rock-solid.
 
+- [ ] **Fix `DosCombrain.kt` Learning Rule *(Smarter, Not Just Bigger)*:**
+  - Replace the fake `epochs = 16` loop (currently just `weight += 16 * lr`) with real **rate-coded + reward-gated / error-modulated updates** (scale credit by normalized firing rate `spikeCounts[h] / duration`, apply `reward - baseline` advantage so already-expected outcomes don't saturate weights toward `±5f`/`±6f`).
+  - Add **eligibility traces / short-term credit assignment** + gentle **weight decay (homeostasis)** so unused habits soften naturally instead of locking in forever.
+  - Stop **blind self-reinforcement** in `RoutineEngine.kt`: lower/remove the automatic `+0.35f` 8-second self-reward and early `learnedSteps >= 3` lock-in; learn primarily from *real* user reactions (headpats, praise, tap-play, shoo/dismiss, quiet-mode toggles, tosses, Vernux commands) plus mild curiosity/context exploration.
+  - Give `subCore`, `leftCore`, and `rightCore` proper **fixed sparse reservoir dynamics** (spectral-radius scaling + refractory/leak tuning) *or* light local plasticity so sensory streams stay rich and distinct instead of flatly saturating `consciousCore.weightsIn`.
 - [ ] **Autonomy Policy Layer over Existing Skills (`BrainAutonomy.kt`):**
   - Keep **skills** built-in (walk, run, climb, jump, cling, wave, cheer, sleep, play toy, peek-a-boo, shy pout, approach user).
   - Hand **choices & temperament** to `DosCombrain` + **Grooming State** (`trust`, `energy`, `curiosity`, `playfulness`, `caution`):
@@ -124,7 +129,7 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
   - Banking/UPI/password safety shield, explicit Quiet Mode, and direct `DosCom-Vernux` tool commands (`"torch on"`, `"timer 5m"`) **always obey immediately** regardless of mood/grooming.
   - Soft personality bounds so poor grooming creates a *shy/quirky* creature — never permanently broken, angry, or dead (*zero fake chores*).
 - [ ] **Transparent Mind Inspector (Settings):** Optional compact card showing DosCom's current autonomy traits (`Trust`, `Energy`, `Curiosity`, `Shyness`) and last 3 brain-chosen actions so you can literally watch grooming change his behavior.
-- [ ] **Unit Test Coverage:** JVM tests covering `SleepState` locks, safe wander-bounds math, per-prop grip table lookups, and `BrainAutonomy` grooming drift/bounds.
+- [ ] **Unit Test Coverage:** JVM tests covering `SleepState` locks, safe wander-bounds math, per-prop grip table lookups, `DosCombrain` reward-baseline/decay/rate-coded learning (no saturation), and `BrainAutonomy` grooming drift/bounds.
 
 ### Phase 11 (`v4.2.0`): Modular Resource Packs *(Planned — Keep Core `~8.3 MB`)*
 > Planned **after** Phase 10 (`v4.1.0`). Downloaded on demand from Settings so phones that skip them keep the `~8.3 MB` core with zero extra RAM or background draw.
