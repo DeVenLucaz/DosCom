@@ -134,9 +134,17 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 >
 > **Core Principle — Shared Mind, Medium-Native Bodies:** `DosCombrain`, `BrainAutonomy`, memory, and tools stay 100% shared across 2D and 3D, **without forcing 2D sprites and the 3D `DosCom.glb` rig to mimic each other 1:1**:
 > - **2D Mode (`Sprites`)** specializes in snappy bezel-gripping Shimeji physics, instant frame swaps, ceiling crawls, and crisp flat-screen silhouettes.
-> - **3D Mode (`DosCom.glb` + Simulation)** specializes in full smooth skeletal clip chains (`132` clips: `Down → Idle → StandUp`, `Jump_Start → Idle → Land`, multi-stage `Fishing`), crossfade pacing, and simulation-learned 3D animation transitions.
+> - **3D Mode (`DosCom.glb` + Simulation)** specializes in full smooth skeletal clip chains (curated companion clips: `Down → Idle → StandUp`, `Jump_Start → Idle → Land`, multi-stage `Fishing`), crossfade pacing, and simulation-learned 3D animation transitions.
 
 ### Phase 12 (`v4.3.0`): Decoupled `AWARE` 2D/3D Toggle + Foot-Locked Motion & Autonomous Shimeji Edges
+- [ ] **Prune `DosCom.glb` & Wire the ~30 Unused Companion Animations *(Smaller APK + Richer 3D)*:**
+  - **Strip non-companion bloat** from `DosCom.glb` (`4.7 MB`) and `animation_map.json`: remove guns/rifles/bows (`Ranged_1H_*`, `Ranged_2H_*`, `Ranged_Bow_*`), 2H/dual-wield/shield combat (`Melee_2H_*`, `Melee_Dualwield_*`, `Melee_Block*`), death/skeleton RPG clips (`Death_*`, `Skeletons_*`), `T-Pose`, and `EXPERIMENTAL_Medium_Transform` — shrinking the 3D asset and APK cleanly.
+  - **Wire the ~25–30 hidden living companion clips** to real triggers & `BrainAutonomy` routines:
+    - **UI Ledge Leg-Dangling (`AWARE`):** `Sit_Chair_Down` → `Sit_Chair_Idle` → `Sit_Chair_StandUp` on app cards/bars instead of `Sit_Floor_Idle`.
+    - **Locomotion & Dodge Variety:** `Walking_B`, `Walking_C`, `Running_B`, `Crawling`, `Walking_Backwards`, `Dodge_Forward`, `Dodge_Left`, `Dodge_Right`, `Hit_B`.
+    - **True Jump & Spawn Chains:** `Jump_Start` → `Jump_Idle` → `Jump_Land`, `Jump_Full_Short`, `Jump_Full_Long`, `Spawn_Air`, `Spawn_Ground`.
+    - **Multi-Stage Fishing Drama:** `Fishing_Cast` → `Fishing_Idle` → `Fishing_Bite` → `Fishing_Tug` / `Fishing_Reeling` / `Fishing_Struggling` → `Fishing_Catch`.
+    - **Held Toys & Curiosity:** `Holding_A`, `Holding_B`, `Holding_C`, `Use_Item`, `Ranged_Magic_Raise`, `Ranged_Magic_Summon`, `Lockpicking`, `Sawing`, `Chopping`, `Working_C`.
 - [ ] **Choose `AWARE` Renderer (`2D Smooth Sprites` vs. `3D Model`):**
   - Decouple intelligence mode (`ALIVE` / `AWAKE` / `AWARE`) from renderer (`SPRITE_2D` vs. `MODEL_3D`) via a toggle in Settings (`AWARE_RENDER_STYLE`).
   - Run full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, `find`, `scroll/back/home`) on either engine — choosing crisp low-battery 2D Shimeji *or* expressive 3D acting freely.
@@ -150,7 +158,7 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 - [ ] **Upgrade Core Sprite Sheets (`12` → `24` Frames / Expanded Row Atlas):**
   - Build a reproducible rendering pipeline (headless Blender / Three.js over `DosCom.glb` in CI) rendering smooth `24-frame` (`~24–30 FPS`) `2x`-SSAA WebP sheets for core locomotion and Shimeji poses (or optional downloadable HD 24-FPS Sprite Pack if size exceeds core target).
 - [ ] **Add Missing Poses & Screen-Aligned Camera Angles (`20` → `30+` Rows):**
-  - Render true 2D screen-aligned rows from `DosCom.glb`'s `132` clips: front-friendly **Sit (`Down` / `Idle` / `StandUp`)**, smooth rising **`Lie_Down` & `Lie_StandUp`**, **`Jump_Start` / `Jump_Idle` / `Jump_Land`**, **`Crawling` (top-edge / floor crawl)**, **wall-gripping climbs**, **`Fishing_Cast` / `Fishing_Reeling` / `Fishing_Catch`**, and **blinking / glancing micro-idles** so DosCom feels alive even when standing still.
+  - Render true 2D screen-aligned Shimeji rows from the pruned `DosCom.glb` companion clip set: front-friendly **Sit (`Down` / `Idle` / `StandUp`)**, smooth rising **`Lie_Down` & `Lie_StandUp`**, **`Jump_Start` / `Jump_Idle` / `Jump_Land`**, **`Crawling` (top-edge / floor crawl)**, **wall-gripping climbs**, **`Fishing_Cast` / `Fishing_Reeling` / `Fishing_Catch`**, and **blinking / glancing micro-idles** so DosCom feels alive even when standing still.
 - [ ] **Skeleton Bone-Tracked Props (Fix "Floating Sticker Props"):**
   - Export frame-by-frame `(x, y, rotationDeg)` tracks directly from `DosCom.glb` bones (`handslot.r`, `handslot.l`, `head`) into `prop_motion_tracks.json` so held tools follow wrist swings per frame, plus bake dedicated hand-in-grip hero variants for flagship toys (`Sword`, `Fishing Rod`, `Umbrella`).
 
