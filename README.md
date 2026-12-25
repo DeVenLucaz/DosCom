@@ -5,14 +5,21 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-00e5ff.svg)](LICENSE)
 [![Android API 26+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-00ff9c.svg)](https://github.com/DeVenLucaz/DosCom/releases/latest)
 
-**Website:** [devenlucaz.github.io/DevLuz](https://devenlucaz.github.io/DevLuz/#projects) · **SNN Research:** [Architecture Deep-Dive](https://devenlucaz.github.io/DevLuz/research.html#doscom-snn) · **Docs:** [Live Wiki](https://github.com/DeVenLucaz/DosCom/wiki) · **Privacy:** [PRIVACY.md](PRIVACY.md) · **Security:** [SECURITY.md](SECURITY.md)
+**Dedicated Site:** [devenlucaz.github.io/DevLuz/doscom](https://devenlucaz.github.io/DevLuz/doscom/) · **SNN Research:** [Architecture Deep-Dive](https://devenlucaz.github.io/DevLuz/research.html#doscom-snn) · **Docs:** [Live Wiki](https://github.com/DeVenLucaz/DosCom/wiki) · **Privacy:** [PRIVACY.md](PRIVACY.md) · **Security:** [SECURITY.md](SECURITY.md)
 
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*
 
-DosCom is a free Android companion (Astro-ink-drop) that lives on your screen as a floating overlay. It is not a chatbot with a face. It is a creature first — curious, playful, emotionally present — that learns your habits and quietly adapts.
+DosCom is a free, open-source **Android Shimeji alternative & 3D floating desktop pet** powered by a pure-Kotlin Spiking Neural Network (**Spark Core**). Unlike bloated ad-filled screen pets or cloud chatbots, DosCom runs **100% offline** on your phone — climbing screen bezels, playing with 26 bone-tracked props, reading screens locally via OCR, and running safe voice commands with zero cloud telemetry.
 
-It reacts to your phone, notices what app you're using, learns when to stay quiet, climbs down a wall ladder before roaming the bottom, entertains itself with cutout ToyBox props, and remembers how interactions make it feel.
+---
+
+## Who Is DosCom For?
+
+- 📱 **Android Shimeji & Desktop Pet Fans:** Want a customizable floating mascot that walks, hangs upside-down from bezels, perches above your keyboard, and never pushes ads or paid skins.
+- 🔒 **Privacy-First Android Users:** Zero camera code, cloud backups disabled (`android:allowBackup="false"`), zero analytics, and strict banking/UPI/password protection.
+- 🧠 **Offline & Local AI Tinkerers:** Combines a real 24-input Leaky Integrate-and-Fire SNN (`DosCombrain`), deterministic offline tools (`DosCom-Vernux`), optional 14.2 MB `MiniLM INT8` fallback, and optional [`llamdrop`](https://github.com/DeVenLucaz/llamdrop) localhost AI linking.
+- 🔋 **Midrange Phone Owners:** Everyday hovering runs on lightweight `2x`-SSAA 2D sprites (~0% idle GPU draw), while `AWARE` mode lets you switch smoothly between 2D Sprites and the 3D `DosCom.glb` rig.
 
 ---
 
@@ -140,6 +147,16 @@ Requires: Android SDK 34+, JDK 17. CI runs unit tests + Android Lint on every pu
 | 🦙 **[llamdrop](https://github.com/DeVenLucaz/llamdrop)** | Run local AI on any device — Android, Linux, Raspberry Pi. |
 | 🟢 **[Vernux](https://github.com/DeVenLucaz/Vernux)** | Offline natural-language CLI for Termux & Linux with 4-tier safety shield. |
 | 🤖 **[Lok.AI](https://github.com/DeVenLucaz/Lok.AI)** | Native Android local GGUF app powered by C++ JNI + `llama.cpp`. |
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+- **Is DosCom free and ad-free?** Yes — DosCom is 100% free and open-source under GNU **GPL-3.0**, with zero ads, subscriptions, or paywalled pets.
+- **Does DosCom send screen data or voice to any cloud server?** Never. SNN weights, habits, slang memory, and OCR frames stay completely on-device inside private storage (`android:allowBackup="false"`).
+- **Is it safe around banking, UPI, and password screens?** Yes — `ActionSafetyShield` strictly blocks Accessibility reads and clicks inside banking/payment apps, PIN/password inputs, lock screens, and uninstall dialogs, and requires tap confirmation (`ConfirmRing`) before external app launches or clipboard copies.
+- **Do I need root or Accessibility permission?** Neither is required. `ALIVE` and `AWAKE` run without Accessibility, and even `AWARE` supports offline **Screen Vision (OCR)** on Android without Accessibility.
+- **Will it drain battery on a midrange phone?** Everyday `ALIVE` and `AWAKE` modes use light 2D sprites (plus `SleepTimerPolicy` auto-naps), and you can even toggle **Use 3D Model in AWARE Mode** off for lightweight 2D performance.
 
 ---
 
