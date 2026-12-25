@@ -493,6 +493,20 @@
                     android:layout_marginBottom="8dp"/>
 
                 <Button
+                    android:id="@+id/btnGrantMic"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Enable Voice Microphone"
+                    android:layout_marginBottom="8dp"/>
+
+                <Button
+                    android:id="@+id/btnGrantPostNotifs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Enable Notifications (Ghost Mode)"
+                    android:layout_marginBottom="8dp"/>
+
+                <Button
                     android:id="@+id/btnBatteryOptimization"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

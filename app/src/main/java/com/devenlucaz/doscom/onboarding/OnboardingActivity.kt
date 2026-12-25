@@ -117,7 +117,8 @@ class OnboardingActivity : AppCompatActivity() {
                 }
             }
             6 -> {
-                if (ModeManager.getMode(this) == CompanionMode.AWARE) {
+                val mode = ModeManager.getMode(this)
+                if (mode == CompanionMode.AWAKE || mode == CompanionMode.AWARE) {
                     buildStep6(layout, dp)
                 } else {
                     nextStep()
@@ -382,7 +383,7 @@ class OnboardingActivity : AppCompatActivity() {
                 setPadding(0, 0, 0, dp(6))
             })
             guideCard.addView(TextView(this).apply {
-                text = "1. Tap Open Accessibility → Downloaded apps → DosCom once first\n2. Tap Open App Info → tap ⋮ (top-right) → Allow restricted settings\n3. On ColorOS / OPPO where ⋮ doesn't show or after sideloading: enable Shizuku in Obtainium (then reinstall DosCom), or install via ADB — or simply skip and use Screen Vision (OCR)."
+                text = "1. Tap Open Accessibility → Downloaded apps → DosCom once first (same for Notification Peeks later)\n2. Tap Open App Info → tap ⋮ (top-right) → Allow restricted settings — unlocking once unlocks BOTH Accessibility & Notification Peeks\n3. On ColorOS / OPPO where ⋮ doesn't show or after manual APK installs: turn on Shizuku inside Obtainium (then reinstall DosCom), or install via ADB (`adb install -r`) — or simply skip and use Screen Vision (OCR)!"
                 setTextColor(Color.LTGRAY)
                 textSize = 13f
             })

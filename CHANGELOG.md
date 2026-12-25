@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.2.2] - 2026-12-25
+### Fixed
+- **Voice Input Visibility on Android 11–15 (`AndroidManifest.xml`)**: Added `<intent><action android:name="android.speech.RecognitionService" /></intent>` inside `<queries>` so `SpeechRecognizer.isRecognitionAvailable()` does not hide the chat microphone button on Android 11+.
+- **Accessibility Click Event Subscription (`accessibility_service_config.xml`)**: Added `typeViewClicked|typeViewLongClicked|typeViewSelected` to `accessibilityEventTypes` so `RepeatDetector` receives real click events when Accessibility is enabled.
+- **Permission UX & Restricted Settings Guidance (`PermissionHelper.kt`, `OnboardingActivity.kt`, `SettingsActivity.kt`, `activity_settings.xml`)**: Added Settings controls & live status for Voice Microphone (`RECORD_AUDIO`) and App Notifications (`POST_NOTIFICATIONS`), unlocked Onboarding Step 6 (Mic) for `AWAKE` mode as well, and kept **Allow Restricted Settings (App Info)** accessible whenever Accessibility OR Notification Peeks are locked on Android 13+.
+
 ## [4.2.1] - 2026-12-25
 ### Fixed & Added
 - **Standing & Sleep Edge Cutoff Fix (`CompanionOverlayService.kt`)**: Adjusted `getHorizontalEdgeOffsetPx()` to preserve DosCom's full relaxed/waving arm width (`0.24 * drawSize + 4dp` clearance) so arms, hands, and shoulders never clip outside the screen edge while standing or snapping, and added right-side margin clamping in `onBeforeSleep` for the lying sleep pose.
