@@ -7,7 +7,7 @@ import android.content.Intent
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 
 enum class AppCategory {
-    MUSIC, VIDEO, GAMING, CAMERA, MAPS, CALCULATOR, SOCIAL, NEW_INSTALL, OTHER
+    MUSIC, VIDEO, GAMING, CAMERA, MAPS, CALCULATOR, SOCIAL, OTHER
 }
 
 class AppContextWatcher(private val context: Context) {

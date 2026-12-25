@@ -7,9 +7,7 @@ import com.devenlucaz.doscom.data.dataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 object ModeManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -35,14 +33,14 @@ object ModeManager {
         }
     }
 
+    /**
+     * Non-blocking main-thread-safe mode lookup. Cold-boot warmup runs asynchronously
+     * in Application.onCreate while CompanionOverlayService also observes `companionMode` Flow.
+     */
     fun getMode(context: Context): CompanionMode {
         cachedMode?.let { return it }
-        val appContext = context.applicationContext
-        warmup(appContext)
-        val modeString = runBlocking(Dispatchers.IO) {
-            appContext.dataStore.data.first()[SettingsRepository.COMPANION_MODE] ?: CompanionMode.ALIVE.name
-        }
-        return parseMode(modeString).also { cachedMode = it }
+        warmup(context.applicationContext)
+        return cachedMode ?: CompanionMode.ALIVE
     }
 
     fun setMode(context: Context, mode: CompanionMode) {

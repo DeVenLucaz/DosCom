@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.3] - 2026-12-25
+### Added & Polished
+- **Rebuilt 26 Distinct-Color 3D Vinyl-Toy Props (`toy_props_sheet.webp`)**: Replaced all legacy flat 2D stickers with a cohesive `6×5` (`1536×1280`, exact `256×256` transparent cells, `290 KB` WebP) sculpted 3D vinyl-toy prop atlas featuring bright contrasting colors and crisp dark outlines across all `26` `PropType` entries (zero shared/duplicate slots).
+- **Calibrated Per-Prop Grip Table (`PropGripTable.kt`, `CompanionRenderer.kt`)**: Replaced the single hardcoded offset with calibrated eye/crown/hand/lap/floor anchors (`centerLocked` hats & glasses, left-facing horizontal flips for directional tools, bounce squash tracking, and `Sit_Floor` / `PickUp` pose overrides).
+- **All 26 Props Wired**: Connected `FLASHLIGHT` (`"torch on"`), `PARTY_HORN` (cheers/birthdays), `TINY_PHONE` (notification peeks & social apps), `DETECTIVE_HAT` (`"find"` searches), `PIRATE_HAT` (`MAPS`), `SUNGLASSES` (`CAMERA`/`GAMING`), `UMBRELLA` & `OVERSIZED_GLASSES` (`ToyBoxSystem`).
+- **Phase 9 Stability & Cleanups**: Removed `runBlocking(Dispatchers.IO)` cold-start stalls in `ModeManager`, `BirthdaySystem`, and `EmotionalMemory`; normalized `HomeCornerSystem` to orientation-independent screen fractions `(0..1)`; removed `ACTION_BATTERY_CHANGED` wakeups in `PhoneEventReceiver`; and deleted dead `TouchModeManager.kt`, `CoordinateMapper.kt`, `ClimbEngine.startClimb()`, `EMOTION_MEMORY`, `NEW_INSTALL`, and 13 unused `AnimationState` fields.
+
 ## [4.0.2] - 2026-12-25
 ### Fixed
 - **Audit Repair of `v3.9.2` – `v4.0.1` Features**:

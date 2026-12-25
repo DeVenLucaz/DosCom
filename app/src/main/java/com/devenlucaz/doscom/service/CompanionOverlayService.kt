@@ -656,6 +656,7 @@ class CompanionOverlayService : Service() {
             PersonalityGrowth.record(PersonalityEvent.TOY_PLAYED, this@CompanionOverlayService)
 
             if (BirthdaySystem.isDosComBirthday(this@CompanionOverlayService)) {
+                idleEngine.targetState.activeProp = PropType.PARTY_HORN
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 1.45f
                 idleEngine.targetState.animationName = "Cheering"
@@ -1721,6 +1722,7 @@ class CompanionOverlayService : Service() {
             }
             "creature_wave" -> {
                 if (idleEngine.isSleeping) idleEngine.wakeUp()
+                idleEngine.targetState.activeProp = PropType.PARTY_HORN
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 1.45f
                 idleEngine.targetState.animationName = "Cheering"
@@ -1799,6 +1801,11 @@ class CompanionOverlayService : Service() {
             }
             "tool_torch_on" -> {
                 val ok = VernuxActionExecutor.setFlashlight(this, true).isSuccess
+                if (ok && !idleEngine.isSleeping) {
+                    idleEngine.targetState.activeProp = PropType.FLASHLIGHT
+                    idleEngine.targetState.animationName = "Idle_B"
+                    scheduleResetToIdle(4500L, scheduleNextWander = true)
+                }
                 val msg = if (ok) {
                     VernuxResponseFormatter.formatReply("Torch on ✓", "Light beam ready!", style, "🔦")
                 } else {
@@ -1808,6 +1815,9 @@ class CompanionOverlayService : Service() {
             }
             "tool_torch_off" -> {
                 val ok = VernuxActionExecutor.setFlashlight(this, false).isSuccess
+                if (idleEngine.targetState.activeProp == PropType.FLASHLIGHT) {
+                    idleEngine.targetState.activeProp = PropType.NONE
+                }
                 val msg = if (ok) {
                     VernuxResponseFormatter.formatReply("Torch off ✓", "Lights out!", style, "🌙")
                 } else {
@@ -1972,6 +1982,9 @@ class CompanionOverlayService : Service() {
         }
 
         showSpeechBubble("Looking for \"$keywords\"...", layoutParams.x, layoutParams.y)
+        if (!idleEngine.isSleeping) {
+            idleEngine.targetState.activeProp = PropType.DETECTIVE_HAT
+        }
 
         serviceScope.launch {
             val charSizePx = (80 * resources.displayMetrics.density).toInt()
@@ -1996,6 +2009,9 @@ class CompanionOverlayService : Service() {
                         idleEngine.targetState.bodyRotation = -15f
                         handler.postDelayed({
                             idleEngine.targetState.bodyRotation = 0f
+                            if (idleEngine.targetState.activeProp == PropType.DETECTIVE_HAT) {
+                                idleEngine.targetState.activeProp = PropType.NONE
+                            }
                         }, 150)
                     }, 150)
                 } else {
@@ -2058,12 +2074,13 @@ class CompanionOverlayService : Service() {
                         }
                     }
 
+                    val bottomInset = ScreenMetrics.getBottomSystemInset(this@CompanionOverlayService)
                     val edgeOffset = getHorizontalEdgeOffsetPx(charSize)
                     val bottomPad = getBottomVisualPadPx(charSize)
                     var finalX = (centerX - charSize / 2f).roundToInt()
                     var finalY = (centerY - charSize / 2f).roundToInt()
                     finalX = max(-edgeOffset, min(finalX, screenWidth - charSize + edgeOffset))
-                    finalY = max(-bottomPad, min(finalY, screenHeight - charSize - statusBarHeight + bottomPad))
+                    finalY = max(-bottomPad, min(finalY, screenHeight - charSize - statusBarHeight - bottomInset + bottomPad))
 
                     showConfirmRing(targetCenterX, targetCenterY) {
                         val currentMood = com.devenlucaz.doscom.personality.MoodEngine.currentMood
@@ -2100,6 +2117,9 @@ class CompanionOverlayService : Service() {
                                     idleEngine.targetState.animationName = "Idle_A"
                                     idleEngine.targetState.animationPlayOnce = false
                                     delay(2600)
+                                    if (idleEngine.targetState.activeProp == PropType.DETECTIVE_HAT) {
+                                        idleEngine.targetState.activeProp = PropType.NONE
+                                    }
                                     idleEngine.targetState.bodyRotationY = 0f
                                     idleEngine.targetState.antennaGlow = 1f
                                     snapToNearestEdge()
@@ -2118,6 +2138,7 @@ class CompanionOverlayService : Service() {
         when (reactionType) {
             DosComNotificationListener.REACTION_WAVE -> {
                 idleEngine.interact()
+                idleEngine.targetState.activeProp = PropType.TINY_PHONE
                 idleEngine.targetState.bodyRotation = 12f
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 1.35f
@@ -2197,14 +2218,14 @@ class CompanionOverlayService : Service() {
                 bubbleText = "Ooh, what are we listening to? 🎵"
             }
             "CAMERA" -> {
-                idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.activeProp = PropType.SUNGLASSES
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.animationName = "Waving"
                 idleEngine.targetState.animationPlayOnce = true
                 bubbleText = "Say cheese! 📸"
             }
             "MAPS" -> {
-                idleEngine.targetState.activeProp = PropType.TREASURE_MAP
+                idleEngine.targetState.activeProp = PropType.PIRATE_HAT
                 idleEngine.targetState.bodyRotationY = -20f
                 idleEngine.targetState.animationName = "Idle_B"
                 idleEngine.targetState.animationPlayOnce = false
@@ -2218,7 +2239,7 @@ class CompanionOverlayService : Service() {
                 bubbleText = "Let me double check the math... 🧮"
             }
             "GAMING" -> {
-                idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.activeProp = PropType.SUNGLASSES
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 1.5f
                 idleEngine.targetState.animationName = "Ranged_Magic_Spellcasting"
@@ -2226,7 +2247,7 @@ class CompanionOverlayService : Service() {
                 bubbleText = "Are we winning? 🎮"
             }
             "SOCIAL" -> {
-                idleEngine.targetState.activeProp = PropType.TINY_CAKE
+                idleEngine.targetState.activeProp = PropType.TINY_PHONE
                 idleEngine.targetState.bodyRotationY = -20f
                 idleEngine.targetState.animationName = "Sit_Floor_Idle"
                 idleEngine.targetState.animationPlayOnce = false

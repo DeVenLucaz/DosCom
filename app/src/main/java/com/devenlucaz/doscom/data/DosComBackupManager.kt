@@ -53,7 +53,7 @@ object DosComBackupManager {
         "passive_observation", "smart_reply_enabled", "caretaker_enabled",
         "haptics_enabled", "chirps_enabled"
     )
-    private val SAFE_FLOAT_KEYS = listOf("sentiment_score")
+    private val SAFE_FLOAT_KEYS = listOf("sentiment_score", "home_corner_pct_x", "home_corner_pct_y")
     private val SAFE_LONG_KEYS = listOf("last_decay_tick")
     private val SAFE_STRING_KEYS = listOf(
         "companion_mode", "install_date", "personality_weights",

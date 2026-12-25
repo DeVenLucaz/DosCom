@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 
 object EmotionalMemory {
@@ -65,16 +64,8 @@ object EmotionalMemory {
         }
     }
 
-    private fun initIfNeeded(context: Context) {
-        if (initialized) return
-        val appContext = context.applicationContext
-        runBlocking(Dispatchers.IO) {
-            loadInternal(appContext)
-        }
-    }
-
     fun recordPositive(context: Context, weight: Float = 0.1f) {
-        initIfNeeded(context)
+        warmup(context)
         synchronized(this) {
             currentSentiment = (currentSentiment + weight).coerceAtMost(1.0f)
         }
@@ -82,7 +73,7 @@ object EmotionalMemory {
     }
 
     fun recordNegative(context: Context, weight: Float = 0.05f) {
-        initIfNeeded(context)
+        warmup(context)
         synchronized(this) {
             currentSentiment = (currentSentiment - weight).coerceAtLeast(-1.0f)
         }
@@ -90,13 +81,12 @@ object EmotionalMemory {
     }
 
     fun getSentiment(context: Context): Float {
-        initIfNeeded(context)
+        warmup(context)
         return currentSentiment
     }
 
     fun getEffectMultiplier(context: Context): Float {
         val sentiment = getSentiment(context)
-        // map -1.0..1.0 to 0.5..1.5
         return 1.0f + (sentiment * 0.5f)
     }
 

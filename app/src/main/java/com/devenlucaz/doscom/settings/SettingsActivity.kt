@@ -28,8 +28,6 @@ import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.mode.CompanionMode
 import com.devenlucaz.doscom.mode.ModeManager
-import com.devenlucaz.doscom.mode.TouchMode
-import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.service.ServiceManager
 import com.devenlucaz.doscom.audio.SoundChirpEngine
@@ -510,7 +508,6 @@ class SettingsActivity : AppCompatActivity() {
                         VernuxStore.reset(this@SettingsActivity)
                         DiscoverySystem.clear(this@SettingsActivity)
                         ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
-                        TouchModeManager.setMode(this@SettingsActivity, TouchMode.INTERACTIVE)
 
                         updateModeUI(CompanionMode.ALIVE)
                         seekMascotSize.progress = 7

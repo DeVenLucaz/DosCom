@@ -24,7 +24,6 @@ class PhoneEventReceiver(
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
-            addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_BATTERY_LOW)
             addAction(Intent.ACTION_HEADSET_PLUG)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -75,7 +74,6 @@ class PhoneEventReceiver(
                     }
                 }, scaledMs(1200L))
             }
-            Intent.ACTION_BATTERY_CHANGED -> {}
             Intent.ACTION_BATTERY_LOW -> {
                 isLowBattery = true
                 onComfortSignal?.invoke("low_battery")

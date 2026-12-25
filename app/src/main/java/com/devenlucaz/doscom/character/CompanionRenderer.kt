@@ -238,10 +238,11 @@ class CompanionRenderer @JvmOverloads constructor(
 
     override fun dispatchDraw(canvas: Canvas) {
         if (renderMode == RenderMode.SPRITE_2D) {
+            drawActiveProp(canvas, behindPass = true)
             drawSprite2D(canvas)
         }
         super.dispatchDraw(canvas)
-        drawActiveProp(canvas)
+        drawActiveProp(canvas, behindPass = false)
         drawZzzOverlay(canvas)
     }
 
@@ -355,9 +356,13 @@ class CompanionRenderer @JvmOverloads constructor(
         canvas.restore()
     }
 
-    private fun drawActiveProp(canvas: Canvas) {
+    private fun drawActiveProp(canvas: Canvas, behindPass: Boolean) {
         val prop = state.activeProp
         if (prop == PropType.NONE || prop.atlasIndex < 0) return
+        val placement = PropGripTable.resolve(prop, state.animationName, state.bodyRotationY) ?: return
+        if (placement.drawBehindBody2D != behindPass && renderMode == RenderMode.SPRITE_2D) return
+        if (renderMode == RenderMode.MODEL_3D && behindPass) return
+
         val propSheet = getPropSheet(context) ?: return
 
         val idx = prop.atlasIndex
@@ -372,26 +377,35 @@ class CompanionRenderer @JvmOverloads constructor(
 
         val density = resources.displayMetrics.density
         val scale = state.scale.coerceIn(0.25f, 1.05f)
+        val sx = state.scaleX.coerceIn(0.65f, 1.35f)
+        val sy = state.squashY.coerceIn(0.65f, 1.35f)
         val dim = minOf(width, height).toFloat()
-        val propSize = dim * 0.28f * scale
+        val drawSize = dim * scale
+        val drawW = drawSize * sx
+        val drawH = drawSize * sy
         val cx = width / 2f + state.bodyOffsetX
         val cy = height / 2f + state.bodyOffsetY
-        val bobY = (sin(SystemClock.uptimeMillis() / 220.0) * 2.5 * density).toFloat()
+        val squashCy = (cy + drawSize * 0.5f) - drawH * 0.5f
+        val propSize = drawSize * placement.scaleMult * ((sx + sy) * 0.5f)
+        val bobY = (sin(SystemClock.uptimeMillis() / 220.0) * 2.0 * density * placement.bobScale).toFloat()
 
-        val px: Float
-        val py: Float
-        if (prop.isHeadgear) {
-            px = cx + dim * 0.02f * scale
-            py = cy - dim * 0.36f * scale + bobY * 0.4f
-        } else {
-            val side = if (state.bodyRotationY < 0f) -1f else 1f
-            px = cx + side * dim * 0.28f * scale
-            py = cy - dim * 0.02f * scale + bobY
-        }
-
+        val px = cx + placement.offsetX * drawW
+        val py = squashCy + placement.offsetY * drawH + bobY
         val half = propSize / 2f
+
+        canvas.save()
+        if (abs(state.bodyRotation) > 0.25f) {
+            canvas.rotate(state.bodyRotation, cx, cy)
+        }
+        if (abs(placement.rotationDeg) > 0.25f) {
+            canvas.rotate(placement.rotationDeg, px, py)
+        }
+        if (placement.flipHoriz) {
+            canvas.scale(-1f, 1f, px, py)
+        }
         propDstRect.set(px - half, py - half, px + half, py + half)
         canvas.drawBitmap(propSheet, propSrcRect, propDstRect, propPaint)
+        canvas.restore()
     }
 
     private fun drawZzzOverlay(canvas: Canvas) {

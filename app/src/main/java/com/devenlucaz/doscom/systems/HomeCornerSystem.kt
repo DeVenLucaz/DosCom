@@ -6,26 +6,41 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.data.dataStore
+import com.devenlucaz.doscom.utils.ScreenMetrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 object HomeCornerSystem {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val counts = ConcurrentHashMap<String, Int>()
+    private val counts = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     @Volatile
-    private var homeCorner: PointF? = null
+    private var cornerFracX: Float? = null
+
+    @Volatile
+    private var cornerFracY: Float? = null
 
     @Volatile
     private var bestBucketCount = 0
 
     @Volatile
     private var initialized = false
+
+    fun toNormalizedFraction(posPx: Int, extentPx: Int): Float {
+        val safeExtent = extentPx.coerceAtLeast(1).toFloat()
+        return (posPx / safeExtent).coerceIn(0f, 1f)
+    }
+
+    fun toBucketKey(fracX: Float, fracY: Float): String {
+        val bx = (fracX.coerceIn(0f, 0.999f) * 10).toInt().coerceIn(0, 9)
+        val by = (fracY.coerceIn(0f, 0.999f) * 10).toInt().coerceIn(0, 9)
+        return "pos_${bx}_${by}"
+    }
 
     fun warmup(context: Context) {
         if (initialized) return
@@ -35,14 +50,27 @@ object HomeCornerSystem {
 
     suspend fun ensureLoaded(context: Context) {
         if (initialized) return
-        val prefs = context.applicationContext.dataStore.data.first()
+        val appContext = context.applicationContext
+        val prefs = appContext.dataStore.data.first()
         synchronized(this) {
             if (initialized) return
-            val hx = prefs[SettingsRepository.HOME_CORNER_X]
-            val hy = prefs[SettingsRepository.HOME_CORNER_Y]
-            if (hx != null && hy != null) {
-                homeCorner = PointF(hx.toFloat(), hy.toFloat())
+            val pctX = prefs[SettingsRepository.HOME_CORNER_PCT_X]
+            val pctY = prefs[SettingsRepository.HOME_CORNER_PCT_Y]
+            if (pctX != null && pctY != null) {
+                cornerFracX = pctX.coerceIn(0f, 1f)
+                cornerFracY = pctY.coerceIn(0f, 1f)
                 bestBucketCount = 12
+            } else {
+                // Migrate legacy raw-pixel favorite corner to resolution/orientation-independent fraction
+                val hx = prefs[SettingsRepository.HOME_CORNER_X]
+                val hy = prefs[SettingsRepository.HOME_CORNER_Y]
+                if (hx != null && hy != null) {
+                    val w = ScreenMetrics.getScreenWidth(appContext)
+                    val h = ScreenMetrics.getScreenHeight(appContext)
+                    cornerFracX = toNormalizedFraction(hx, w)
+                    cornerFracY = toNormalizedFraction(hy, h)
+                    bestBucketCount = 12
+                }
             }
             initialized = true
         }
@@ -50,7 +78,12 @@ object HomeCornerSystem {
 
     fun recordIdlePosition(context: Context, x: Int, y: Int) {
         val appContext = context.applicationContext
-        val keyName = "pos_${x / 100}_${y / 100}"
+        val screenW = ScreenMetrics.getScreenWidth(appContext)
+        val screenH = ScreenMetrics.getScreenHeight(appContext)
+        val fracX = toNormalizedFraction(x, screenW)
+        val fracY = toNormalizedFraction(y, screenH)
+        val keyName = toBucketKey(fracX, fracY)
+
         scope.launch {
             ensureLoaded(appContext)
             val prefKey = intPreferencesKey(keyName)
@@ -61,7 +94,10 @@ object HomeCornerSystem {
                 prefs[prefKey] = next
                 if (next >= 8 && next >= bestBucketCount) {
                     bestBucketCount = next
-                    homeCorner = PointF(x.toFloat(), y.toFloat())
+                    cornerFracX = fracX
+                    cornerFracY = fracY
+                    prefs[SettingsRepository.HOME_CORNER_PCT_X] = fracX
+                    prefs[SettingsRepository.HOME_CORNER_PCT_Y] = fracY
                     prefs[SettingsRepository.HOME_CORNER_X] = x
                     prefs[SettingsRepository.HOME_CORNER_Y] = y
                 }
@@ -69,28 +105,45 @@ object HomeCornerSystem {
         }
     }
 
-    fun getHomeCorner(): PointF? = homeCorner
+    fun hasHomeCorner(): Boolean = cornerFracX != null && cornerFracY != null
 
-    fun isAtHome(x: Float, y: Float): Boolean {
-        val home = homeCorner ?: return false
+    fun getHomeCorner(screenWidth: Int, screenHeight: Int): PointF? {
+        val fx = cornerFracX ?: return null
+        val fy = cornerFracY ?: return null
+        return PointF(fx * screenWidth, fy * screenHeight)
+    }
+
+    fun getHomeCorner(context: Context): PointF? =
+        getHomeCorner(ScreenMetrics.getScreenWidth(context), ScreenMetrics.getScreenHeight(context))
+
+    fun isAtHome(context: Context, x: Float, y: Float): Boolean {
+        val home = getHomeCorner(context) ?: return false
         val dx = x - home.x
         val dy = y - home.y
         return sqrt((dx * dx + dy * dy).toDouble()) < 150.0
     }
 
     fun getSummary(): String {
-        val corner = homeCorner ?: return "Still exploring screen"
-        return "Learned (${corner.x.toInt()}, ${corner.y.toInt()})"
+        val fx = cornerFracX
+        val fy = cornerFracY
+        return if (fx == null || fy == null) {
+            "Still exploring screen"
+        } else {
+            "Learned (${(fx * 100).roundToInt()}%, ${(fy * 100).roundToInt()}%)"
+        }
     }
 
     fun reset(context: Context) {
         val appContext = context.applicationContext
         counts.clear()
-        homeCorner = null
+        cornerFracX = null
+        cornerFracY = null
         bestBucketCount = 0
         initialized = true
         scope.launch {
             appContext.dataStore.edit {
+                it.remove(SettingsRepository.HOME_CORNER_PCT_X)
+                it.remove(SettingsRepository.HOME_CORNER_PCT_Y)
                 it.remove(SettingsRepository.HOME_CORNER_X)
                 it.remove(SettingsRepository.HOME_CORNER_Y)
             }

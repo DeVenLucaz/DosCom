@@ -175,7 +175,7 @@ object RoutineEngine {
                 // Decide cluster using learned Brain (80% exploit, 20% explore) + Quiet-App protection
                 val category: Int = when {
                     isQuietApp -> {
-                        if (HomeCornerSystem.getHomeCorner() != null && Random.nextFloat() < 0.45f) {
+                        if (HomeCornerSystem.hasHomeCorner() && Random.nextFloat() < 0.45f) {
                             DosCombrain.CAT_HOME_NAP
                         } else if (Random.nextFloat() < 0.25f) {
                             DosCombrain.CAT_TOY
@@ -188,7 +188,7 @@ object RoutineEngine {
                         val toyBias = if (dominant == PersonalityType.PLAYFUL || dominant == PersonalityType.EXPLORER) 0.30f else 0.22f
                         val roll = Random.nextFloat()
                         when {
-                            HomeCornerSystem.getHomeCorner() != null && roll < 0.12f -> DosCombrain.CAT_HOME_NAP
+                            HomeCornerSystem.hasHomeCorner() && roll < 0.12f -> DosCombrain.CAT_HOME_NAP
                             roll < 0.12f + toyBias -> DosCombrain.CAT_TOY
                             roll < 0.56f -> DosCombrain.CAT_CHILL
                             roll < 0.82f -> DosCombrain.CAT_WORK
@@ -201,7 +201,7 @@ object RoutineEngine {
                 val activeCatAtStart = BrainInput.lastAppCategory
 
                 if (category == DosCombrain.CAT_HOME_NAP) {
-                    val home = HomeCornerSystem.getHomeCorner()
+                    val home = HomeCornerSystem.getHomeCorner(appContext)
                     val targetOut = intArrayOf(21)
                     registerPendingReward(appContext, inputs, targetOut, -1, activeCatAtStart)
                     isActivityRunning = true

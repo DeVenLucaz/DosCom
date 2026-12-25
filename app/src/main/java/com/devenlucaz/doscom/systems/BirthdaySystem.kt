@@ -7,9 +7,7 @@ import com.devenlucaz.doscom.data.dataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
@@ -54,13 +52,7 @@ object BirthdaySystem {
     }
 
     fun getUserBirthday(context: Context): Pair<Int, Int>? {
-        val appContext = context.applicationContext
-        if (!observerStarted) {
-            warmup(appContext)
-            val prefs = runBlocking(Dispatchers.IO) { appContext.dataStore.data.first() }
-            cachedMonth = prefs[SettingsRepository.BIRTHDAY_MONTH] ?: -1
-            cachedDay = prefs[SettingsRepository.BIRTHDAY_DAY] ?: -1
-        }
+        warmup(context.applicationContext)
         val month = cachedMonth
         val day = cachedDay
         if (month !in 1..12 || day !in 1..31) return null
@@ -69,26 +61,8 @@ object BirthdaySystem {
 
     fun getInstallDate(context: Context): LocalDate {
         cachedInstallDate?.let { return it }
-        val appContext = context.applicationContext
-        warmup(appContext)
-        val dateStr = runBlocking(Dispatchers.IO) {
-            appContext.dataStore.data.first()[SettingsRepository.INSTALL_DATE]
-        }
-        if (dateStr == null) {
-            val now = LocalDate.now()
-            cachedInstallDate = now
-            scope.launch {
-                appContext.dataStore.edit {
-                    if (it[SettingsRepository.INSTALL_DATE] == null) {
-                        it[SettingsRepository.INSTALL_DATE] = now.format(DateTimeFormatter.ISO_LOCAL_DATE)
-                    }
-                }
-            }
-            return now
-        }
-        return runCatching {
-            LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE)
-        }.getOrElse { LocalDate.now() }.also { cachedInstallDate = it }
+        warmup(context.applicationContext)
+        return cachedInstallDate ?: LocalDate.now()
     }
 
     fun isUserBirthday(context: Context): Boolean {
@@ -100,13 +74,10 @@ object BirthdaySystem {
     fun isDosComBirthday(context: Context): Boolean {
         val installDate = getInstallDate(context)
         val now = LocalDate.now()
-        // Same month and day, but not the exact same date (needs to be > 0 years)
         return installDate.monthValue == now.monthValue &&
             installDate.dayOfMonth == now.dayOfMonth &&
             installDate.year < now.year
     }
-
-    fun isDosCombBirthday(context: Context): Boolean = isDosComBirthday(context)
 
     fun getBirthdayDayPhase(): BirthdayPhase {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)

@@ -6,7 +6,6 @@ import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
 import com.devenlucaz.doscom.mode.ModeManager
-import com.devenlucaz.doscom.mode.TouchModeManager
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.systems.BirthdaySystem
 import com.devenlucaz.doscom.systems.DiscoverySystem
@@ -24,7 +23,6 @@ class DosComApplication : Application() {
         super.onCreate()
 
         ModeManager.warmup(this)
-        TouchModeManager.warmup(this)
         EmotionalMemory.warmup(this)
         BirthdaySystem.warmup(this)
         DiscoverySystem.warmup(this)

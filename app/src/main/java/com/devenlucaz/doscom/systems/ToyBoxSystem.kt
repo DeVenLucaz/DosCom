@@ -27,9 +27,9 @@ object ToyBoxSystem {
     fun indexOf(toy: PropType): Int = toyOrder.indexOf(toy)
 
     fun selectToy(context: Context, brainPreferredIdx: Int = -1): PropType {
-        // Quiet apps strongly favor calm toys (BOOK or MAGNIFYING_GLASS)
+        // Quiet apps strongly favor calm toys (BOOK or UMBRELLA)
         if (AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)) {
-            return if (Random.nextFloat() < 0.65f) PropType.BOOK else PropType.MAGNIFYING_GLASS
+            return if (Random.nextFloat() < 0.65f) PropType.BOOK else PropType.UMBRELLA
         }
         val appBest = AppPreferenceMemory.getBestToyIndex(BrainInput.lastAppCategory)
         if (appBest in toyOrder.indices && Random.nextFloat() < 0.45f) {
@@ -40,12 +40,14 @@ object ToyBoxSystem {
         }
         val r = Random.nextInt(100)
         return when {
-            r < 20 -> PropType.FISHING_ROD
-            r < 35 -> PropType.TREASURE_MAP
-            r < 55 -> PropType.MAGNIFYING_GLASS
-            r < 68 -> PropType.CARDBOARD_SWORD
-            r < 82 -> PropType.BINOCULARS
-            else -> PropType.BOOK
+            r < 18 -> PropType.FISHING_ROD
+            r < 32 -> PropType.TREASURE_MAP
+            r < 50 -> PropType.MAGNIFYING_GLASS
+            r < 62 -> PropType.CARDBOARD_SWORD
+            r < 74 -> PropType.BINOCULARS
+            r < 86 -> PropType.BOOK
+            r < 93 -> PropType.UMBRELLA
+            else -> PropType.OVERSIZED_GLASSES
         }
     }
 
