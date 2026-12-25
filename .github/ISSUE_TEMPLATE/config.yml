@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: DosCom Wiki & Guides
+    url: https://github.com/DeVenLucaz/DosCom/wiki
+    about: Check setup steps, Restricted Settings unlock guides, and command lists before opening an issue.
+  - name: Showcase Website & Research Notes
+    url: https://devenlucaz.github.io/DevLuz/research.html#doscom-snn
+    about: Read technical architecture notes on Spark Core SNN and DosCom.
+  - name: Security Vulnerability Report
+    url: https://github.com/DeVenLucaz/DosCom/security/advisories/new
+    about: Report security or Safety Shield issues privately.

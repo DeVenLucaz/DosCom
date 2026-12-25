@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.2.0-rc1] - 2026-12-26 *(Final Test Version)*
+### Security, Quality & Repository Hardening
+- **Zero Cloud Auto-Backup (`AndroidManifest.xml`):** Disabled Android OS automatic cloud backup (`android:allowBackup="false"`) so private `brain.json`, habits, and optional Custom AI keys never sync to Google Drive (all backups stay explicit user-triggered SAF exports via `DosComBackupManager`).
+- **GitHub Community, Privacy & Security Standards:** Added [`SECURITY.md`](SECURITY.md), [`PRIVACY.md`](PRIVACY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), issue/PR templates, Dependabot weekly checks, `SHA256SUMS.txt` release checksums, `./gradlew lintDebug` CI auditing, least-privilege workflow `permissions: contents: read`, and unified `GPL-3.0` licensing across `README.md` and `LICENSE`.
+- **Discoverability & Docs Links:** Added showcase website (`https://devenlucaz.github.io/DevLuz/`), technical research (`research.html#doscom-snn`), and live Wiki (`DeVenLucaz/DosCom/wiki`) references directly to the repo homepage and README.
+
 ## [5.1.0] - 2026-12-26
 ### Fixed (Complete Settings & Sleep Timer Audit)
 - **Sleep Timer Reliability & Performance (`SleepTimerPolicy.kt`, `IdleAnimationEngine.kt`, `WanderEngine.kt`, `RoutineEngine.kt`, `CompanionOverlayService.kt`, `PhoneEventReceiver.kt`):**

@@ -3,6 +3,9 @@ name: Render 24-FPS Sprites & Bone Tracks
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   render-sprites:
     runs-on: ubuntu-latest

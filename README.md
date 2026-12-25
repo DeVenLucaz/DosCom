@@ -1,4 +1,11 @@
-# DosCom · v5.0.0
+# DosCom · v5.2.0-rc1
+
+[![CI Build](https://github.com/DeVenLucaz/DosCom/actions/workflows/build.yml/badge.svg)](https://github.com/DeVenLucaz/DosCom/actions/workflows/build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/DeVenLucaz/DosCom?label=Release&color=00b4ff)](https://github.com/DeVenLucaz/DosCom/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-00e5ff.svg)](LICENSE)
+[![Android API 26+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-00ff9c.svg)](https://github.com/DeVenLucaz/DosCom/releases/latest)
+
+**Website:** [devenlucaz.github.io/DevLuz](https://devenlucaz.github.io/DevLuz/#projects) · **SNN Research:** [Architecture Deep-Dive](https://devenlucaz.github.io/DevLuz/research.html#doscom-snn) · **Docs:** [Live Wiki](https://github.com/DeVenLucaz/DosCom/wiki) · **Privacy:** [PRIVACY.md](PRIVACY.md) · **Security:** [SECURITY.md](SECURITY.md)
 
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*
@@ -27,7 +34,7 @@ https://github.com/DeVenLucaz/DosCom
 **Step 3 — Install and run**
 Complete onboarding (`Display over other apps` + optional Usage Access, Screen Vision, Notifications, Accessibility).
 
-> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~10.5 MiB (universal APK · optional Smart Meaning Pack ~14.2 MB in Settings)
+> **Min Android:** 8.0 (API 26) · **Target:** Android 14 (API 34) · **Size:** ~12.0 MiB (universal APK · optional Smart Meaning Pack ~14.2 MB in Settings)
 
 ---
 
@@ -108,19 +115,20 @@ Tracks decayed persistent sentiment (`EmotionalMemory`) and celebrates both your
 
 ## Tech Stack
 
-Kotlin · DosCom-Vernux (pure-Kotlin intent core + 4-tier Safety Shield) · Optional unbundled Play Services TFLite (`all-MiniLM-L6-v2` INT8 Smart Meaning Pack) · Custom 3D `DosCom.glb` (`<model-viewer>`) · `2x`-SSAA WebP Sprites & 26 Vinyl-Toy Props · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN + Brain Autonomy (pure Kotlin LIF v5) · Jetpack `DataStore` · AndroidX `BiometricPrompt` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · 48 JVM Unit Tests · GitHub Actions CI/CD
+Kotlin · DosCom-Vernux (pure-Kotlin intent core + 4-tier Safety Shield) · Optional unbundled Play Services TFLite (`all-MiniLM-L6-v2` INT8 Smart Meaning Pack) · Custom 3D `DosCom.glb` (`<model-viewer>`, 76 companion clips) · `33`-row `2x`-SSAA WebP Sprites & 26 Bone-Tracked Vinyl-Toy Props · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN + Brain Autonomy (`base_brain.json` Day-1 instincts) · `LifeLoopEngine` & `SleepTimerPolicy` · Jetpack `DataStore` · AndroidX `BiometricPrompt` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · Dark-Cosmic Studio UI · 61 JVM Unit Tests · GitHub Actions CI/CD
 
 ---
 
-## Build from Source
+## Build & Verify from Source
 
 ```bash
 git clone https://github.com/DeVenLucaz/DosCom
 cd DosCom
-./gradlew assembleRelease
+./gradlew testDebugUnitTest lintDebug
+./gradlew assembleDebug
 ```
 
-Requires: Android SDK 34+, JDK 17. CI builds release APKs on every push to `main`.
+Requires: Android SDK 34+, JDK 17. CI runs unit tests + Android Lint on every push and PR, and signs release APKs (`SHA256SUMS.txt` included) on every push to `main`. See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [PRIVACY.md](PRIVACY.md).
 
 ---
 
@@ -137,7 +145,8 @@ Requires: Android SDK 34+, JDK 17. CI builds release APKs on every push to `main
 
 ## License
 
-Source Available — All Rights Reserved.
+Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
+Check [`PRIVACY.md`](PRIVACY.md) and [`SECURITY.md`](SECURITY.md) for offline privacy guarantees and Safety Shield scope.
 
 ---
 
