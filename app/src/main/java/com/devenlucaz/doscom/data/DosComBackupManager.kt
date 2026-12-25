@@ -51,7 +51,7 @@ object DosComBackupManager {
     )
     private val SAFE_BOOL_KEYS = listOf(
         "passive_observation", "smart_reply_enabled", "caretaker_enabled",
-        "haptics_enabled", "chirps_enabled", "props_enabled", "biometric_lock_enabled"
+        "haptics_enabled", "chirps_enabled", "props_enabled", "aware_use_3d", "biometric_lock_enabled"
     )
     private val SAFE_FLOAT_KEYS = listOf("sentiment_score", "home_corner_pct_x", "home_corner_pct_y")
     private val SAFE_LONG_KEYS = listOf("last_decay_tick")

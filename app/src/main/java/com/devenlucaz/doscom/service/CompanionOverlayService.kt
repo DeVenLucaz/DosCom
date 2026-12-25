@@ -117,6 +117,7 @@ class CompanionOverlayService : Service() {
     private var clingReleaseRunnable: Runnable? = null
     private var pendingDiscoveryPocketRunnable: Runnable? = null
     private var pendingShowDiscovery: Discovery? = null
+    @Volatile private var awareUse3D: Boolean = true
     private var activeSpeechBubble: com.devenlucaz.doscom.ui.SpeechBubble? = null
 
     @Volatile private var currentGhostMode: Int = 0
@@ -181,13 +182,19 @@ class CompanionOverlayService : Service() {
         val screenWidth = ScreenMetrics.getScreenWidth(this)
         val screenHeight = ScreenMetrics.getScreenHeight(this)
         val statusBarHeight = ScreenMetrics.getStatusBarHeight(this)
-        val bottomInset = ScreenMetrics.getBottomSystemInset(this)
+        val imeOverlap = if (ModeManager.getMode(this) == CompanionMode.AWARE) {
+            DosComAccessibilityService.instance?.getImeOverlapPx(screenHeight) ?: 0
+        } else {
+            0
+        }
+        val bottomInset = ScreenMetrics.getEffectiveBottomInset(this, imeOverlap)
         val density = resources.displayMetrics.density
         val fallbackSizePx = (160 * density).toInt()
         val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallbackSizePx
         val viewH = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else fallbackSizePx
         val edgeOffset = getHorizontalEdgeOffsetPx(viewW)
         val floorY = max(0, screenHeight - viewH - statusBarHeight - bottomInset + getBottomVisualPadPx(viewH))
+        val topY = max(0, (6f * density).roundToInt())
         val minX = -edgeOffset
         val maxX = max(minX + 1, screenWidth - viewW + edgeOffset)
         val strideMargin = getVisualHeightPx(viewW) * 0.36f + 10f * density
@@ -198,8 +205,26 @@ class CompanionOverlayService : Service() {
             maxX = maxX,
             floorY = floorY,
             safeMinX = safeMinX,
-            safeMaxX = safeMaxX
+            safeMaxX = safeMaxX,
+            topY = topY
         )
+    }
+
+    private fun checkKeyboardPerchAdjustment() {
+        if (!::overlayView.isInitialized || !::layoutParams.isInitialized || !::idleEngine.isInitialized) return
+        if (idleEngine.isSleeping || isPhysicsActive || isPerchingOnLedge || isClingingToWallOrCeiling) return
+        if (touchCoordinator?.isDragging == true) return
+        val bounds = getWanderBounds()
+        val gap = layoutParams.y - bounds.floorY
+        if (gap > (12f * resources.displayMetrics.density)) {
+            if (::wanderEngine.isInitialized) wanderEngine.cancelWander()
+            layoutParams.y = bounds.floorY
+            updateRobotLayout()
+            idleEngine.targetState.bodyRotation = 0f
+            idleEngine.targetState.animationName = "Jump_Land"
+            idleEngine.targetState.animationPlayOnce = true
+            scheduleResetToIdle(650)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -271,7 +296,7 @@ class CompanionOverlayService : Service() {
     }
 
     private fun applyCompanionModeVisuals(mode: CompanionMode) {
-        val is3D = (mode == CompanionMode.AWARE)
+        val is3D = (mode == CompanionMode.AWARE && awareUse3D)
         if (::overlayView.isInitialized) {
             overlayView.antennaColor = modeToAntennaColor(mode)
             overlayView.renderMode = if (is3D) {
@@ -518,7 +543,22 @@ class CompanionOverlayService : Service() {
                     }
                 }
             }
+            serviceScope.launch {
+                settingsRepo.awareUse3D.collect { use3D ->
+                    awareUse3D = use3D
+                    withContext(Dispatchers.Main) {
+                        applyCompanionModeVisuals(ModeManager.getMode(this@CompanionOverlayService))
+                    }
+                }
+            }
             handler.postDelayed(caretakerRunnable, 5 * 60 * 1000L)
+            val imeCheckRunnable = object : Runnable {
+                override fun run() {
+                    checkKeyboardPerchAdjustment()
+                    handler.postDelayed(this, 1800L)
+                }
+            }
+            handler.postDelayed(imeCheckRunnable, 2000L)
         } catch (e: Exception) {
             e.printStackTrace()
             stopSelf()
@@ -549,7 +589,7 @@ class CompanionOverlayService : Service() {
             targetState.scaleX = 1f
             currentState.scale = defaultScale
             currentState.scaleX = 1f
-            isModel3DMode = (initialMode == CompanionMode.AWARE)
+            isModel3DMode = (initialMode == CompanionMode.AWARE && awareUse3D)
             onBeforeSleep = { onReadyToSleep ->
                 RoutineEngine.stopAll()
                 transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
@@ -605,6 +645,9 @@ class CompanionOverlayService : Service() {
             },
             setRotationY = { rot ->
                 idleEngine.targetState.bodyRotationY = rot
+            },
+            setRotationZ = { rotZ ->
+                idleEngine.targetState.bodyRotation = rotZ
             },
             getScale = { getCurrentScale() },
             isSleepingCheck = { ::idleEngine.isInitialized && idleEngine.isSleeping },
@@ -1434,8 +1477,19 @@ class CompanionOverlayService : Service() {
         activePhysicsState = ShimejiPhysics.createState(layoutParams.x.toFloat(), layoutParams.y.toFloat(), vx, vy)
         physicsLastFrameNanos = 0L
         isPhysicsActive = true
-        idleEngine.targetState.animationName = "Jump_Idle"
-        idleEngine.targetState.animationPlayOnce = false
+        if (vy < -280f * density) {
+            idleEngine.targetState.animationName = "Jump_Start"
+            idleEngine.targetState.animationPlayOnce = true
+            handler.postDelayed({
+                if (isPhysicsActive && !idleEngine.isSleeping) {
+                    idleEngine.targetState.animationName = "Jump_Idle"
+                    idleEngine.targetState.animationPlayOnce = false
+                }
+            }, 220L)
+        } else {
+            idleEngine.targetState.animationName = "Jump_Idle"
+            idleEngine.targetState.animationPlayOnce = false
+        }
         Choreographer.getInstance().postFrameCallback(physicsFrameCallback)
     }
 
@@ -1485,8 +1539,14 @@ class CompanionOverlayService : Service() {
             ShimejiPhysics.LandingType.LEDGE -> {
                 isPerchingOnLedge = true
                 idleEngine.targetState.bodyRotation = 0f
-                idleEngine.targetState.animationName = "Sit_Floor_Idle"
-                idleEngine.targetState.animationPlayOnce = false
+                idleEngine.targetState.animationName = "Sit_Chair_Down"
+                idleEngine.targetState.animationPlayOnce = true
+                handler.postDelayed({
+                    if (isPerchingOnLedge && !idleEngine.isSleeping) {
+                        idleEngine.targetState.animationName = "Sit_Chair_Idle"
+                        idleEngine.targetState.animationPlayOnce = false
+                    }
+                }, 650L)
                 if (ModeManager.getMode(this) != CompanionMode.ALIVE && !isQuietNow()) {
                     showSpeechBubble("Ooh, comfy ledge! 😊", layoutParams.x, layoutParams.y)
                 }

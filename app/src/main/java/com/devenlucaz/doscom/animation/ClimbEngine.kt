@@ -1,7 +1,7 @@
 package com.devenlucaz.doscom.animation
 
 enum class ClimbState {
-    IDLE, SLIDING_DOWN
+    IDLE, SLIDING_DOWN, CLIMBING_UP
 }
 
 object ClimbEngine {

@@ -39,15 +39,15 @@ object ToyBoxSystem {
             return toyOrder[brainPreferredIdx]
         }
         val r = Random.nextInt(100)
+        // Earned Props rule: decorative stickers stay triggered by user commands / events,
+        // while random play focuses on active interactive toys.
         return when {
-            r < 18 -> PropType.FISHING_ROD
-            r < 32 -> PropType.TREASURE_MAP
-            r < 50 -> PropType.MAGNIFYING_GLASS
-            r < 62 -> PropType.CARDBOARD_SWORD
-            r < 74 -> PropType.BINOCULARS
-            r < 86 -> PropType.BOOK
-            r < 93 -> PropType.UMBRELLA
-            else -> PropType.OVERSIZED_GLASSES
+            r < 20 -> PropType.FISHING_ROD
+            r < 36 -> PropType.TREASURE_MAP
+            r < 56 -> PropType.MAGNIFYING_GLASS
+            r < 72 -> PropType.CARDBOARD_SWORD
+            r < 86 -> PropType.BINOCULARS
+            else -> PropType.BOOK
         }
     }
 
@@ -76,18 +76,27 @@ object ToyBoxSystem {
             PropType.BOOK -> {
                 engine.targetState.activeProp = PropType.BOOK
                 engine.targetState.bodyRotationY = -20f
-                engine.targetState.animationName = "Sit_Floor_Idle"
-                engine.targetState.animationPlayOnce = false
+                engine.targetState.animationName = "Sit_Floor_Down"
+                engine.targetState.animationPlayOnce = true
                 handler.postDelayed({
-                    engine.targetState.activeProp = PropType.NONE
-                    engine.targetState.bodyRotationY = 0f
-                    if (onSleepRequested != null && Random.nextFloat() < 0.65f) {
-                        onSleepRequested.invoke()
-                    } else {
-                        engine.targetState.animationName = "Idle_A"
-                        onComplete?.invoke()
-                    }
-                }, scaledMs(4500L))
+                    engine.targetState.animationName = "Holding_A"
+                    engine.targetState.animationPlayOnce = false
+                    handler.postDelayed({
+                        engine.targetState.activeProp = PropType.NONE
+                        engine.targetState.bodyRotationY = 0f
+                        if (onSleepRequested != null && Random.nextFloat() < 0.65f) {
+                            onSleepRequested.invoke()
+                        } else {
+                            engine.targetState.animationName = "Sit_Floor_StandUp"
+                            engine.targetState.animationPlayOnce = true
+                            handler.postDelayed({
+                                engine.targetState.animationName = "Idle_A"
+                                engine.targetState.animationPlayOnce = false
+                                onComplete?.invoke()
+                            }, scaledMs(1150L))
+                        }
+                    }, scaledMs(3800L))
+                }, scaledMs(1000L))
             }
             PropType.MAGNIFYING_GLASS -> {
                 engine.targetState.activeProp = PropType.MAGNIFYING_GLASS
@@ -106,7 +115,7 @@ object ToyBoxSystem {
                 engine.targetState.activeProp = PropType.TREASURE_MAP
                 val digAtSpot = {
                     engine.targetState.bodyRotationY = -20f
-                    engine.targetState.animationName = "Idle_B"
+                    engine.targetState.animationName = "Holding_B"
                     engine.targetState.animationPlayOnce = false
                     handler.postDelayed({
                         engine.targetState.animationName = "Digging"
@@ -116,7 +125,7 @@ object ToyBoxSystem {
                             engine.targetState.animationName = "Idle_A"
                             onComplete?.invoke()
                         }, scaledMs(2800L))
-                    }, scaledMs(1200L))
+                    }, scaledMs(1250L))
                 }
 
                 if (wanderEngine != null && exploreBounds != null) {
@@ -124,10 +133,10 @@ object ToyBoxSystem {
                     val span = (maxX - minX).coerceAtLeast(2)
                     val wp1 = minX + (span * 0.25f).toInt()
                     val wp2 = minX + (span * 0.78f).toInt()
-                    wanderEngine.walkTo(wp1, animName = "Walking_A") {
-                        engine.targetState.animationName = "Idle_B"
+                    wanderEngine.walkTo(wp1, animName = "Walking_B") {
+                        engine.targetState.animationName = "Holding_B"
                         handler.postDelayed({
-                            wanderEngine.walkTo(wp2, animName = "Walking_A") {
+                            wanderEngine.walkTo(wp2, animName = "Walking_C") {
                                 digAtSpot()
                             }
                         }, scaledMs(900L))
@@ -145,17 +154,29 @@ object ToyBoxSystem {
                     engine.targetState.animationName = "Fishing_Idle"
                     engine.targetState.animationPlayOnce = false
                     handler.postDelayed({
-                        engine.targetState.animationName = "Fishing_Catch" // 3.233s
+                        engine.targetState.animationName = "Fishing_Bite"
                         engine.targetState.animationPlayOnce = true
                         handler.postDelayed({
-                            engine.targetState.activeProp = PropType.NONE
-                            engine.targetState.bodyRotationY = 0f
-                            engine.targetState.animationName = "Idle_A"
+                            engine.targetState.animationName = "Fishing_Tug"
                             engine.targetState.animationPlayOnce = false
-                            onComplete?.invoke()
-                        }, scaledMs(3300L))
-                    }, scaledMs(4000L))
-                }, scaledMs(2000L))
+                            handler.postDelayed({
+                                engine.targetState.animationName = "Fishing_Reeling"
+                                engine.targetState.animationPlayOnce = false
+                                handler.postDelayed({
+                                    engine.targetState.animationName = "Fishing_Catch" // 3.233s
+                                    engine.targetState.animationPlayOnce = true
+                                    handler.postDelayed({
+                                        engine.targetState.activeProp = PropType.NONE
+                                        engine.targetState.bodyRotationY = 0f
+                                        engine.targetState.animationName = "Idle_A"
+                                        engine.targetState.animationPlayOnce = false
+                                        onComplete?.invoke()
+                                    }, scaledMs(3250L))
+                                }, scaledMs(1350L))
+                            }, scaledMs(1100L))
+                        }, scaledMs(900L))
+                    }, scaledMs(2200L))
+                }, scaledMs(1950L))
             }
             PropType.CARDBOARD_SWORD -> {
                 engine.targetState.activeProp = toy

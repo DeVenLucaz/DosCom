@@ -200,18 +200,34 @@ class AutonomyModel {
             return@synchronized WanderPlan(dest, "Walking_A", 46f)
         }
 
+        // High energetic + curious + trusting mood: occasional autonomous bezel climb & ceiling crawl
+        if (shyness < 0.45f && effectiveEnergy >= 0.72f && curiosity >= 0.65f && trust >= 0.55f &&
+            unitRoll1 >= 0.78f && unitRoll2 < 0.35f
+        ) {
+            val mid = (safeMin + safeMax) / 2
+            val dest = if (currentX < mid) safeMax else safeMin
+            recordChoice("Climbing bezel & ceiling! (${(effectiveEnergy * 100).toInt()}% energy)")
+            return@synchronized WanderPlan(dest.coerceIn(safeMin, safeMax), "Crawling", 44f, destY = bounds.topY)
+        }
+
         // Warm & playful + strong energy/magic/toy lean: dashes briskly across center stage
         val playfulBoost = if (brainCategory == DosCombrain.CAT_MAGIC || brainCategory == DosCombrain.CAT_TOY) 0.25f else 0f
         if (trust >= 0.66f && effectiveEnergy >= 0.48f && (unitRoll2 < 0.45f + playfulBoost)) {
             val dest = (safeMin + (span * 0.12f) + unitRoll1 * (span * 0.76f)).roundToInt()
+            val runAnim = if (unitRoll1 < 0.55f) "Running_A" else "Running_B"
             recordChoice("Zooming playfully (trust ${(trust * 100).toInt()}%)")
-            return@synchronized WanderPlan(dest.coerceIn(safeMin, safeMax), "Running_A", 112f)
+            return@synchronized WanderPlan(dest.coerceIn(safeMin, safeMax), runAnim, if (runAnim == "Running_B") 118f else 112f)
         }
 
-        // Curious exploration
+        // Curious exploration across varied natural walk gaits
         val dest = (safeMin + unitRoll1 * span).roundToInt()
+        val walkAnim = when {
+            unitRoll2 < 0.45f -> "Walking_A"
+            unitRoll2 < 0.75f -> "Walking_B"
+            else -> "Walking_C"
+        }
         recordChoice("Exploring screen (curiosity ${(curiosity * 100).toInt()}%)")
-        return@synchronized WanderPlan(dest.coerceIn(safeMin, safeMax), "Walking_A", 56f)
+        return@synchronized WanderPlan(dest.coerceIn(safeMin, safeMax), walkAnim, if (walkAnim == "Walking_C") 62f else 56f)
     }
 
     fun nextWanderDelayMs(isQuiet: Boolean, roll: Float = Random.nextFloat()): Long = synchronized(lock) {

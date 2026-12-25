@@ -197,7 +197,7 @@ object RoutineEngine {
                     }
                     useBrain && Random.nextFloat() < 0.80f -> brainCategory
                     else -> {
-                        val toyBias = if (dominant == PersonalityType.PLAYFUL || dominant == PersonalityType.EXPLORER) 0.30f else 0.22f
+                        val toyBias = if (dominant == PersonalityType.PLAYFUL || dominant == PersonalityType.EXPLORER) 0.22f else 0.16f
                         val roll = Random.nextFloat()
                         when {
                             HomeCornerSystem.hasHomeCorner() && roll < 0.12f -> DosCombrain.CAT_HOME_NAP
@@ -376,7 +376,8 @@ object RoutineEngine {
 
             "Push_Ups", "Sit_Ups" -> {
                 idleEngine.targetState.bodyRotationY = -45f
-                setAnim(idleEngine, animName, false)
+                val playfulFloorAnim = if (animName == "Push_Ups" && Random.nextFloat() < 0.30f) "Crawling" else animName
+                setAnim(idleEngine, playfulFloorAnim, false)
                 val holdMs = Random.nextLong(15000, 40000)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
@@ -402,8 +403,13 @@ object RoutineEngine {
 
             "Working_A", "Working_B", "Pickaxing", "Hammering", "Digging" -> {
                 idleEngine.targetState.bodyRotationY = -20f
-                setAnim(idleEngine, animName, false)
-                val holdMs = Random.nextLong(20000, 60000)
+                val resolvedWork = when {
+                    animName == "Working_A" && Random.nextFloat() < 0.45f -> listOf("Working_C", "Sawing", "Work_A").random()
+                    animName == "Working_B" && Random.nextFloat() < 0.45f -> listOf("Lockpicking", "Chopping", "Work_B").random()
+                    else -> animName
+                }
+                setAnim(idleEngine, resolvedWork, false)
+                val holdMs = Random.nextLong(20000, 55000)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
                 }, holdMs)
@@ -412,15 +418,27 @@ object RoutineEngine {
             "Ranged_Magic_Spellcasting" -> {
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 1.5f
-                setAnim(idleEngine, animName, true) // 0.667s
+                val magicClip = listOf(
+                    "Ranged_Magic_Spellcasting",
+                    "Ranged_Magic_Raise",
+                    "Ranged_Magic_Summon",
+                    "Ranged_Magic_Spellcasting_Long",
+                    "Ranged_Magic_Shoot"
+                ).random()
+                setAnim(idleEngine, magicClip, true)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
-                }, scaledMs(950L, idleEngine))
+                }, scaledMs(1150L, idleEngine))
             }
 
             "Throw" -> {
                 idleEngine.targetState.bodyRotationY = -15f
-                setAnim(idleEngine, animName, true) // 1.367s
+                val throwVariant = when {
+                    Random.nextFloat() < 0.30f -> "Use_Item"
+                    Random.nextFloat() < 0.30f -> "Jump_Full_Short"
+                    else -> "Throw"
+                }
+                setAnim(idleEngine, throwVariant, true)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
                 }, scaledMs(1450L, idleEngine))
@@ -436,10 +454,11 @@ object RoutineEngine {
 
             "Dodge_Backward" -> {
                 idleEngine.targetState.bodyRotationY = 0f
-                setAnim(idleEngine, animName, true) // 0.400s
+                val dodgeClip = listOf("Dodge_Backward", "Dodge_Left", "Dodge_Right", "Dodge_Forward").random()
+                setAnim(idleEngine, dodgeClip, true)
                 handler.postDelayed({
                     idleThenWander(wanderEngine, idleEngine)
-                }, scaledMs(700L, idleEngine))
+                }, scaledMs(750L, idleEngine))
             }
 
             else -> {

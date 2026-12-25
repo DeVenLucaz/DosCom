@@ -173,6 +173,15 @@
                     android:layout_height="wrap_content"
                     android:text="Show Toys, Hats &amp; Glasses (Props)"
                     android:textColor="#FFFFFF"
+                    android:checked="true"
+                    android:layout_marginBottom="6dp"/>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchAwareUse3D"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Use 3D Model in AWARE Mode"
+                    android:textColor="#FFFFFF"
                     android:checked="true"/>
             </LinearLayout>
         </LinearLayout>

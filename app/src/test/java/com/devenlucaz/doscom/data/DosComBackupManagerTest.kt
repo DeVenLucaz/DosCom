@@ -19,7 +19,7 @@ class DosComBackupManagerTest {
             vernuxPhrasesJson = """{"version":1,"entries":[]}""",
             vernuxStyleJson = """{"version":1,"totalMessages":8,"playfulness":0.72}""",
             intPrefs = mapOf("mascot_scale" to 9, "ghost_mode" to 0),
-            boolPrefs = mapOf("chirps_enabled" to true, "haptics_enabled" to false, "props_enabled" to false, "biometric_lock_enabled" to true),
+            boolPrefs = mapOf("chirps_enabled" to true, "haptics_enabled" to false, "props_enabled" to false, "aware_use_3d" to false, "biometric_lock_enabled" to true),
             floatPrefs = mapOf("sentiment_score" to 0.45f),
             longPrefs = mapOf("last_decay_tick" to 123456L),
             stringPrefs = mapOf(
@@ -41,6 +41,7 @@ class DosComBackupManagerTest {
         assertEquals(9, parsed.intPrefs["mascot_scale"])
         assertEquals(true, parsed.boolPrefs["chirps_enabled"])
         assertEquals(false, parsed.boolPrefs["props_enabled"])
+        assertEquals(false, parsed.boolPrefs["aware_use_3d"])
         assertEquals(true, parsed.boolPrefs["biometric_lock_enabled"])
         assertEquals(0.45f, parsed.floatPrefs["sentiment_score"]!!, 0.001f)
         assertEquals("AWARE", parsed.stringPrefs["companion_mode"])

@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.3.0] - 2026-12-25
+### Added & Improved
+- **Whisper-Thin Bezel Wall Track (`LadderOverlayView.kt`, `OverlayLifecycle.kt`)**: Replaced the oversized `38dp`-wide bright cyan ladder scaffold with an ultra-subtle `10dp` translucent bezel micro-rail (`4.2dp` grip track fading softly at both ends) so bezel climbs never cover content or dwarf DosCom.
+- **Pruned `DosCom.glb` & Wired Hidden Companion Animations (`scripts/prune_doscom_glb.py`, `animation_map.json`)**: Stripped `56` non-companion gun/bow/2H-sword/skeleton/death clips (`132 -> 76`, **`4.61 MB -> 3.01 MB`**), added `GlbAssetManifestTest` validation, and wired unused clips (`Sit_Chair_Down -> Sit_Chair_Idle` on UI ledges, `Jump_Start` launch, `Fishing_Bite -> Tug -> Reeling -> Catch`, `Walking_B/C`, `Running_B`, `Crawling`, `Holding_A/B`, `Sawing`, `Lockpicking`, `Working_C`, `Dodge_Left/Right/Forward`, `Ranged_Magic_Raise/Summon`).
+- **Decoupled `AWARE` 2D/3D Renderer Toggle (`SettingsActivity.kt`, `SettingsRepository.kt`, `DosComBackupManager.kt`)**: Added **"Use 3D Model in AWARE Mode"** (`aware_use_3d`) so full `AWARE` screen vision, OCR, Accessibility, and ledge perching work cleanly on either crisp low-power 2D sprites or the 3D `DosCom.glb` rig.
+- **Live 60–120 FPS 2D Face Expressions & Galaxy Chest (`CompanionRenderer.kt`)**: Added `Choreographer`-paced frame-locked live eye blinking, subtle gaze/gleam, `^_^` happy crescent eyes on waves/cheers/headpats, glowing mouth arcs, and a slow-rotating stardust spiral shimmer over his chest orb.
+- **Foot-Synced Motion Easing, Autonomous Bezel Climbs & Keyboard Perch (`WanderEngine.kt`, `BrainAutonomy.kt`, `ScreenMetrics.kt`, `DosComAccessibilityService.kt`)**: Added smoothstep stride & climb acceleration/deceleration (`computeStrideEaseFactor`), autonomous upward bezel climbs (`ClimbState.CLIMBING_UP`) with top-edge upside-down `Crawling`, soft keyboard (`IME`) top-edge perching, and Earned Props tuning (`ToyBoxSystem.kt`, `RoutineEngine.kt`).
+
 ## [4.2.3] - 2026-12-25
 ### Fixed
 - **Wake-Up Upright Alignment (`IdleAnimationEngine.kt`, `CompanionRenderer.kt`, `TouchCoordinator.kt`)**: Fixed DosCom appearing sideways/half-tilted when tapped awake from sleep — `wakeUp()` now clears lingering tilt/yaw offsets (`bodyRotation`, `bodyRotationY`) immediately, stands straight up in 2D (`Idle_A`) instead of holding the 3/4-angled `body_r08` sitting frame for `2.4s`, and uses density-scaled `8dp` tap-drag slop so waking taps don't misfire drag tilts.

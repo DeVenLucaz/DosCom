@@ -1,4 +1,4 @@
-# DosCom · v4.2.0
+# DosCom · v4.3.0
 
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*

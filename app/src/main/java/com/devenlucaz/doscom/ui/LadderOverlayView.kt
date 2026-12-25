@@ -3,11 +3,15 @@ package com.devenlucaz.doscom.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.view.View
 
 /**
- * Lightweight holographic wall ladder rendered flush along a screen edge while DosCom climbs.
+ * Minimal translucent micro-rail along the screen bezel while DosCom climbs.
+ * Kept intentionally hairline-thin and low-alpha so it never dwarfs the companion
+ * or covers underlying app content.
  */
 class LadderOverlayView(
     context: Context,
@@ -17,29 +21,57 @@ class LadderOverlayView(
     private val density = context.resources.displayMetrics.density
 
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(72, 0, 225, 255)
-        style = Paint.Style.STROKE
-        strokeWidth = 7f * density
+        color = Color.argb(40, 120, 232, 255)
+        strokeWidth = 3.2f * density
         strokeCap = Paint.Cap.ROUND
+        style = Paint.Style.STROKE
     }
 
     private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(215, 0, 240, 255)
-        style = Paint.Style.STROKE
-        strokeWidth = 2.6f * density
+        color = Color.argb(105, 165, 248, 255)
+        strokeWidth = 1.0f * density
         strokeCap = Paint.Cap.ROUND
+        style = Paint.Style.STROKE
     }
 
     private val rungPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(235, 165, 248, 255)
-        style = Paint.Style.STROKE
-        strokeWidth = 2.2f * density
+        color = Color.argb(95, 195, 252, 255)
+        strokeWidth = 1.1f * density
         strokeCap = Paint.Cap.ROUND
+        style = Paint.Style.STROKE
     }
 
-    init {
-        setWillNotDraw(false)
-        alpha = 0f
+    private var lastHeight = -1
+
+    private fun updateShadersIfNeeded(h: Float) {
+        val hInt = h.toInt()
+        if (hInt == lastHeight || h <= 4f) return
+        lastHeight = hInt
+        val fadeStop = ((20f * density) / h).coerceIn(0.05f, 0.3f)
+        val railShader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(
+                Color.argb(0, 165, 248, 255),
+                Color.argb(105, 165, 248, 255),
+                Color.argb(105, 165, 248, 255),
+                Color.argb(0, 165, 248, 255)
+            ),
+            floatArrayOf(0f, fadeStop, 1f - fadeStop, 1f),
+            Shader.TileMode.CLAMP
+        )
+        val rungShader = LinearGradient(
+            0f, 0f, 0f, h,
+            intArrayOf(
+                Color.argb(0, 195, 252, 255),
+                Color.argb(95, 195, 252, 255),
+                Color.argb(95, 195, 252, 255),
+                Color.argb(0, 195, 252, 255)
+            ),
+            floatArrayOf(0f, fadeStop, 1f - fadeStop, 1f),
+            Shader.TileMode.CLAMP
+        )
+        railPaint.shader = railShader
+        rungPaint.shader = rungShader
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -48,25 +80,24 @@ class LadderOverlayView(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        val padEdge = 5f * density
-        val ladderW = 24f * density
-        val rail1X = if (isLeftWall) padEdge else w - padEdge - ladderW
-        val rail2X = rail1X + ladderW
-        val topY = 6f * density
-        val botY = (h - 6f * density).coerceAtLeast(topY + 12f)
+        updateShadersIfNeeded(h)
 
-        // Vertical wall rails
+        val padEdge = 1.5f * density
+        val trackW = (4.2f * density).coerceAtMost((w - padEdge * 2f).coerceAtLeast(2.5f * density))
+        val rail1X = if (isLeftWall) padEdge else (w - padEdge - trackW)
+        val rail2X = rail1X + trackW
+        val topY = 2f * density
+        val botY = (h - 2f * density).coerceAtLeast(topY + 8f)
+
         canvas.drawLine(rail1X, topY, rail1X, botY, glowPaint)
         canvas.drawLine(rail2X, topY, rail2X, botY, glowPaint)
         canvas.drawLine(rail1X, topY, rail1X, botY, railPaint)
         canvas.drawLine(rail2X, topY, rail2X, botY, railPaint)
 
-        // Horizontal climbing rungs spaced cleanly every 20dp
-        val step = 20f * density
+        val step = 11f * density
         var y = topY + step * 0.5f
-        while (y < botY - 4f * density) {
-            canvas.drawLine(rail1X, y, rail2X, y, glowPaint)
-            canvas.drawLine(rail1X, y, rail2X, y, rungPaint)
+        while (y < botY - 2f * density) {
+            canvas.drawLine(rail1X + 0.5f, y, rail2X - 0.5f, y, rungPaint)
             y += step
         }
     }

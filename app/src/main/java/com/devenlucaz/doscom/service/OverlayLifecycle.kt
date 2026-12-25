@@ -160,12 +160,13 @@ class OverlayLifecycle(
         val viewH = if (overlayHeight > 0) overlayHeight else fallbackSizePx
         val screenWidth = ScreenMetrics.getScreenWidth(service)
 
-        val ladderTop = (startY + viewH / 2 - (36 * density).toInt()).coerceAtLeast(0)
-        val ladderBottom = (endY + viewH - bottomPadPx).coerceAtLeast(ladderTop + (80 * density).toInt())
-        val ladderW = (38 * density).toInt()
+        val ladderTop = (startY + viewH / 2 - (20 * density).toInt()).coerceAtLeast(0)
+        val ladderBottom = (endY + viewH - bottomPadPx).coerceAtLeast(ladderTop + (48 * density).toInt())
+        val ladderW = (10 * density).toInt().coerceAtLeast(8)
         val ladderH = ladderBottom - ladderTop
 
         val view = LadderOverlayView(service, isLeftWall)
+        view.alpha = 0f
         val params = WindowManager.LayoutParams(
             ladderW,
             ladderH,
@@ -181,6 +182,7 @@ class OverlayLifecycle(
         }
         try {
             windowManager.addView(view, params)
+            view.animate().alpha(1f).setDuration(140L).start()
             ladderView = view
             view.animate().alpha(1f).setDuration(180L).start()
         } catch (_: Exception) {

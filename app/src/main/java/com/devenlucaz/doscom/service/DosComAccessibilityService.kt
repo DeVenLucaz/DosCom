@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.devenlucaz.doscom.animation.ShimejiPhysics
 import com.devenlucaz.doscom.vernux.ActionSafetyShield
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -126,6 +127,29 @@ class DosComAccessibilityService : AccessibilityService() {
             if (hit) return true
         }
         return false
+    }
+
+    fun getImeOverlapPx(screenHeight: Int): Int {
+        return try {
+            val winList = windows ?: return 0
+            val rect = Rect()
+            var maxOverlap = 0
+            for (w in winList) {
+                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    w.getBoundsInScreen(rect)
+                    if (rect.height() >= 120 &&
+                        rect.top > (screenHeight * 0.22f).toInt() &&
+                        rect.top < screenHeight - 60
+                    ) {
+                        val overlap = screenHeight - rect.top
+                        if (overlap > maxOverlap) maxOverlap = overlap
+                    }
+                }
+            }
+            maxOverlap
+        } catch (_: Exception) {
+            0
+        }
     }
 
     /**

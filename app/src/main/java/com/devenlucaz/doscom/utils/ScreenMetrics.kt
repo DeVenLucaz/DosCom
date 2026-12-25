@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import kotlin.math.max
 
 object ScreenMetrics {
     fun getScreenWidth(context: Context): Int {
@@ -65,5 +66,26 @@ object ScreenMetrics {
             }.getOrElse { getNavigationBarHeight(context) }
         }
         return getNavigationBarHeight(context)
+    }
+
+    /**
+     * Returns effective bottom inset including an open IME / soft keyboard when detectable
+     * via WindowInsets or AccessibilityWindowInfo so DosCom can perch on top of the keyboard.
+     */
+    fun getEffectiveBottomInset(context: Context, accessibilityImeOverlapPx: Int = 0): Int {
+        val baseBottom = getBottomSystemInset(context)
+        val windowImeInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.navigationBars() or
+                        android.view.WindowInsets.Type.displayCutout() or
+                        android.view.WindowInsets.Type.ime()
+                ).bottom
+            }.getOrDefault(0)
+        } else {
+            0
+        }
+        return max(baseBottom, max(windowImeInset, accessibilityImeOverlapPx))
     }
 }

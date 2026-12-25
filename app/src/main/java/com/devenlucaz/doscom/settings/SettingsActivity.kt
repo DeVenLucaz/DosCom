@@ -218,6 +218,7 @@ class SettingsActivity : AppCompatActivity() {
         val spinnerGhostMode = findViewById<Spinner>(R.id.spinnerGhostMode)
         val switchPassiveObservation = findViewById<SwitchCompat>(R.id.switchPassiveObservation)
         val switchPropsEnabled = findViewById<SwitchCompat>(R.id.switchPropsEnabled)
+        val switchAwareUse3D = findViewById<SwitchCompat>(R.id.switchAwareUse3D)
 
         val sleepAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, arrayOf("1min", "5min", "10min", "Never"))
         sleepAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -305,6 +306,11 @@ class SettingsActivity : AppCompatActivity() {
         switchPropsEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (!spinnersReady) return@setOnCheckedChangeListener
             lifecycleScope.launch { settingsRepo.setPropsEnabled(isChecked) }
+        }
+
+        switchAwareUse3D.setOnCheckedChangeListener { _, isChecked ->
+            if (!spinnersReady) return@setOnCheckedChangeListener
+            lifecycleScope.launch { settingsRepo.setAwareUse3D(isChecked) }
         }
 
         switchSmartReply.setOnCheckedChangeListener { _, isChecked ->
@@ -470,6 +476,7 @@ class SettingsActivity : AppCompatActivity() {
             seekAnimSpeed.progress = settingsRepo.animSpeed.first()
             switchPassiveObservation.isChecked = settingsRepo.passiveObservation.first()
             switchPropsEnabled.isChecked = settingsRepo.propsEnabled.first()
+            switchAwareUse3D.isChecked = settingsRepo.awareUse3D.first()
             switchSmartReply.isChecked = settingsRepo.smartReplyEnabled.first()
             switchCaretaker.isChecked = settingsRepo.caretakerEnabled.first()
             val hapticsOn = settingsRepo.hapticsEnabled.first()
@@ -661,6 +668,7 @@ class SettingsActivity : AppCompatActivity() {
                             seekAnimSpeed.progress = 2
                             switchPassiveObservation.isChecked = true
                             switchPropsEnabled.isChecked = true
+                            switchAwareUse3D.isChecked = true
                             switchSmartReply.isChecked = true
                             switchCaretaker.isChecked = true
                             switchHaptics.isChecked = true

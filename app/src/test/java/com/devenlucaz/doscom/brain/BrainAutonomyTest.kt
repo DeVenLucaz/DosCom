@@ -20,7 +20,7 @@ class BrainAutonomyTest {
         assertEquals(TapDisposition.WARM_CHEER, model.chooseTapReaction())
         assertEquals("warm", model.getSpeechMoodFlavor())
 
-        val bounds = WanderBounds(minX = 0, maxX = 1000, floorY = 1800, safeMinX = 40, safeMaxX = 960)
+        val bounds = WanderBounds(minX = 0, maxX = 1000, floorY = 1800, safeMinX = 40, safeMaxX = 960, topY = 16)
         val plan = model.planWander(
             bounds = bounds,
             currentX = 500,
@@ -33,6 +33,19 @@ class BrainAutonomyTest {
         )
         assertEquals("Running_A", plan.animName)
         assertTrue(plan.destX in 40..960)
+
+        val ceilingPlan = model.planWander(
+            bounds = bounds,
+            currentX = 120,
+            brainCategory = DosCombrain.CAT_MAGIC,
+            isSilentMode = false,
+            hour = 14,
+            isCharging = false,
+            unitRoll1 = 0.88f,
+            unitRoll2 = 0.18f
+        )
+        assertEquals("Crawling", ceilingPlan.animName)
+        assertEquals(bounds.topY, ceilingPlan.destY)
     }
 
     @Test

@@ -136,28 +136,23 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 > - **2D Mode (`Sprites`)** specializes in snappy bezel-gripping Shimeji physics, instant frame swaps, ceiling crawls, and crisp flat-screen silhouettes.
 > - **3D Mode (`DosCom.glb` + Simulation)** specializes in full smooth skeletal clip chains (curated companion clips: `Down → Idle → StandUp`, `Jump_Start → Idle → Land`, multi-stage `Fishing`), crossfade pacing, and simulation-learned 3D animation transitions.
 
-### Phase 12 (`v4.3.0`): Decoupled `AWARE` 2D/3D Toggle + Foot-Locked Motion & Autonomous Shimeji Edges
-- [ ] **Prune `DosCom.glb` & Wire the ~30 Unused Companion Animations *(Smaller APK + Richer 3D)*:**
-  - **Strip non-companion bloat** from `DosCom.glb` (`4.7 MB`) and `animation_map.json`: remove guns/rifles/bows (`Ranged_1H_*`, `Ranged_2H_*`, `Ranged_Bow_*`), 2H/dual-wield/shield combat (`Melee_2H_*`, `Melee_Dualwield_*`, `Melee_Block*`), death/skeleton RPG clips (`Death_*`, `Skeletons_*`), `T-Pose`, and `EXPERIMENTAL_Medium_Transform` — shrinking the 3D asset and APK cleanly.
-  - **Wire the ~25–30 hidden living companion clips** to real triggers & `BrainAutonomy` routines:
-    - **UI Ledge Leg-Dangling (`AWARE`):** `Sit_Chair_Down` → `Sit_Chair_Idle` → `Sit_Chair_StandUp` on app cards/bars instead of `Sit_Floor_Idle`.
-    - **Locomotion & Dodge Variety:** `Walking_B`, `Walking_C`, `Running_B`, `Crawling`, `Walking_Backwards`, `Dodge_Forward`, `Dodge_Left`, `Dodge_Right`, `Hit_B`.
-    - **True Jump & Spawn Chains:** `Jump_Start` → `Jump_Idle` → `Jump_Land`, `Jump_Full_Short`, `Jump_Full_Long`, `Spawn_Air`, `Spawn_Ground`.
-    - **Multi-Stage Fishing Drama:** `Fishing_Cast` → `Fishing_Idle` → `Fishing_Bite` → `Fishing_Tug` / `Fishing_Reeling` / `Fishing_Struggling` → `Fishing_Catch`.
-    - **Held Toys & Curiosity:** `Holding_A`, `Holding_B`, `Holding_C`, `Use_Item`, `Ranged_Magic_Raise`, `Ranged_Magic_Summon`, `Lockpicking`, `Sawing`, `Chopping`, `Working_C`.
-- [ ] **Choose `AWARE` Renderer (`2D Smooth Sprites` vs. `3D Model`):**
-  - Decouple intelligence mode (`ALIVE` / `AWAKE` / `AWARE`) from renderer (`SPRITE_2D` vs. `MODEL_3D`) via a toggle in Settings (`AWARE_RENDER_STYLE`).
-  - Run full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, `find`, `scroll/back/home`) on either engine — choosing crisp low-battery 2D Shimeji *or* expressive 3D acting freely.
-- [ ] **Live 60–120 FPS Reactive Eyes, Blinking & Rotating Galaxy Chest (`CompanionRenderer.kt`):**
-  - Upgrade front/near-front 2D poses (`Idle`, `Sit`, `Wave`, `Cheer`, `Lie`) with a live procedural `Canvas` layer rendering at full display refresh rate: smooth eye blinking, gaze tracking toward touches/bubbles/curious notifications, happy `^_^` crescent eyes on headpats, wide `O_O` eyes during throws, sleepy half-lids, glowing dash mouth expressions, and a gently rotating stardust nebula glint over his chest spiral (`astro-front.png` look!).
-- [ ] **Accessibility-Optional Daily Magic & Earned Props Rule:**
-  - Keep core presence (`keyboard top-edge perch`, `VIDEO`/landscape chill resting, `WORK`/reading quiet corner tuck, `Screen Vision OCR` finding) magical with **Overlay + Usage Access** alone (Accessibility stays an optional Pro bonus so ColorOS Restricted Settings never breaks the creature).
-  - Reserve props/hats cleanly for **earned special moments** (headphone boombox, birthday cake/party horn, night reading book, rare discovered treasures) so they complement instead of constantly covering his glowing eyes & spiral galaxy chest.
-- [ ] **Foot-Synced Motion & Natural Easing (`WanderEngine.kt` + `CompanionRenderer.kt`):**
-  - Replace flat constant-speed horizontal slides with smooth acceleration/deceleration curves synced to actual sprite step cadence (no *"ice-skating"* drift).
-  - Add brief anticipation, squash/lean, and settle frames (`~120–180ms`) between walking, stopping, jumping, and sitting so transitions stop snapping abruptly.
-- [ ] **True Autonomous Screen Play *(Not Only Bottom-Floor Patrolling)*:**
-  - Upgrade `WanderEngine` + `BrainAutonomy` so energetic/curious DosCom can **climb up** side bezels on its own, **crawl upside down** along the top status bezel, hop spontaneously between screen cards/ledges (`AWARE`), and hang legs playfully over UI edges.
+### Phase 12 (`v4.3.0`): Decoupled `AWARE` 2D/3D Toggle + Foot-Locked Motion & Autonomous Shimeji Edges *(Complete ✓)*
+- [x] **Ultra-Minimal Bezel Wall Track (`LadderOverlayView.kt`, `OverlayLifecycle.kt`):**
+  - Replaced the bulky `38dp`-wide bright cyan dual-rail ladder scaffold with a whisper-thin `10dp` translucent bezel light-rail (`4.2dp` micro-rungs flush on the screen edge with vertical fade-in/out gradient) so climbs never cover app content or dwarf tiny DosCom.
+- [x] **Prune `DosCom.glb` & Wire the Curated Companion Animations *(Smaller APK + Richer 3D)*:**
+  - **Stripped `56` non-companion clips** (`132 -> 76`, **`4.61 MB -> 3.01 MB`** via `scripts/prune_doscom_glb.py` + regenerated `animation_map.json`): removed guns/rifles/bows (`Ranged_1H_*`, `Ranged_2H_*`, `Ranged_Bow_*`), 2H/dual-wield/shield combat (`Melee_2H_*`, `Melee_Dualwield_*`, `Melee_Block*`), death/skeleton RPG clips (`Death_*`, `Skeletons_*`), `T-Pose`, and `EXPERIMENTAL_Medium_Transform`.
+  - **Wired hidden living companion clips** to real triggers & `BrainAutonomy` routines (`Sit_Chair_Down -> Sit_Chair_Idle -> Sit_Chair_StandUp` on `AWARE` UI ledges, `Walking_B`/`Walking_C`/`Running_B`/`Crawling`, `Jump_Start -> Jump_Idle -> Jump_Land`, `Jump_Full_Short`, `Fishing_Cast -> Fishing_Idle -> Fishing_Bite -> Fishing_Tug -> Fishing_Reeling -> Fishing_Catch`, `Dodge_Forward/Left/Right`, `Holding_A/B`, `Use_Item`, `Ranged_Magic_Raise/Summon/Spellcasting_Long/Shoot`, `Lockpicking`, `Sawing`, `Chopping`, `Working_C`).
+- [x] **Choose `AWARE` Renderer (`2D Smooth Sprites` vs. `3D Model`):**
+  - Decoupled intelligence mode (`ALIVE` / `AWAKE` / `AWARE`) from renderer (`SPRITE_2D` vs. `MODEL_3D`) via **"Use 3D Model in AWARE Mode"** in Settings (`AWARE_USE_3D`, synced via `DosComBackupManager`).
+  - Full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, keyboard perch, `find`, `scroll/back/home`) work identically on both renderers.
+- [x] **Live 60–120 FPS Reactive Eyes, Blinking & Rotating Galaxy Chest (`CompanionRenderer.kt`):**
+  - Added `Choreographer`-paced live procedural overlay locked per sprite frame (`getFrameAnchor`) for natural eye blinking (`2.8–5.6s`), subtle eye gaze & specular glint, joyful `^_^` crescent eyes on cheers/waves/headpats, glowing mouth expressions, and a gently swirling chest stardust spiral.
+- [x] **Accessibility-Optional Daily Magic, Keyboard Top-Edge Perch & Earned Props Rule:**
+  - Added keyboard/IME top-edge bounds detection (`DosComAccessibilityService.getImeOverlapPx` + `ScreenMetrics.getEffectiveBottomInset` + `checkKeyboardPerchAdjustment`) while keeping daily `UsageAccess` + `Screen Vision OCR` rich without Accessibility.
+  - Tuned `ToyBoxSystem` & `RoutineEngine` so random play uses active interactive toys while keeping decorative sticker props earned/command-triggered (`PROPS_ENABLED` toggle honored).
+- [x] **Foot-Synced Motion Easing & True Autonomous Screen Play (`WanderEngine.kt` + `BrainAutonomy.kt`):**
+  - Added smoothstep acceleration & deceleration curves (`computeStrideEaseFactor`) across floor strides and bezel climbs so starts and stops feel weighted instead of flat sliding.
+  - Upgraded `WanderEngine` + `BrainAutonomy` so energetic/curious DosCom can **climb up** side bezels (`ClimbState.CLIMBING_UP`), **crawl upside down** along the top edge (`Crawling`, `180°` roll), and descend smoothly back to the floor.
 
 ### Phase 13 (`v4.4.0`): `24-FPS` Sprite Sheets, Missing Action Rows & Bone-Tracked Held Props
 - [ ] **Upgrade Core Sprite Sheets (`12` → `24` Frames / Expanded Row Atlas):**
