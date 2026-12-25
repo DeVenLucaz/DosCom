@@ -125,3 +125,38 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
   - **Verified Distribution (`meaning-pack-v1` GitHub Release):** `smart-meaning-pack-v1.zip` (`14,918,728` bytes, `sha256: 09ee4b418d7a20b58d5cc8f4e589b4d778f0b9b1088dbfc95a6a42a3e246dfe8`) with Settings controls to **Download Pack**, **Verify SHA-256 / TFL3 integrity**, and **Delete Pack**.
 - [x] **Native `BiometricPrompt` Lock (`0 KB`, Zero Camera Permission):**
   - Added optional AndroidX `BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL` / `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` on API < 30) lock (`BiometricGuard`) in Settings guarding Backup Export, Backup Import, Selective Mind Reset, and Reset All Settings.
+
+---
+
+## Next-Gen Living Body & Simulation Roadmap (`v4.3.0` → `v5.0.0`)
+
+> **Why this next arc exists:** Phases 1–11 built a strong offline brain (`DosCombrain` + `BrainAutonomy`), `DosCom-Vernux`, Smart Meaning Pack, Safety Shield, and privacy lock (`v4.2.3`). To make DosCom feel as naturally alive on screen as classic **Shimeji** *(without sacrificing its brain)*, Phases 12–15 upgrade the **visual puppet, physical edge behavior, and simulation-trained instincts**.
+
+### Phase 12 (`v4.3.0`): Decoupled `AWARE` 2D/3D Toggle + Foot-Locked Motion & Autonomous Shimeji Edges
+- [ ] **Choose `AWARE` Renderer (`2D Smooth Sprites` vs. `3D Model`):**
+  - Decouple intelligence mode (`ALIVE` / `AWAKE` / `AWARE`) from renderer (`SPRITE_2D` vs. `MODEL_3D`) via a toggle in Settings (`AWARE_RENDER_STYLE`).
+  - Run full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, `find`, `scroll/back/home`) with instant native 2D canvas responsiveness and low battery — while keeping 3D `DosCom.glb` selectable anytime.
+- [ ] **Foot-Synced Motion & Natural Easing (`WanderEngine.kt` + `CompanionRenderer.kt`):**
+  - Replace flat constant-speed horizontal slides with smooth acceleration/deceleration curves synced to actual sprite step cadence (no *"ice-skating"* drift).
+  - Add brief anticipation, squash/lean, and settle frames (`~120–180ms`) between walking, stopping, jumping, and sitting so transitions stop snapping abruptly.
+- [ ] **True Autonomous Screen Play *(Not Only Bottom-Floor Patrolling)*:**
+  - Upgrade `WanderEngine` + `BrainAutonomy` so energetic/curious DosCom can **climb up** side bezels on its own, **crawl upside down** along the top status bezel, hop spontaneously between screen cards/ledges (`AWARE`), and hang legs playfully over UI edges.
+
+### Phase 13 (`v4.4.0`): `24-FPS` Sprite Sheets, Missing Action Rows & Bone-Tracked Held Props
+- [ ] **Upgrade Core Sprite Sheets (`12` → `24` Frames / Expanded Row Atlas):**
+  - Build a reproducible rendering pipeline (headless Blender / Three.js over `DosCom.glb` in CI) rendering smooth `24-frame` (`~24–30 FPS`) `2x`-SSAA WebP sheets for core locomotion and Shimeji poses (or optional downloadable HD 24-FPS Sprite Pack if size exceeds core target).
+- [ ] **Add Missing Poses & Screen-Aligned Camera Angles (`20` → `30+` Rows):**
+  - Render true 2D screen-aligned rows from `DosCom.glb`'s `132` clips: front-friendly **Sit (`Down` / `Idle` / `StandUp`)**, smooth rising **`Lie_Down` & `Lie_StandUp`**, **`Jump_Start` / `Jump_Idle` / `Jump_Land`**, **`Crawling` (top-edge / floor crawl)**, **wall-gripping climbs**, **`Fishing_Cast` / `Fishing_Reeling` / `Fishing_Catch`**, and **blinking / glancing micro-idles** so DosCom feels alive even when standing still.
+- [ ] **Skeleton Bone-Tracked Props (Fix "Floating Sticker Props"):**
+  - Export frame-by-frame `(x, y, rotationDeg)` tracks directly from `DosCom.glb` bones (`handslot.r`, `handslot.l`, `head`) into `prop_motion_tracks.json` so held tools follow wrist swings per frame, plus bake dedicated hand-in-grip hero variants for flagship toys (`Sword`, `Fishing Rod`, `Umbrella`).
+
+### Phase 14 (`v4.5.0`): Virtual Phone Simulator (`DosComSim`) & Pre-Trained Natural Instincts
+- [ ] **Offline Multi-Screen Phone Simulator (`DosComSim`):**
+  - Build a fast JVM/Python environment simulating `10,000+` phone episodes across Home, Video/YouTube, Messaging, Reading, Music, Gaming, Late-Night, Charging, and Banking contexts across portrait/landscape resolutions (`720p`, `1080p`, `1440p`).
+- [ ] **Simulation-Trained "Day-1 Instincts" (`base_brain.json`) & Transition Grammar:**
+  - Train `DosCombrain` SNN inside `DosComSim` on timing, resting vs. playful pacing, and natural action transitions (e.g., *energetic climb → peek → ledge rest → gentle floor descend*) so every fresh install starts with natural Shimeji instincts instead of cold random Gaussian weights — while continuing to learn uniquely from *your* real grooming.
+- [ ] **Automated Spatial & Naturalness Regression Tests:**
+  - Verify zero bezel/edge cutoffs across all poses (stand, wave, sit, lie, ceiling crawl, UI ledge perch) and smooth pacing recovery in CI before APK release.
+
+### Phase 15 (`v5.0.0`): Behavior Feel Presets & On-Device Polish Release
+- [ ] **Companion Pace Presets in Settings:** Add simple behavior pacing profiles (`Shimeji Playful` / `Balanced` / `Calm Desk Pet`) on top of `BrainAutonomy`, then run full on-device side-by-side Shimeji & 3D/2D `AWARE` polish QA.
