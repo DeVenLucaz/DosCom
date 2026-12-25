@@ -12,7 +12,9 @@ updates:
       interval: "monthly"
     open-pull-requests-limit: 3
     ignore:
-      # Toolchain-coupled upgrades (Kotlin 2.x / Hilt 2.52+ / Core 1.15+ requiring compileSdk 35+)
+      # Toolchain-coupled upgrades (Kotlin 2.x / Hilt 2.52+ / Core 1.15+ / Gradle 9 requiring AGP 8.4+ & compileSdk 35+)
+      - dependency-name: "gradle"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "org.jetbrains.kotlin.android"
         update-types: ["version-update:semver-major"]
       - dependency-name: "com.google.dagger:*"
