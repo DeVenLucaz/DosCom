@@ -130,12 +130,16 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 
 ## Next-Gen Living Body & Simulation Roadmap (`v4.3.0` → `v5.0.0`)
 
-> **Why this next arc exists:** Phases 1–11 built a strong offline brain (`DosCombrain` + `BrainAutonomy`), `DosCom-Vernux`, Smart Meaning Pack, Safety Shield, and privacy lock (`v4.2.3`). To make DosCom feel as naturally alive on screen as classic **Shimeji** *(without sacrificing its brain)*, Phases 12–15 upgrade the **visual puppet, physical edge behavior, and simulation-trained instincts**.
+> **Why this next arc exists:** Phases 1–11 built a strong offline brain (`DosCombrain` + `BrainAutonomy`), `DosCom-Vernux`, Smart Meaning Pack, Safety Shield, and privacy lock (`v4.2.3`).
+>
+> **Core Principle — Shared Mind, Medium-Native Bodies:** `DosCombrain`, `BrainAutonomy`, memory, and tools stay 100% shared across 2D and 3D, **without forcing 2D sprites and the 3D `DosCom.glb` rig to mimic each other 1:1**:
+> - **2D Mode (`Sprites`)** specializes in snappy bezel-gripping Shimeji physics, instant frame swaps, ceiling crawls, and crisp flat-screen silhouettes.
+> - **3D Mode (`DosCom.glb` + Simulation)** specializes in full smooth skeletal clip chains (`132` clips: `Down → Idle → StandUp`, `Jump_Start → Idle → Land`, multi-stage `Fishing`), crossfade pacing, and simulation-learned 3D animation transitions.
 
 ### Phase 12 (`v4.3.0`): Decoupled `AWARE` 2D/3D Toggle + Foot-Locked Motion & Autonomous Shimeji Edges
 - [ ] **Choose `AWARE` Renderer (`2D Smooth Sprites` vs. `3D Model`):**
   - Decouple intelligence mode (`ALIVE` / `AWAKE` / `AWARE`) from renderer (`SPRITE_2D` vs. `MODEL_3D`) via a toggle in Settings (`AWARE_RENDER_STYLE`).
-  - Run full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, `find`, `scroll/back/home`) with instant native 2D canvas responsiveness and low battery — while keeping 3D `DosCom.glb` selectable anytime.
+  - Run full `AWARE` features (UI ledge perching, `Screen Vision OCR`, `Accessibility`, `find`, `scroll/back/home`) on either engine — choosing crisp low-battery 2D Shimeji *or* expressive 3D acting freely.
 - [ ] **Foot-Synced Motion & Natural Easing (`WanderEngine.kt` + `CompanionRenderer.kt`):**
   - Replace flat constant-speed horizontal slides with smooth acceleration/deceleration curves synced to actual sprite step cadence (no *"ice-skating"* drift).
   - Add brief anticipation, squash/lean, and settle frames (`~120–180ms`) between walking, stopping, jumping, and sitting so transitions stop snapping abruptly.
@@ -150,11 +154,11 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 - [ ] **Skeleton Bone-Tracked Props (Fix "Floating Sticker Props"):**
   - Export frame-by-frame `(x, y, rotationDeg)` tracks directly from `DosCom.glb` bones (`handslot.r`, `handslot.l`, `head`) into `prop_motion_tracks.json` so held tools follow wrist swings per frame, plus bake dedicated hand-in-grip hero variants for flagship toys (`Sword`, `Fishing Rod`, `Umbrella`).
 
-### Phase 14 (`v4.5.0`): Virtual Phone Simulator (`DosComSim`) & Pre-Trained Natural Instincts
+### Phase 14 (`v4.5.0`): Virtual Phone Simulator (`DosComSim`), 3D Clip-Chain Grammar & Pre-Trained Instincts
 - [ ] **Offline Multi-Screen Phone Simulator (`DosComSim`):**
   - Build a fast JVM/Python environment simulating `10,000+` phone episodes across Home, Video/YouTube, Messaging, Reading, Music, Gaming, Late-Night, Charging, and Banking contexts across portrait/landscape resolutions (`720p`, `1080p`, `1440p`).
-- [ ] **Simulation-Trained "Day-1 Instincts" (`base_brain.json`) & Transition Grammar:**
-  - Train `DosCombrain` SNN inside `DosComSim` on timing, resting vs. playful pacing, and natural action transitions (e.g., *energetic climb → peek → ledge rest → gentle floor descend*) so every fresh install starts with natural Shimeji instincts instead of cold random Gaussian weights — while continuing to learn uniquely from *your* real grooming.
+- [ ] **Simulation-Trained "Day-1 Instincts" (`base_brain.json`) & 3D Transition Graph:**
+  - Train `DosCombrain` SNN inside `DosComSim` for timing, resting vs. playful pacing, and natural **3D clip-chain grammar** (unlocking smooth multi-clip `DosCom.glb` sequences like `Sit_Floor_Down → Sit_Floor_Idle → Sit_Floor_StandUp`, `Jump_Start → Jump_Idle → Jump_Land`, `Fishing_Cast → Bite → Reeling → Catch`) tailored specifically to 3D movement without locking 2D to the same timing — while continuing to learn uniquely from *your* real grooming.
 - [ ] **Automated Spatial & Naturalness Regression Tests:**
   - Verify zero bezel/edge cutoffs across all poses (stand, wave, sit, lie, ceiling crawl, UI ledge perch) and smooth pacing recovery in CI before APK release.
 
