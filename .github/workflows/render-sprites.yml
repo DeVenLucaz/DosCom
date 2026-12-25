@@ -1,0 +1,37 @@
+name: Render 24-FPS Sprites & Bone Tracks
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render-sprites:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Playwright, Three.js, and Sharp
+        run: |
+          npm init -y
+          npm install three@0.170.0 playwright@1.49.1 sharp@0.33.5
+          npx playwright install chromium
+
+      - name: Render 33 Sprite Rows & Bone Tracks
+        run: node scripts/render_doscom_sprites.mjs
+
+      - name: Check Output Sizes
+        run: ls -lh rendered_sprites/sprites rendered_sprites/prop_motion_tracks.json && du -sh rendered_sprites/sprites
+
+      - name: Upload Rendered Sprites Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: doscom-sprites-v440
+          path: |
+            rendered_sprites/sprites
+            rendered_sprites/prop_motion_tracks.json

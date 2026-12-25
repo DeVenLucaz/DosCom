@@ -1,0 +1,348 @@
+#!/usr/bin/env node
+/**
+ * Renders 2x-SSAA 2D sprite sheets (384x384 per cell, up to 24 frames 6x4)
+ * directly from DosCom.glb using Three.js (RoomEnvironment + ACESFilmic) inside
+ * headless Chromium, and exports frame-synced bone motion tracks for PropGripTable.
+ */
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+
+const ROOT = process.cwd();
+const ASSETS_DIR = path.join(ROOT, 'app/src/main/assets');
+const SPRITES_OUT = path.join(ROOT, 'rendered_sprites/sprites');
+const TRACKS_OUT = path.join(ROOT, 'rendered_sprites/prop_motion_tracks.json');
+
+const CELL = 384;
+const SSAA = 2;
+const RENDER_SIZE = CELL * SSAA; // 768x768 per frame before 2x Lanczos SSAA
+
+const ROW_SPECS = [
+  // r00..r19: upgraded existing rows (24 frames for smooth locomotion & hero poses)
+  { row: 0,  clip: 'Idle_A',               yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 1,  clip: 'Idle_B',               yaw: -10, pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 2,  clip: 'Walking_A',            yaw: 90,  pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 3,  clip: 'Walking_A',            yaw: -90, pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 4,  clip: 'Running_A',            yaw: 90,  pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 5,  clip: 'Running_A',            yaw: -90, pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 6,  clip: 'Waving',               yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 7,  clip: 'Cheering',             yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 8,  clip: 'Sit_Floor_Idle',       yaw: -16, pitch: 90, targetY: 0.72, radius: 5.05, cols: 4, rows: 4 },
+  { row: 9,  clip: 'Lie_Idle',             yaw: -52, pitch: 76, targetY: 0.42, radius: 4.95, cols: 4, rows: 3 },
+  { row: 10, clip: 'Jump_Idle',            yaw: 0,   pitch: 90, targetY: 1.08, radius: 5.05, cols: 4, rows: 4 },
+  { row: 11, clip: 'Dodge_Backward',       yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 12, clip: 'Working_A',            yaw: -20, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 13, clip: 'Push_Ups',             yaw: -45, pitch: 86, targetY: 0.55, radius: 5.05, cols: 4, rows: 4 },
+  { row: 14, clip: 'Interact',             yaw: 70,  pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 15, clip: 'Interact',             yaw: -70, pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 16, clip: 'Melee_1H_Attack_Chop', yaw: -15, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 17, clip: 'Fishing_Idle',         yaw: -30, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 18, clip: 'Sneaking',             yaw: 90,  pitch: 90, targetY: 0.94, radius: 5.05, cols: 6, rows: 4 },
+  { row: 19, clip: 'Sneaking',             yaw: -90, pitch: 90, targetY: 0.94, radius: 5.05, cols: 6, rows: 4 },
+  // r20..r32: missing Shimeji/companion rows from Phase 13 roadmap
+  { row: 20, clip: 'Sit_Chair_Idle',       yaw: -12, pitch: 90, targetY: 0.78, radius: 5.05, cols: 4, rows: 4 },
+  { row: 21, clip: 'Lie_Down',             yaw: -45, pitch: 80, targetY: 0.65, radius: 5.00, cols: 4, rows: 4 },
+  { row: 22, clip: 'Lie_StandUp',          yaw: -40, pitch: 82, targetY: 0.72, radius: 5.00, cols: 4, rows: 4 },
+  { row: 23, clip: 'Jump_Start',           yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 3 },
+  { row: 24, clip: 'Jump_Land',            yaw: 0,   pitch: 90, targetY: 0.96, radius: 5.05, cols: 4, rows: 3 },
+  { row: 25, clip: 'Crawling',             yaw: 90,  pitch: 90, targetY: 0.55, radius: 5.05, cols: 6, rows: 4 },
+  { row: 26, clip: 'Crawling',             yaw: -90, pitch: 90, targetY: 0.55, radius: 5.05, cols: 6, rows: 4 },
+  { row: 27, clip: 'Fishing_Cast',         yaw: -28, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 28, clip: 'Fishing_Reeling',      yaw: -28, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 29, clip: 'Fishing_Catch',        yaw: -20, pitch: 90, targetY: 1.00, radius: 5.05, cols: 4, rows: 4 },
+  { row: 30, clip: 'Sit_Chair_Down',       yaw: -12, pitch: 90, targetY: 0.85, radius: 5.05, cols: 4, rows: 3 },
+  { row: 31, clip: 'Sit_Floor_Down',       yaw: -16, pitch: 90, targetY: 0.84, radius: 5.05, cols: 4, rows: 3 },
+  { row: 32, clip: 'Sit_Floor_StandUp',    yaw: -16, pitch: 90, targetY: 0.84, radius: 5.05, cols: 4, rows: 3 },
+];
+
+function buildServerHtml() {
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>body{margin:0;background:transparent;overflow:hidden}</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c" width="${RENDER_SIZE}" height="${RENDER_SIZE}"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(${RENDER_SIZE}, ${RENDER_SIZE}, false);
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.setClearColor(0x000000, 0);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const keyLight = new THREE.DirectionalLight(0xeef6ff, 1.35);
+keyLight.position.set(2.2, 4.2, 4.5);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x88ccff, 0.65);
+rimLight.position.set(-3.0, 2.5, -3.5);
+scene.add(rimLight);
+
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+
+const loader = new GLTFLoader();
+const gltf = await loader.loadAsync('/assets/DosCom.glb');
+const model = gltf.scene;
+scene.add(model);
+
+let bodyMesh = null;
+let faceMesh = null;
+let origBodyMat = null;
+let origFaceMat = null;
+
+model.traverse((obj) => {
+  if (obj.isMesh) {
+    obj.frustumCulled = false;
+    const n = (obj.name || '').toLowerCase();
+    const mName = (obj.material?.name || '').toLowerCase();
+    if (n.includes('face') || mName.includes('eye')) {
+      faceMesh = obj;
+      origFaceMat = obj.material;
+    } else if (n.includes('body') || mName.includes('skin')) {
+      bodyMesh = obj;
+      origBodyMat = obj.material;
+    }
+  }
+});
+
+const depthMaskMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+const whiteEyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+
+const mixer = new THREE.AnimationMixer(model);
+const clipMap = new Map(gltf.animations.map((a) => [a.name, a]));
+
+const bones = {
+  handR: model.getObjectByName('handslot.r') || model.getObjectByName('hand.r'),
+  handL: model.getObjectByName('handslot.l') || model.getObjectByName('hand.l'),
+  wristR: model.getObjectByName('wrist.r'),
+  wristL: model.getObjectByName('wrist.l'),
+  head: model.getObjectByName('head'),
+  hips: model.getObjectByName('hips'),
+};
+
+const tmpV = new THREE.Vector3();
+const tmpW = new THREE.Vector3();
+
+function projectNode(node) {
+  if (!node) return [0, 0];
+  node.getWorldPosition(tmpV);
+  tmpV.project(camera);
+  return [+(tmpV.x * 0.5).toFixed(4), +(-tmpV.y * 0.5).toFixed(4)];
+}
+
+function projectAngle(fromNode, toNode) {
+  if (!fromNode || !toNode) return 0;
+  fromNode.getWorldPosition(tmpV).project(camera);
+  toNode.getWorldPosition(tmpW).project(camera);
+  const dx = (tmpW.x - tmpV.x) * 0.5;
+  const dy = -(tmpW.y - tmpV.y) * 0.5;
+  if (Math.hypot(dx, dy) < 0.002) return 0;
+  return +((Math.atan2(dy, dx) * 180) / Math.PI).toFixed(2);
+}
+
+window.__doscom = {
+  clipDuration(name) {
+    return clipMap.get(name)?.duration || 1.0;
+  },
+  setupPose(spec, frameIdx, totalFrames) {
+    mixer.stopAllAction();
+    const clip = clipMap.get(spec.clip);
+    if (!clip) throw new Error('Missing clip: ' + spec.clip);
+    const action = mixer.clipAction(clip);
+    action.reset();
+    action.play();
+    const t = totalFrames > 1 ? (frameIdx / totalFrames) * clip.duration : 0;
+    mixer.setTime(t);
+
+    const yawRad = (spec.yaw * Math.PI) / 180;
+    const pitchRad = (spec.pitch * Math.PI) / 180;
+    const sinP = Math.sin(pitchRad);
+    const cx = Math.sin(yawRad) * sinP * spec.radius;
+    const cy = spec.targetY + Math.cos(pitchRad) * spec.radius;
+    const cz = Math.cos(yawRad) * sinP * spec.radius;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(0, spec.targetY, 0);
+    camera.updateMatrixWorld(true);
+    model.updateMatrixWorld(true);
+
+    const handRPos = projectNode(bones.handR);
+    const handLPos = projectNode(bones.handL);
+    const headPos = projectNode(bones.head);
+    const handRAngle = projectAngle(bones.wristR, bones.handR);
+    const handLAngle = projectAngle(bones.wristL, bones.handL);
+    return { handRPos, handLPos, headPos, handRAngle, handLAngle };
+  },
+  renderPass(mode) {
+    if (mode === 'body') {
+      if (bodyMesh) { bodyMesh.visible = true; bodyMesh.material = origBodyMat; }
+      if (faceMesh) { faceMesh.visible = false; }
+    } else {
+      if (bodyMesh) { bodyMesh.visible = true; bodyMesh.material = depthMaskMat; }
+      if (faceMesh) { faceMesh.visible = true; faceMesh.material = whiteEyeMat; }
+    }
+    renderer.clear();
+    renderer.render(scene, camera);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }
+};
+window.__doscomReady = true;
+</script>
+</body>
+</html>`;
+}
+
+function startStaticServer() {
+  const html = buildServerHtml();
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/' || req.url === '/index.html') {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(html);
+        return;
+      }
+      const rel = req.url.split('?')[0].replace(/^\/+/, '');
+      let filePath = null;
+      if (rel.startsWith('assets/')) {
+        filePath = path.join(ASSETS_DIR, rel.slice('assets/'.length));
+      } else if (rel.startsWith('node_modules/')) {
+        filePath = path.join(ROOT, rel);
+      }
+      if (!filePath || !fs.existsSync(filePath)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(filePath);
+      const mime = ext === '.js' ? 'application/javascript' : ext === '.glb' ? 'model/gltf-binary' : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, url: `http://127.0.0.1:${addr.port}/index.html` });
+    });
+  });
+}
+
+async function compositeRowSheet(frameBuffers, cols, rows, outPath, quality) {
+  const sheetW = cols * CELL;
+  const sheetH = rows * CELL;
+  const composites = [];
+  for (let i = 0; i < frameBuffers.length; i++) {
+    const resized = await sharp(frameBuffers[i])
+      .resize(CELL, CELL, { kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer();
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    composites.push({ input: resized, left: col * CELL, top: row * CELL });
+  }
+  await sharp({
+    create: { width: sheetW, height: sheetH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+  })
+    .composite(composites)
+    .webp({ quality, alphaQuality: 95, effort: 5 })
+    .toFile(outPath);
+}
+
+async function main() {
+  fs.mkdirSync(SPRITES_OUT, { recursive: true });
+  const { server, url } = await startStaticServer();
+  const browser = await chromium.launch({
+    headless: true,
+    args: [
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
+      '--no-sandbox'
+    ]
+  });
+
+  try {
+    const page = await browser.newPage({ viewport: { width: RENDER_SIZE, height: RENDER_SIZE } });
+    page.on('pageerror', (err) => { console.error('PAGEERROR:', err); });
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__doscomReady === true, { timeout: 60000 });
+
+    const tracks = { version: 1, cellSize: CELL, rows: {} };
+    let restHandRAngle = 0;
+
+    for (const spec of ROW_SPECS) {
+      const total = spec.cols * spec.rows;
+      const bodyFrames = [];
+      const eyeFrames = [];
+      const handR = [];
+      const handL = [];
+      const head = [];
+
+      for (let f = 0; f < total; f++) {
+        const boneSample = await page.evaluate(
+          ({ s, idx, cnt }) => window.__doscom.setupPose(s, idx, cnt),
+          { s: spec, idx: f, cnt: total }
+        );
+        if (spec.row === 0 && f === 0) {
+          restHandRAngle = boneSample.handRAngle;
+        }
+        const b64Body = await page.evaluate(() => window.__doscom.renderPass('body'));
+        const b64Eyes = await page.evaluate(() => window.__doscom.renderPass('eyes'));
+        bodyFrames.push(Buffer.from(b64Body, 'base64'));
+        eyeFrames.push(Buffer.from(b64Eyes, 'base64'));
+
+        const relAngle = +((boneSample.handRAngle - restHandRAngle + 540) % 360 - 180).toFixed(2);
+        handR.push([boneSample.handRPos[0], boneSample.handRPos[1], relAngle]);
+        handL.push([boneSample.handLPos[0], boneSample.handLPos[1], 0]);
+        head.push([boneSample.headPos[0], boneSample.headPos[1], 0]);
+      }
+
+      const tag = String(spec.row).padStart(2, '0');
+      const bodyPath = path.join(SPRITES_OUT, `body_r${tag}.webp`);
+      const eyesPath = path.join(SPRITES_OUT, `eyes_r${tag}.webp`);
+      await compositeRowSheet(bodyFrames, spec.cols, spec.rows, bodyPath, 80);
+      await compositeRowSheet(eyeFrames, spec.cols, spec.rows, eyesPath, 84);
+
+      tracks.rows[String(spec.row)] = {
+        clip: spec.clip,
+        frames: total,
+        cols: spec.cols,
+        handR,
+        handL,
+        head
+      };
+      console.log(`Rendered row r${tag} (${spec.clip}, ${total} frames ${spec.cols}x${spec.rows})`);
+    }
+
+    fs.writeFileSync(TRACKS_OUT, JSON.stringify(tracks, null, 2) + '\n');
+    console.log('Saved bone tracks to', TRACKS_OUT);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
