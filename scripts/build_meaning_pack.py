@@ -49,8 +49,8 @@ INTENT_CLOUDS = {
         "look around with magnifying glass", "search for fossils and loot"
     ],
     "creature_wave": [
-        "wave hello to me", "say hi cheerfully", "celebrate and cheer",
-        "do a happy dance", "greet me excitedly"
+        "wave your hand to greet", "do a cheering jump", "celebrate excitedly",
+        "do a happy victory dance", "cheer hooray"
     ],
     "creature_peekaboo": [
         "play peek a boo", "hide behind the screen edge and peek",
@@ -77,8 +77,9 @@ INTENT_CLOUDS = {
         "unmute and be playful again", "exit quiet mode"
     ],
     "creature_treasures": [
-        "show my treasure collection", "what discoveries have we found",
-        "open toybox discoveries list", "display collected fossils and gems"
+        "show my collected treasure chest", "open my discovery trophy case",
+        "open toybox discoveries list", "display collected fossils and coins",
+        "show me treasures I own"
     ],
     "creature_help": [
         "what commands can i tell you", "show help command list",
@@ -97,8 +98,8 @@ INTENT_CLOUDS = {
         "shut off camera light", "turn lights off"
     ],
     "tool_battery": [
-        "how much battery percentage is left", "check battery status and charging",
-        "is my phone power running low", "remaining charge level"
+        "how much battery percentage is left", "check phone battery status and charging",
+        "is my phone battery almost empty", "remaining power charge level"
     ],
     "tool_timer": [
         "set a countdown timer for minutes", "start kitchen timer",
@@ -146,15 +147,15 @@ INTENT_CLOUDS = {
     ],
     "screen_find": [
         "find button or label on my screen", "locate where search icon is",
-        "show me where that item is on screen", "point to text on screen"
+        "point out UI controls on screen display", "show me where that item is on screen"
     ],
     "recipe_focus": [
-        "start deep work focus mode", "help me concentrate and study",
+        "start deep work focus mode", "concentrate while studying distraction free",
         "focus mode 25 minute routine"
     ],
     "recipe_bedtime": [
-        "bedtime routine goodnight", "going to bed shut lights and sleep",
-        "time for bed sleep routine"
+        "bedtime routine goodnight", "turn off lights and go to bed goodnight",
+        "shut torch off stay quiet and sleep bedtime", "time for bed sleep routine"
     ],
     "recipe_dev_ai": [
         "switch to developer ai mode", "enable aware 3d coding mode",
@@ -364,7 +365,7 @@ def main():
     print(f"Min positive score: {min(pos_scores):.3f}, Max negative score: {max(neg_scores):.3f}")
 
     # Calibrate safe similarity floor between max negative and min positive
-    min_sim = 0.44
+    min_sim = 0.45
     anchors_path = os.path.join(out_dir, "anchors.json")
     with open(anchors_path, "w", encoding="utf-8") as f:
         json.dump({
