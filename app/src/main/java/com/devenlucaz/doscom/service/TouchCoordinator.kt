@@ -49,7 +49,8 @@ class TouchCoordinator(
     private var initialY = 0
     private var initialTouchX = 0f
     private var initialTouchY = 0f
-    private var isDragging = false
+    var isDragging = false
+        private set
     private var isPinching = false
     private var wasMultiTouch = false
     private var longPressTriggered = false
