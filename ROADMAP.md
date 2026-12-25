@@ -69,7 +69,7 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 
 ---
 
-## Post-`v4.0.1` Polish & Autonomy Roadmap (`v4.0.2` → `v4.1.0`)
+## Post-`v4.0.1` Polish, Autonomy & Resource Packs Roadmap (`v4.0.2` → `v4.2.0`)
 
 > **Goal:** Fix every visual/movement rough edge *first* so DosCom feels genuinely polished and alive on-device before handing fuller decision control over to its brain.
 
@@ -120,12 +120,12 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 - [ ] **Transparent Mind Inspector (Settings):** Optional compact card showing DosCom's current autonomy traits (`Trust`, `Energy`, `Curiosity`, `Shyness`) and last 3 brain-chosen actions so you can literally watch grooming change his behavior.
 - [ ] **Unit Test Coverage:** JVM tests covering `SleepState` locks, safe wander-bounds math, per-prop grip table lookups, and `BrainAutonomy` grooming drift/bounds.
 
-### Phase 11 (Optional Opt-In Resource Packs — Keep Core `~8.3 MB`)
-> Downloaded strictly on demand from Settings; phones that don't install them stay at `~8.3 MB` with zero extra RAM or background draw.
+### Phase 11 (`v4.2.0`): Modular Resource Packs *(Planned — Keep Core `~8.3 MB`)*
+> Planned **after** Phase 10 (`v4.1.0`). Downloaded on demand from Settings so phones that skip them keep the `~8.3 MB` core with zero extra RAM or background draw.
 
-- [ ] **Optional "Smart Meaning Pack" (`~15–25 MB` `LiteRT` `INT8` Sentence Encoder, no `llama.cpp`):**
+- [ ] **"Smart Meaning Pack" (`~15–25 MB` `LiteRT` `INT8` Sentence Encoder, no `llama.cpp`):**
   - Semantic fallback triggered **only** when the `< 1 ms` `DosCom-Vernux` matcher returns `NoMatch` — turns one short sentence into a compact embedding and matches unseen slang/phrasings against verified command vectors offline (e.g., *"my room is pitch dark bro"* → `tool_torch_on`).
   - **Midrange-safe runtime:** `0%` background CPU & `0%` idle RAM; runs ~`15–45 ms` on 2-thread CPU (`XNNPACK`) or ~`5–15 ms` on NPU/NNAPI delegate, uses ~`35–70 MB` RAM only while loaded, and **auto-unloads after ~2 min idle** (safe even on 3–4 GB phones).
   - Settings UI: Download / Verify SHA-256 / Delete Pack controls + fallback cleanly to `DosCom-Vernux` if removed.
-- [ ] **Opt-In Glance Camera Expressions (`~200 KB` unbundled Play Services ML Kit Face Detection + `0 KB` Android `BiometricPrompt`):**
+- [ ] **Glance Camera Expressions (`~200 KB` unbundled Play Services ML Kit Face Detection + `0 KB` Android `BiometricPrompt`):**
   - Strictly glance-only (never `24/7` background camera drain) for smile reactions, head-tilt 3D mirroring, nod/shake hands-free confirmation, late-night sleepy-eye bedtime prompts, and native biometric lock around brain backup/reset.
