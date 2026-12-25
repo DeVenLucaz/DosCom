@@ -14,7 +14,9 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import com.devenlucaz.doscom.animation.RoutineEngine
+import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainInput
+import com.devenlucaz.doscom.brain.GroomingEvent
 import com.devenlucaz.doscom.personality.EmotionalMemory
 import com.devenlucaz.doscom.utils.ScreenMetrics
 import kotlin.math.max
@@ -140,11 +142,17 @@ class ReactionBox(
 
             if (reaction == "😤") {
                 EmotionalMemory.recordNegative(context)
-                RoutineEngine.reinforceLastInteraction(context, reward = -0.5f)
+                BrainAutonomy.recordGrooming(context, GroomingEvent.NEGATIVE_REACTION)
+                if (RoutineEngine.hasRecentExecutedRoutine()) {
+                    RoutineEngine.reinforceLastInteraction(context, reward = -0.5f)
+                }
                 onReactedNegative()
             } else {
                 EmotionalMemory.recordPositive(context)
-                RoutineEngine.reinforceLastInteraction(context, reward = 1.0f)
+                BrainAutonomy.recordGrooming(context, GroomingEvent.WARM_CHAT)
+                if (RoutineEngine.hasRecentExecutedRoutine()) {
+                    RoutineEngine.reinforceLastInteraction(context, reward = 0.85f)
+                }
                 onReactedPositive()
             }
 

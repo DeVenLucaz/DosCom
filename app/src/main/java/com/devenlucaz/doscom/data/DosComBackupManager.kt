@@ -57,7 +57,7 @@ object DosComBackupManager {
     private val SAFE_LONG_KEYS = listOf("last_decay_tick")
     private val SAFE_STRING_KEYS = listOf(
         "companion_mode", "install_date", "personality_weights",
-        "app_preferences", "discoveries"
+        "app_preferences", "discoveries", "autonomy_state"
     )
 
     /**
@@ -177,6 +177,7 @@ object DosComBackupManager {
         runCatching {
             val appContext = context.applicationContext
             BrainManager.init(appContext)
+            BrainManager.flushNow(appContext)
             VernuxStore.init(appContext)
 
             val brainFile = File(appContext.filesDir, "brain.json")
@@ -265,6 +266,7 @@ object DosComBackupManager {
             // Refresh in-memory singletons cleanly
             PersonalityGrowth.warmup(appContext)
             AppPreferenceMemory.ensureLoaded(appContext)
+            com.devenlucaz.doscom.brain.BrainAutonomy.ensureLoaded(appContext)
             HomeCornerSystem.ensureLoaded(appContext)
             DiscoverySystem.ensureLoaded(appContext)
             EmotionalMemory.warmup(appContext)

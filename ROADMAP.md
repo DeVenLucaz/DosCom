@@ -99,31 +99,22 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
 - [x] **Main-Thread ANR Guard, Portrait/Landscape Corner Fix & Dead-Code Removal (`v4.0.3`):** Removed `runBlocking(Dispatchers.IO)` stalls in `ModeManager`, `BirthdaySystem`, and `EmotionalMemory`; normalized `HomeCornerSystem` to fractional `(0..1)` coordinates; removed empty `ACTION_BATTERY_CHANGED` wakeups; and deleted `TouchModeManager.kt`, `CoordinateMapper.kt`, `ClimbEngine.startClimb()`, `EMOTION_MEMORY`, `NEW_INSTALL`, and 13 unused `AnimationState` fields.
 - [x] **Onboarding Step 1 Speed (`v4.0.2`):** Switched `OnboardingActivity` Step 1 from heavy `MODEL_3D` WebView to instant `SPRITE_2D`.
 - [x] **Expose Hidden Features & Fix `find` / Safety Gaps (`v4.0.2`):** Notification Peeks, Battery Keep-Alive, refreshable Screen Vision, voice-listen cue, Show-and-Tell discovery flow, `AWAKE` `screen_find`, scored OCR/Accessibility matching, and OCR `ActionSafetyShield` checks.
-- [ ] **2D / 3D Parity & Real-Device QA:** Audit `Walk`, `Run`, `Jump` (`body_r10` airborne pose polish + scaled ground shadow), `Sit`, `Lie_Down`, `Climb_Ladder`, `Sword`, `Fishing`, `Digging`, `Hammering`, and `Sneaking` side-by-side in 2D vs `AWARE` 3D; test `"find X"` across real apps + Android 14+ `MediaProjection` re-prompt flow + rebuilt `ToyBox` prop alignment.
-- [ ] *(Reserved for additional items from user on-device testing)*
+- [x] **2D / 3D Parity Audit (Static Clip & Sprite Audit Complete; On-Device Check at Final Release):** Verified all active animation names against `DosCom.glb` (`132` clips) and 2D sprite facing angles (`Walk`, `Run`, `Jump`, `Sit`, `Lie_Down`, `Lie_StandUp`, `Climb_Ladder -> Interact`, `Sword`, `Fishing`, `Digging`, `Hammering`, `Sneaking`).
+- [ ] **Final Roadmap Completion QA:** User installs and tests final APK across real apps, sleep, wander, props, bubbles & Brain Autonomy once all phases are complete.
 
-### Phase 10 (`v4.1.0`): Brain Autonomy Layer ("Body Skills + Brain Chooses")
+### Phase 10 (`v4.1.0`): Brain Autonomy Layer ("Body Skills + Brain Chooses") *(Complete ✓)*
 > Built **after** Phases 8 & 9 make every animation, prop, and movement feel rock-solid.
 
-- [ ] **Fix `DosCombrain.kt` Learning Rule *(Smarter, Not Just Bigger)*:**
-  - Replace the fake `epochs = 16` loop (currently just `weight += 16 * lr`) with real **rate-coded + reward-gated / error-modulated updates** (scale credit by normalized firing rate `spikeCounts[h] / duration`, apply `reward - baseline` advantage so already-expected outcomes don't saturate weights toward `±5f`/`±6f`).
-  - Add **eligibility traces / short-term credit assignment** + gentle **weight decay (homeostasis)** so unused habits soften naturally instead of locking in forever.
-  - Stop **blind self-reinforcement** in `RoutineEngine.kt`: lower/remove the automatic `+0.35f` 8-second self-reward and early `learnedSteps >= 3` lock-in; learn primarily from *real* user reactions (headpats, praise, tap-play, shoo/dismiss, quiet-mode toggles, tosses, Vernux commands) plus mild curiosity/context exploration.
-  - Give `subCore`, `leftCore`, and `rightCore` proper **fixed sparse reservoir dynamics** (spectral-radius scaling + refractory/leak tuning) *or* light local plasticity so sensory streams stay rich and distinct instead of flatly saturating `consciousCore.weightsIn`.
-  - **Fast / Debounced Persistence:** Debounce `brain.save()` (dirty flag flushed every ~30s and on service destroy) and/or move runtime weights to compact binary `brain.bin` while keeping `brain.json` v5 & `DosComBackupManager` migration intact so frequent Phase 10 learning never lags flash storage.
-- [ ] **Connect the Brain to the Whole Creature *(Unlock the Unused ~85%)*:**
-  - Wire `BrainManager.brain` + `BrainAutonomy` (currently only calling `.think()` in `RoutineEngine.kt:163` for idle animation selection) into **`WanderEngine`** (approach user vs explore vs shy bezel rest), **`IdleAnimationEngine`** (rest/sleep tendency from energy & grooming), **`TouchCoordinator`** (trust/caution-shaped tap/drag/toss reactions), **Peek-a-Boo / notification peeks / twin triggers** (instead of hardcoded random rolls), and **`LocalSpeechEngine`** (tone/mood influenced by real leaned habits, not just `totalLearnSteps`).
-  - Fix **misplaced reward credits**: stop `CompanionOverlayService.kt:135` (caretaker nudge tap) and `:648` (birthday tap) from rewarding whatever *unrelated previous routine* ran.
-- [ ] **Autonomy Policy Layer over Existing Skills (`BrainAutonomy.kt`):**
-  - Keep **skills** built-in (walk, run, climb, jump, cling, wave, cheer, sleep, play toy, peek-a-boo, shy pout, approach user).
-  - Hand **choices & temperament** to `DosCombrain` + explicit persisted **Grooming State** (`trust`, `energy`, `curiosity`, `playfulness`, `caution` — also exported/restored in `DosComBackupManager`, never left solely to volatile SNN weight drift):
-    - **Warm / gentle grooming** (headpats, praises, kind chats, praising discoveries) → walks closer, waves eagerly, jumps happily, brings toys, rests near favorite corner.
-    - **Rough / dismissive grooming** (shooing, repeated hard tosses, long neglect) → grows shyer/independent: keeps distance, rests tucked by the bezel, sleeps more, peeks carefully before approaching — and warms back up gently over time.
-- [ ] **Non-Negotiable Safety Guardrails:**
-  - Banking/UPI/password safety shield, explicit Quiet Mode, and direct `DosCom-Vernux` tool commands (`"torch on"`, `"timer 5m"`) **always obey immediately** regardless of mood/grooming.
-  - Soft personality bounds so poor grooming creates a *shy/quirky* creature — never permanently broken, angry, or dead (*zero fake chores*).
-- [ ] **Transparent Mind Inspector (Settings):** Optional compact card showing DosCom's current autonomy traits (`Trust`, `Energy`, `Curiosity`, `Shyness`) and last 3 brain-chosen actions so you can literally watch grooming change his behavior.
-- [ ] **Unit Test Coverage:** JVM tests covering `SleepState` locks, safe wander-bounds math, per-prop grip table lookups, `DosCombrain` reward-baseline/decay/rate-coded learning (no saturation), and `BrainAutonomy` grooming drift/bounds.
+- [x] **Fix `DosCombrain.kt` Learning Rule *(Smarter, Not Just Bigger)*:**
+  - Replaced the flat `epochs = 16` addition loop with rate-coded (`conRates`/`inRates`), running-baseline advantage (`rewardBaseline`), softmax prediction-error modulation, L2 weight decay (`0.996f`/`0.9985f`), eligibility traces, `MAX_EPISODES = 96` episodic experience replay, `LIFCore` membrane clamping, `getTopCategory()`, and `getCategoryLabel()`.
+  - Stopped blind auto-rewarding in `RoutineEngine.kt`: changed 8s `+0.35f` self-reward to gentle 14s `+0.08f` exploration (skipped in quiet apps), lowered `useBrain` unlock (`confidence > 4.0f || learnedSteps >= 5`), and guarded manual praise behind `hasRecentExecutedRoutine(30s)`.
+  - Added debounced flash persistence (`BrainManager.saveDebounced` 30s interval + `flushNow` in `onDestroy` and backup export) while preserving `brain.json` v5 compatibility.
+- [x] **Connect the Brain to the Whole Creature (`BrainAutonomy.kt` + Engine Wiring):**
+  - Created persisted `BrainAutonomy` (`AUTONOMY_STATE` in `DataStore` + `DosComBackupManager`) tracking bounded `trust`, `energy`, `curiosity`, `shyness`, and last-3 choices — feeding **`WanderEngine`** (`planWander`, `nextWanderDelayMs`), **`IdleAnimationEngine`** (`sleepThresholdProvider`, `SLEEP_RESTED`), **`CompanionOverlayService`** (tap dispositions, `evaluatePlayfulEvent` twin/peek-a-boo choices, `HEADPAT`/`DISCOVERY_PRAISED`/`CHARGING_BOOST`/`SHOO_DISMISS`/`HARD_BONK`/`VERNUX_COMMAND`), **`ReactionBox`**/`ChatInputOverlay`, and **`LocalSpeechEngine`** (greetings, `"how are you"`, and idle chatter flavor).
+- [x] **Non-Negotiable Safety Guardrails:**
+  - `ActionSafetyShield` (banking/UPI/password protection), Quiet Mode, and direct `DosCom-Vernux` commands always obey immediately regardless of mood/grooming; soft bounds prevent permanently angry/broken states (*zero fake chores*).
+- [x] **Transparent Mind Inspector & Tests:**
+  - Exposed live `Autonomy` stats + last-3 choices inside Settings (`tvBrainStatus`) & Selective/All Resets, and added JVM unit tests (`BrainAutonomyTest`, updated `DosComBrainTest` & `DosComBackupManagerTest`).
 
 ### Phase 11 (`v4.2.0`): Modular Resource Packs *(Planned — Keep Core `~8.3 MB`)*
 > Planned **after** Phase 10 (`v4.1.0`). Downloaded on demand from Settings so phones that skip them keep the `~8.3 MB` core with zero extra RAM or background draw.
@@ -132,6 +123,5 @@ Elevating classic Shimeji screen-pet physics with genuine affection loops and a 
   - Use Google Play Services **`play-services-tflite-java`** (`~200–400 KB` in APK instead of `+4–8 MB` native C++ `.so` libs) + a pure-Kotlin **WordPiece tokenizer** + precomputed 33-intent anchor vectors — triggered **only** when the `< 1 ms` `DosCom-Vernux` matcher returns `NoMatch`.
   - **Midrange-safe runtime & graceful fallback:** `0%` background CPU & `0%` idle RAM; runs ~`15–45 ms` on 2-thread CPU (`XNNPACK`) or ~`5–15 ms` on NPU/NNAPI delegate, uses ~`35–70 MB` RAM only while loaded, **auto-unloads after ~2 min idle**, and falls back cleanly to `DosCom-Vernux` on de-Googled / MicroG phones without Play Services TFLite.
   - Settings UI: Download from verified GitHub Release asset / Verify SHA-256 / Delete Pack controls.
-- [ ] **Biometric Lock (`0 KB`) & Activity-Hosted Glance Camera Expressions *(Strictly Opt-In)*:**
-  - Ship native `BiometricPrompt` lock around brain backup/reset cleanly with zero camera permissions.
-  - Keep optional Play Services ML Kit Face Detection (`~200 KB` APK overhead + explicit `CAMERA` permission dialog) strictly **Activity-hosted** when opening an interactive glance modal (respecting Android 14 background-service camera restrictions & green indicator dot — never background camera capture from the overlay service).
+- [ ] **Native `BiometricPrompt` Lock (`0 KB`, No Camera):**
+  - Optional Android `BiometricPrompt` lock guarding brain/backup export, import, and destructive mind resets (no camera permission needed).

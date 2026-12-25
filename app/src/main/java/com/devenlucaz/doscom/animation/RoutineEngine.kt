@@ -4,9 +4,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.devenlucaz.doscom.brain.AppPreferenceMemory
+import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.DosCombrain
+import com.devenlucaz.doscom.brain.GroomingEvent
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.brain.PersonalityType
@@ -60,6 +62,11 @@ object RoutineEngine {
         "Dodge_Backward"                // 14
     )
 
+    fun hasRecentExecutedRoutine(withinMs: Long = 30_000L): Boolean {
+        val elapsed = System.currentTimeMillis() - lastActivityStartedMs
+        return lastExecutedInputs != null && lastExecutedOutputs != null && elapsed in 0..withinMs
+    }
+
     fun reinforceLastInteraction(context: Context, reward: Float) {
         val appContext = context.applicationContext
         val cachedInputs = lastExecutedInputs?.clone()
@@ -79,7 +86,7 @@ object RoutineEngine {
                 intArrayOf(chosenOut)
             }
             BrainManager.brain.learn(inputs, targets, reward = reward)
-            BrainManager.brain.save(appContext)
+            BrainManager.saveDebounced(appContext)
             AppPreferenceMemory.recordOutcome(appContext, category, toyIdx, reward)
         }
     }
@@ -114,9 +121,9 @@ object RoutineEngine {
             val activeCategory = BrainInput.lastAppCategory
             scope.launch {
                 BrainManager.init(appContext)
-                BrainManager.brain.learn(inputs, targets, reward = -0.5f)
-                BrainManager.brain.save(appContext)
-                AppPreferenceMemory.recordOutcome(appContext, activeCategory, toyIdx, -0.5f)
+                BrainManager.brain.learn(inputs, targets, reward = -0.45f)
+                BrainManager.saveDebounced(appContext)
+                AppPreferenceMemory.recordOutcome(appContext, activeCategory, toyIdx, -0.45f)
             }
         }
 
@@ -169,10 +176,11 @@ object RoutineEngine {
 
                 val isQuietApp = AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)
                 val dominant = PersonalityGrowth.getDominantType()
-                val useBrain = confidence > 6f || learnedSteps >= 3
+                val useBrain = confidence > 4.0f || learnedSteps >= 5
                 val brainCategory = decisions[4]
+                val snap = BrainAutonomy.model.snapshot()
 
-                // Decide cluster using learned Brain (80% exploit, 20% explore) + Quiet-App protection
+                // Decide cluster using learned Brain (80% exploit, 20% explore) + Grooming & Quiet-App protection
                 val category: Int = when {
                     isQuietApp -> {
                         if (HomeCornerSystem.hasHomeCorner() && Random.nextFloat() < 0.45f) {
@@ -182,6 +190,10 @@ object RoutineEngine {
                         } else {
                             DosCombrain.CAT_CHILL
                         }
+                    }
+                    snap.shyness >= 0.58f && Random.nextFloat() < 0.55f -> DosCombrain.CAT_CHILL
+                    snap.energy < 0.26f && Random.nextFloat() < 0.45f -> {
+                        if (HomeCornerSystem.hasHomeCorner()) DosCombrain.CAT_HOME_NAP else DosCombrain.CAT_CHILL
                     }
                     useBrain && Random.nextFloat() < 0.80f -> brainCategory
                     else -> {
@@ -203,6 +215,7 @@ object RoutineEngine {
                 if (category == DosCombrain.CAT_HOME_NAP) {
                     val home = HomeCornerSystem.getHomeCorner(appContext)
                     val targetOut = intArrayOf(21)
+                    BrainAutonomy.recordChoice(appContext, "Resting at Home Corner")
                     registerPendingReward(appContext, inputs, targetOut, -1, activeCatAtStart)
                     isActivityRunning = true
                     if (home != null) {
@@ -220,6 +233,8 @@ object RoutineEngine {
                     val toy = ToyBoxSystem.selectToy(appContext, brainToyIdx)
                     val toyIdx = ToyBoxSystem.indexOf(toy)
                     val outIdx = if (toyIdx in 0..5) 15 + toyIdx else 15
+                    BrainAutonomy.recordGrooming(appContext, GroomingEvent.TOY_ENJOYED)
+                    BrainAutonomy.recordChoice(appContext, "Grabbed ${toy.name.lowercase().replace('_', ' ')}")
                     registerPendingReward(appContext, inputs, intArrayOf(outIdx), toyIdx, activeCatAtStart)
                     isActivityRunning = true
                     ToyBoxSystem.startToyActivity(
@@ -262,6 +277,7 @@ object RoutineEngine {
                     }
                 }
 
+                BrainAutonomy.recordChoice(appContext, "Chose ${BrainManager.brain.getCategoryLabel(category)}: $chosenAnimation")
                 registerPendingReward(appContext, inputs, intArrayOf(outIdx), -1, activeCatAtStart)
                 isActivityRunning = true
                 executeActivity(chosenAnimation, wanderEngine, idleEngine)
@@ -291,13 +307,16 @@ object RoutineEngine {
                 pendingRewardInputs = null
                 pendingRewardOutputs = null
                 pendingToyIdx = -1
-                scope.launch {
-                    BrainManager.brain.learn(rewardIn, rewardOut, reward = 0.35f)
-                    BrainManager.brain.save(appContext)
-                    AppPreferenceMemory.recordOutcome(appContext, category, tIdx, 0.35f)
+                if (!AppPreferenceMemory.shouldBeQuiet(category)) {
+                    scope.launch {
+                        // Gentle completion nudge (avoid locking random early habits via huge self-reward)
+                        BrainManager.brain.learn(rewardIn, rewardOut, reward = 0.08f)
+                        BrainManager.saveDebounced(appContext)
+                        AppPreferenceMemory.recordOutcome(appContext, category, tIdx, 0.10f)
+                    }
                 }
             }
-        }, 8000)
+        }, 14_000L)
     }
 
     private fun setAnim(engine: IdleAnimationEngine, name: String, once: Boolean) {

@@ -56,4 +56,27 @@ class DosComBrainTest {
 
         tempFile.delete()
     }
+
+    @Test
+    fun repeatedPositiveTrainingAvoidsRunawaySaturation() {
+        val brain = DosCombrain()
+        val inputs = FloatArray(BrainInput.INPUT_SIZE) { i -> if (i % 2 == 0) 0.85f else 0.15f }
+
+        repeat(18) {
+            brain.learn(inputs, intArrayOf(6, 7), reward = 0.85f, epochs = 12)
+        }
+        val decision = brain.think(inputs, duration = 60)
+        assertEquals(18, brain.totalLearnSteps)
+        assertEquals(5, decision.size)
+
+        var saturatedCount = 0
+        for (row in brain.decisionLayer) {
+            for (w in row) {
+                assertTrue("Weight finite", w.isFinite())
+                if (kotlin.math.abs(w) >= 4.95f) saturatedCount++
+            }
+        }
+        assertTrue("Advantage + decay prevents widespread ±5 saturation (was $saturatedCount)", saturatedCount < 20)
+        assertTrue("Category label non-blank", brain.getCategoryLabel().isNotBlank())
+    }
 }

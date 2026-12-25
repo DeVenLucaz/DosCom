@@ -29,10 +29,14 @@ import com.devenlucaz.doscom.animation.WanderBounds
 import com.devenlucaz.doscom.animation.WanderEngine
 import com.devenlucaz.doscom.audio.SoundChirpEngine
 import com.devenlucaz.doscom.brain.AppPreferenceMemory
+import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
+import com.devenlucaz.doscom.brain.GroomingEvent
 import com.devenlucaz.doscom.brain.PersonalityEvent
 import com.devenlucaz.doscom.brain.PersonalityGrowth
+import com.devenlucaz.doscom.brain.PlayfulChoice
+import com.devenlucaz.doscom.brain.TapDisposition
 import com.devenlucaz.doscom.character.AnimationQueue
 import com.devenlucaz.doscom.character.CompanionRenderer
 import com.devenlucaz.doscom.character.PropType
@@ -393,6 +397,7 @@ class CompanionOverlayService : Service() {
             AppPreferenceMemory.warmup(this)
             HomeCornerSystem.warmup(this)
             VernuxStore.warmup(this)
+            BrainAutonomy.warmup(this)
             BrainManager.initAsync(this)
 
             // Crash Recovery check
@@ -554,6 +559,12 @@ class CompanionOverlayService : Service() {
             }
         }
         idleEngine.sleepTimerMs = 5 * 60 * 1000L
+        idleEngine.sleepThresholdProvider = {
+            BrainAutonomy.effectiveSleepTimerMs(this@CompanionOverlayService, idleEngine.sleepTimerMs)
+        }
+        idleEngine.onWakeUpCallback = {
+            BrainAutonomy.recordGrooming(this@CompanionOverlayService, GroomingEvent.SLEEP_RESTED)
+        }
         applyCompanionModeVisuals(initialMode)
 
         val screenWidth = ScreenMetrics.getScreenWidth(this)
@@ -597,6 +608,18 @@ class CompanionOverlayService : Service() {
                 HapticFeedbackHelper.ladderRung(this@CompanionOverlayService)
             }
         ).apply {
+            customDestinationPicker = { bounds, curX ->
+                BrainAutonomy.planWander(
+                    context = this@CompanionOverlayService,
+                    bounds = bounds,
+                    currentX = curX,
+                    brainCategory = BrainManager.brain.getTopCategory(),
+                    isSilentMode = isQuietNow()
+                )
+            }
+            nextDelayProvider = {
+                BrainAutonomy.nextWanderDelayMs(isQuietNow())
+            }
             onWanderFinished = {
                 val bounds = getWanderBounds()
                 RoutineEngine.chooseNextActivity(
@@ -709,6 +732,7 @@ class CompanionOverlayService : Service() {
                     return
                 }
 
+                BrainAutonomy.recordGrooming(this@CompanionOverlayService, GroomingEvent.WARM_CHAT)
                 idleEngine.targetState.bodyRotationY = 0f
                 if (wasBusy ||
                     idleEngine.targetState.animationName.contains("Sit_") ||
@@ -718,9 +742,26 @@ class CompanionOverlayService : Service() {
                     idleEngine.targetState.animationPlayOnce = true
                     scheduleResetToIdle(700, scheduleNextWander = true)
                 } else {
-                    idleEngine.targetState.animationName = "Waving"
-                    idleEngine.targetState.animationPlayOnce = true
-                    scheduleResetToIdle(2200, scheduleNextWander = true)
+                    when (BrainAutonomy.chooseTapReaction()) {
+                        TapDisposition.WARM_CHEER -> {
+                            idleEngine.targetState.animationName = "Cheering"
+                            idleEngine.targetState.animationPlayOnce = true
+                            scheduleResetToIdle(1800, scheduleNextWander = true)
+                        }
+                        TapDisposition.SHY_TILT -> {
+                            idleEngine.targetState.animationName = "Idle_B"
+                            idleEngine.targetState.animationPlayOnce = true
+                            if (ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE && !isQuietNow()) {
+                                showSpeechBubble(ToddlerGrowthStage.shyPoutMessage(currentGrowthStage()), layoutParams.x, layoutParams.y)
+                            }
+                            scheduleResetToIdle(1600, scheduleNextWander = true)
+                        }
+                        TapDisposition.FRIENDLY_WAVE -> {
+                            idleEngine.targetState.animationName = "Waving"
+                            idleEngine.targetState.animationPlayOnce = true
+                            scheduleResetToIdle(2200, scheduleNextWander = true)
+                        }
+                    }
                 }
             }
         }
@@ -812,6 +853,9 @@ class CompanionOverlayService : Service() {
                 }
             },
             onComfortSignal = { signal ->
+                if (signal == "charging") {
+                    BrainAutonomy.recordGrooming(this@CompanionOverlayService, GroomingEvent.CHARGING_BOOST)
+                }
                 if (ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE && !isQuietNow()) {
                     val stage = currentGrowthStage()
                     when (signal) {
@@ -902,6 +946,8 @@ class CompanionOverlayService : Service() {
         try { if (::appContextWatcher.isInitialized) appContextWatcher.stop() } catch (e: Exception) { e.printStackTrace() }
         try { if (::timeReactionEngine.isInitialized) timeReactionEngine.stop() } catch (e: Exception) { e.printStackTrace() }
         try { stopIdleBehaviors() } catch (e: Exception) { e.printStackTrace() }
+        try { BrainManager.flushNow(this) } catch (_: Exception) {}
+        try { BrainAutonomy.flushNow(this) } catch (_: Exception) {}
         try { cancelPhysicsThrow() } catch (_: Exception) {}
         try { dismissPeekABoo(popBack = false) } catch (_: Exception) {}
         try { dismissBuddyTwin(withBurst = false) } catch (_: Exception) {}
@@ -1007,6 +1053,7 @@ class CompanionOverlayService : Service() {
         idleEngine.interact()
         PersonalityGrowth.record(PersonalityEvent.TOY_PLAYED, this)
         EmotionalMemory.recordPositive(this, 0.18f)
+        BrainAutonomy.recordGrooming(this, GroomingEvent.HEADPAT)
         HapticFeedbackHelper.headpat(this)
         SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HEADPAT)
 
@@ -1045,6 +1092,7 @@ class CompanionOverlayService : Service() {
                 pendingShowDiscovery = null
                 pendingDiscoveryPocketRunnable?.let { handler.removeCallbacks(it) }
                 EmotionalMemory.recordPositive(this, 0.2f)
+                BrainAutonomy.recordGrooming(this, GroomingEvent.DISCOVERY_PRAISED)
                 HapticFeedbackHelper.headpat(this)
                 SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HEADPAT)
                 val viewW = if (overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
@@ -1071,13 +1119,26 @@ class CompanionOverlayService : Service() {
         if (idleEngine.isSleeping || isQuietNow() || isPhysicsActive || peekOverlayView != null || twinView != null) return
         val isPlayfulMood = MoodEngine.currentMood == com.devenlucaz.doscom.personality.UserMood.HYPED ||
             MoodEngine.currentMood == com.devenlucaz.doscom.personality.UserMood.SILLY
-        val roll = Random.nextFloat()
-        if ((BirthdaySystem.isUserBirthday(this) || BirthdaySystem.isDosComBirthday(this) || isPlayfulMood) &&
-            roll < 0.06f && (System.currentTimeMillis() - lastTwinSpawnMs) > 20 * 60 * 1000L
-        ) {
-            spawnBuddyTwin(20_000L)
-        } else if (roll > 0.94f && ModeManager.getMode(this) != CompanionMode.ALIVE) {
-            startPeekABoo()
+        val choice = BrainAutonomy.evaluatePlayfulEvent(
+            context = this,
+            isBirthday = BirthdaySystem.isUserBirthday(this) || BirthdaySystem.isDosComBirthday(this),
+            isPlayfulMood = isPlayfulMood,
+            brainCategory = BrainManager.brain.getTopCategory()
+        )
+        when (choice) {
+            PlayfulChoice.BUDDY_TWIN -> {
+                if ((System.currentTimeMillis() - lastTwinSpawnMs) > 20 * 60 * 1000L) {
+                    BrainAutonomy.recordChoice(this, "buddy_twin")
+                    spawnBuddyTwin(20_000L)
+                }
+            }
+            PlayfulChoice.PEEK_A_BOO -> {
+                if (ModeManager.getMode(this) != CompanionMode.ALIVE) {
+                    BrainAutonomy.recordChoice(this, "peek_a_boo")
+                    startPeekABoo()
+                }
+            }
+            PlayfulChoice.NONE -> Unit
         }
     }
 
@@ -1367,6 +1428,9 @@ class CompanionOverlayService : Service() {
     }
 
     private fun onPhysicsLanding(landing: ShimejiPhysics.LandingType, wasHardBonk: Boolean) {
+        if (wasHardBonk) {
+            BrainAutonomy.recordGrooming(this, GroomingEvent.HARD_BONK)
+        }
         if (idleEngine.isSleeping) return
         when (landing) {
             ShimejiPhysics.LandingType.LEFT_WALL, ShimejiPhysics.LandingType.RIGHT_WALL -> {
@@ -1427,6 +1491,7 @@ class CompanionOverlayService : Service() {
         if (wasQuickDismiss) {
             val cat = BrainInput.lastAppCategory
             val wasQuietAlready = AppPreferenceMemory.shouldBeQuiet(cat)
+            BrainAutonomy.recordGrooming(this, GroomingEvent.SHOO_DISMISS)
             AppPreferenceMemory.recordShooDismiss(this, cat)
             if (!wasQuietAlready && AppPreferenceMemory.shouldBeQuiet(cat)) {
                 if (currentGhostMode == 0 && ::overlayView.isInitialized) {
@@ -1670,6 +1735,7 @@ class CompanionOverlayService : Service() {
             brainOutputIndex = pattern.brainOutputIndex,
             reward = if (learned) 0.65f else 0.45f
         )
+        BrainAutonomy.recordGrooming(this, GroomingEvent.VERNUX_COMMAND)
         val appLabel = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "this app"
         val learnedBadge = if (learned) " (learned!)" else ""
 

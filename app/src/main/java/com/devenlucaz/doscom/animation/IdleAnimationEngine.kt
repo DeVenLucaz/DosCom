@@ -36,6 +36,8 @@ class IdleAnimationEngine(
     val targetState = AnimationState()
 
     var onBeforeSleep: ((onReadyToSleep: () -> Unit) -> Unit)? = null
+    var sleepThresholdProvider: (() -> Long)? = null
+    var onWakeUpCallback: (() -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var sleepIdleRunnable: Runnable? = null
@@ -78,7 +80,8 @@ class IdleAnimationEngine(
         }
 
         val elapsed = System.currentTimeMillis() - lastInteractionTime
-        if (sleepTimerMs != Long.MAX_VALUE && elapsed > sleepTimerMs && !isSleeping && !isPreparingSleep) {
+        val effectiveSleepMs = sleepThresholdProvider?.invoke() ?: sleepTimerMs
+        if (effectiveSleepMs != Long.MAX_VALUE && elapsed > effectiveSleepMs && !isSleeping && !isPreparingSleep) {
             fallAsleep()
         }
 
@@ -220,6 +223,7 @@ class IdleAnimationEngine(
         isPreparingSleep = false
         if (!isSleeping) return
         isSleeping = false
+        onWakeUpCallback?.invoke()
         sleepIdleRunnable?.let { handler.removeCallbacks(it) }
         wakeIdleRunnable?.let { handler.removeCallbacks(it) }
         particles.clear()

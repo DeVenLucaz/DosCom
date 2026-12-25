@@ -25,6 +25,7 @@ class DosComBackupManagerTest {
             stringPrefs = mapOf(
                 "companion_mode" to "AWARE",
                 "install_date" to "2026-12-18",
+                "autonomy_state" to """{"version":1,"trust":0.78,"energy":0.84,"curiosity":0.7,"shyness":0.12,"choices":["Zooming playfully"]}""",
                 "custom_ai_key" to "super-secret-must-not-export"
             )
         )
@@ -41,6 +42,7 @@ class DosComBackupManagerTest {
         assertEquals(true, parsed.boolPrefs["chirps_enabled"])
         assertEquals(0.45f, parsed.floatPrefs["sentiment_score"]!!, 0.001f)
         assertEquals("AWARE", parsed.stringPrefs["companion_mode"])
+        assertTrue(parsed.stringPrefs["autonomy_state"]!!.contains("0.78"))
         assertNull(parsed.stringPrefs["custom_ai_key"])
     }
 

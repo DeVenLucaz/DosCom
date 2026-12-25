@@ -36,6 +36,7 @@ class SettingsRepository @Inject constructor(
         val DISCOVERIES = stringPreferencesKey("discoveries")
         val PERSONALITY_WEIGHTS = stringPreferencesKey("personality_weights")
         val APP_PREFERENCES = stringPreferencesKey("app_preferences")
+        val AUTONOMY_STATE = stringPreferencesKey("autonomy_state")
         val SMART_REPLY_ENABLED = booleanPreferencesKey("smart_reply_enabled")
         val CARETAKER_ENABLED = booleanPreferencesKey("caretaker_enabled")
         val CHIRPS_ENABLED = booleanPreferencesKey("chirps_enabled")

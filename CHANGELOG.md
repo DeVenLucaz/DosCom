@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0] - 2026-12-25
+### Added & Improved
+- **Smarter `DosCombrain` SNN Rule (`DosCombrain.kt`, `BrainManager.kt`)**: Replaced the naive flat epoch addition loop with spike rate-coding, running reward-baseline advantage, softmax prediction-error gating, L2 homeostatic weight decay, eligibility traces, bounded `MAX_EPISODES = 96` episodic experience replay, and 30-second debounced persistence (`BrainManager.saveDebounced` + `flushNow`).
+- **Brain Autonomy Layer (`BrainAutonomy.kt`)**: Persisted explicit grooming traits (`trust`, `energy`, `curiosity`, `shyness`, and last-3 choices) synced across `DataStore` and `DosComBackupManager`, shaping `WanderEngine` pace/destinations, `IdleAnimationEngine` sleep readiness & rest recovery, single-tap dispositions, playful twin/Peek-a-Boo decisions, `RoutineEngine`, and `LocalSpeechEngine` mood flavor — while `ActionSafetyShield`, Quiet Mode, and direct `DosCom-Vernux` commands always take immediate priority.
+- **Reward Hygiene & Mind Inspector (`RoutineEngine.kt`, `SettingsActivity.kt`)**: Removed oversized 8s blind self-reward in favor of gentle 14s exploration, guarded explicit praise credits behind `hasRecentExecutedRoutine(30s)`, and displayed live Autonomy stats + recent choices in Settings & Selective Reset.
+- **Unit Tests**: Added `BrainAutonomyTest` alongside expanded `DosComBrainTest` & `DosComBackupManagerTest`.
+
 ## [4.0.3] - 2026-12-25
 ### Added & Polished
 - **Rebuilt 26 Distinct-Color 3D Vinyl-Toy Props (`toy_props_sheet.webp`)**: Replaced all legacy flat 2D stickers with a cohesive `6×5` (`1536×1280`, exact `256×256` transparent cells, `290 KB` WebP) sculpted 3D vinyl-toy prop atlas featuring bright contrasting colors and crisp dark outlines across all `26` `PropType` entries (zero shared/duplicate slots).

@@ -9,6 +9,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.random.Random
 
+data class WanderPlan(
+    val destX: Int,
+    val animName: String,
+    val speedDp: Float
+)
+
 data class WanderBounds(
     val minX: Int,
     val maxX: Int,
@@ -31,7 +37,9 @@ class WanderEngine(
     var onStopLadderClimb: (() -> Unit)? = null,
     var onWanderFinished: (() -> Unit)? = null,
     var onFootstep: ((x: Int, y: Int) -> Unit)? = null,
-    var onLadderRung: (() -> Unit)? = null
+    var onLadderRung: (() -> Unit)? = null,
+    var customDestinationPicker: ((WanderBounds, Int) -> WanderPlan)? = null,
+    var nextDelayProvider: (() -> Long)? = null
 ) : Choreographer.FrameCallback {
 
     private enum class MovePhase {
@@ -100,7 +108,8 @@ class WanderEngine(
     fun scheduleWander() {
         if (!isRunning || isSleepingCheck()) return
         handler.removeCallbacks(wanderRunnable)
-        handler.postDelayed(wanderRunnable, Random.nextLong(30000L, 90000L))
+        val delayMs = nextDelayProvider?.invoke() ?: Random.nextLong(30000L, 90000L)
+        handler.postDelayed(wanderRunnable, delayMs)
     }
 
     fun walkTo(
@@ -125,11 +134,20 @@ class WanderEngine(
     private fun pickDestination() {
         if (isSleepingCheck()) return
         val bounds = getBounds()
+        val destY = bounds.floorY
+        val custom = customDestinationPicker?.invoke(bounds, getX())
+        if (custom != null) {
+            val safeMaxX = max(bounds.safeMinX + 1, bounds.safeMaxX)
+            val clampedX = custom.destX.coerceIn(bounds.safeMinX, safeMaxX)
+            val anim = if (isSilentMode) "Sneaking" else custom.animName
+            val spd = if (isSilentMode) 32f else custom.speedDp
+            beginNavigation(clampedX, destY, anim, spd, allowWhileSleeping = false, onArrived = null)
+            return
+        }
         // Keep spontaneous walking/running destinations comfortably inside visible safe bounds
         val safeMin = bounds.safeMinX
         val safeMax = max(safeMin + 1, bounds.safeMaxX)
         val destX = Random.nextInt(safeMin, safeMax)
-        val destY = bounds.floorY
 
         val anim: String
         val speed: Float

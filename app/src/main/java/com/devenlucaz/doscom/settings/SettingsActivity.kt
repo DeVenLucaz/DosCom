@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import com.devenlucaz.doscom.BuildConfig
 import com.devenlucaz.doscom.R
 import com.devenlucaz.doscom.brain.AppPreferenceMemory
+import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.PersonalityGrowth
 import com.devenlucaz.doscom.data.SettingsRepository
@@ -433,7 +434,8 @@ class SettingsActivity : AppCompatActivity() {
                             2 -> {
                                 AppPreferenceMemory.reset(this@SettingsActivity)
                                 HomeCornerSystem.reset(this@SettingsActivity)
-                                Toast.makeText(this@SettingsActivity, "Habits & corner cleared ✓", Toast.LENGTH_SHORT).show()
+                                BrainAutonomy.reset(this@SettingsActivity)
+                                Toast.makeText(this@SettingsActivity, "Habits, corner & autonomy cleared ✓", Toast.LENGTH_SHORT).show()
                             }
                             3 -> {
                                 DiscoverySystem.clear(this@SettingsActivity)
@@ -445,6 +447,7 @@ class SettingsActivity : AppCompatActivity() {
                                 PersonalityGrowth.reset(this@SettingsActivity)
                                 AppPreferenceMemory.reset(this@SettingsActivity)
                                 HomeCornerSystem.reset(this@SettingsActivity)
+                                BrainAutonomy.reset(this@SettingsActivity)
                                 VernuxStore.reset(this@SettingsActivity)
                                 Toast.makeText(this@SettingsActivity, "All brain & mind data reset ✓", Toast.LENGTH_SHORT).show()
                             }
@@ -505,6 +508,7 @@ class SettingsActivity : AppCompatActivity() {
                         PersonalityGrowth.reset(this@SettingsActivity)
                         AppPreferenceMemory.reset(this@SettingsActivity)
                         HomeCornerSystem.reset(this@SettingsActivity)
+                        BrainAutonomy.reset(this@SettingsActivity)
                         VernuxStore.reset(this@SettingsActivity)
                         DiscoverySystem.clear(this@SettingsActivity)
                         ModeManager.setMode(this@SettingsActivity, CompanionMode.ALIVE)
@@ -631,6 +635,7 @@ class SettingsActivity : AppCompatActivity() {
             appendLine("Tier: Spark Core · Stage: ${stage.displayName} (Day ${days + 1})")
             appendLine("Trait: ${PersonalityGrowth.getSummary()}")
             appendLine("Brain: ${BrainManager.brain.getTelemetrySummary()}")
+            appendLine("Autonomy: ${BrainAutonomy.getInspectorSummary()}")
             appendLine("Favorite Corner: ${HomeCornerSystem.getSummary()}")
             appendLine("Quiet Apps: ${AppPreferenceMemory.getSummary()}")
             append("Vernux: ${VernuxStore.getStatusSummary()}")

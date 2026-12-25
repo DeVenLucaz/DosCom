@@ -28,6 +28,7 @@ class DosComApplication : Application() {
         DiscoverySystem.warmup(this)
         PersonalityGrowth.warmup(this)
         AppPreferenceMemory.warmup(this)
+        com.devenlucaz.doscom.brain.BrainAutonomy.warmup(this)
         HomeCornerSystem.warmup(this)
         BrainManager.initAsync(this)
 

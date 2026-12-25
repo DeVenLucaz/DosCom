@@ -80,7 +80,7 @@ object VernuxStore {
                 BrainManager.init(appContext)
                 val inputs = BrainInput.buildInputs(appContext)
                 BrainManager.brain.learn(inputs, intArrayOf(brainOutputIndex), reward = reward, epochs = 8)
-                BrainManager.brain.save(appContext)
+                BrainManager.saveDebounced(appContext)
             }
         }
     }

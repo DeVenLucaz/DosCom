@@ -227,11 +227,17 @@ class ChatInputOverlay(
         val intent = android.content.Intent("com.devenlucaz.doscom.REACTION")
         if (reaction == "😤") {
             EmotionalMemory.recordNegative(context)
-            com.devenlucaz.doscom.animation.RoutineEngine.reinforceLastInteraction(context, reward = -0.5f)
+            com.devenlucaz.doscom.brain.BrainAutonomy.recordGrooming(context, com.devenlucaz.doscom.brain.GroomingEvent.NEGATIVE_REACTION)
+            if (com.devenlucaz.doscom.animation.RoutineEngine.hasRecentExecutedRoutine()) {
+                com.devenlucaz.doscom.animation.RoutineEngine.reinforceLastInteraction(context, reward = -0.5f)
+            }
             intent.putExtra("reactionType", "negative")
         } else {
             EmotionalMemory.recordPositive(context)
-            com.devenlucaz.doscom.animation.RoutineEngine.reinforceLastInteraction(context, reward = 1.0f)
+            com.devenlucaz.doscom.brain.BrainAutonomy.recordGrooming(context, com.devenlucaz.doscom.brain.GroomingEvent.WARM_CHAT)
+            if (com.devenlucaz.doscom.animation.RoutineEngine.hasRecentExecutedRoutine()) {
+                com.devenlucaz.doscom.animation.RoutineEngine.reinforceLastInteraction(context, reward = 0.85f)
+            }
             intent.putExtra("reactionType", "positive")
         }
         androidx.localbroadcastmanager.content.LocalBroadcastManager.getInstance(context).sendBroadcast(intent)

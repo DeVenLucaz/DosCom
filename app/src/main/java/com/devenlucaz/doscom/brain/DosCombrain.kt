@@ -5,6 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Random
+import kotlin.math.abs
+import kotlin.math.exp
 
 class LIFCore(
     val nIn: Int,
@@ -24,7 +26,7 @@ class LIFCore(
             if (activeMask == null || (i < activeMask.size && activeMask[i])) gaussian() * 3.5f else 0f
         }
     }
-    val recurrent = Array(nHid) { FloatArray(nHid) { gaussian() * 0.45f } }
+    val recurrent = Array(nHid) { FloatArray(nHid) { gaussian() * 0.42f } }
 
     fun resetWeights() {
         for (i in 0 until nIn) {
@@ -35,7 +37,7 @@ class LIFCore(
         }
         for (i in recurrent.indices) {
             for (j in recurrent[i].indices) {
-                recurrent[i][j] = gaussian() * 0.45f
+                recurrent[i][j] = gaussian() * 0.42f
             }
         }
         membrane.fill(vRest)
@@ -53,12 +55,13 @@ class LIFCore(
                 current += lastSpikes[k] * recurrent[k][j]
             }
             val dv = (vRest - membrane[j] + current) / tau
-            membrane[j] += dv
-            if (membrane[j] >= vThresh) {
+            val nextV = (membrane[j] + dv).coerceIn(vRest - 18f, vThresh + 8f)
+            if (nextV >= vThresh) {
                 spikes[j] = 1f
                 membrane[j] = vRest
             } else {
                 spikes[j] = 0f
+                membrane[j] = nextV
             }
         }
         return spikes
@@ -68,6 +71,7 @@ class LIFCore(
 class DosCombrain {
     companion object {
         private const val BRAIN_VERSION = 5
+        private const val MAX_EPISODES = 96
         const val CAT_CHILL = 0
         const val CAT_WORK = 1
         const val CAT_MAGIC = 2
@@ -77,6 +81,12 @@ class DosCombrain {
         private fun maskOf(size: Int, vararg indices: Int): BooleanArray =
             BooleanArray(size).apply { for (idx in indices) if (idx in 0 until size) this[idx] = true }
     }
+
+    private data class Episode(
+        val inputs: FloatArray,
+        val targets: IntArray,
+        val reward: Float
+    )
 
     // Specialized SNN topology:
     // 24 real inputs -> Subconscious(32) + Left Logic(56) + Right Creative(56) -> Conscious(80) -> 22 behaviors
@@ -105,6 +115,14 @@ class DosCombrain {
     @Volatile var lastConfidence = 0f
     @Volatile var totalLearnSteps = 0
     @Volatile var lastOutputScores = FloatArray(outputSize)
+    @Volatile var rewardBaseline = 0f
+        private set
+    @Volatile var isDirty = false
+        private set
+
+    private var lastConEligibility = FloatArray(consciousSize)
+    private var lastInEligibility = FloatArray(subSize + leftSize + rightSize)
+    private val episodes = ArrayList<Episode>(MAX_EPISODES)
 
     private val lock = Any()
 
@@ -117,10 +135,12 @@ class DosCombrain {
 
     private data class PassResult(
         val conSpikeCounts: FloatArray,
-        val hiddenInputSpikeCounts: FloatArray
+        val hiddenInputSpikeCounts: FloatArray,
+        val ticks: Int
     )
 
     private fun runSpikingPass(safeInputs: FloatArray, duration: Int): PassResult {
+        val safeTicks = duration.coerceAtLeast(1)
         val conSpikeCounts = FloatArray(consciousSize)
         val hiddenInCounts = FloatArray(subSize + leftSize + rightSize)
 
@@ -130,7 +150,7 @@ class DosCombrain {
         var conSpikes = lastConsciousSpikes
 
         val conInputs = FloatArray(subSize + leftSize + rightSize)
-        for (t in 0 until duration) {
+        for (t in 0 until safeTicks) {
             subSpikes = subCore.update(safeInputs, subSpikes)
             leftSpikes = leftCore.update(safeInputs, leftSpikes)
             rightSpikes = rightCore.update(safeInputs, rightSpikes)
@@ -154,7 +174,29 @@ class DosCombrain {
         lastRightSpikes = rightSpikes
         lastConsciousSpikes = conSpikes
 
-        return PassResult(conSpikeCounts, hiddenInCounts)
+        // Maintain decaying eligibility traces from firing rates
+        for (i in lastInEligibility.indices) {
+            val rate = (hiddenInCounts[i] / safeTicks).coerceIn(0f, 1f)
+            lastInEligibility[i] = (lastInEligibility[i] * 0.4f + rate * 0.6f).coerceIn(0f, 1f)
+        }
+        for (i in 0 until consciousSize) {
+            val rate = (conSpikeCounts[i] / safeTicks).coerceIn(0f, 1f)
+            lastConEligibility[i] = (lastConEligibility[i] * 0.4f + rate * 0.6f).coerceIn(0f, 1f)
+        }
+
+        return PassResult(conSpikeCounts, hiddenInCounts, safeTicks)
+    }
+
+    private fun computeOutputScores(spikeCounts: FloatArray): FloatArray {
+        val outputScores = FloatArray(outputSize)
+        for (i in 0 until outputSize) {
+            var score = 0f
+            for (h in 0 until consciousSize) {
+                score += spikeCounts[h] * decisionLayer[h][i]
+            }
+            outputScores[i] = score
+        }
+        return outputScores
     }
 
     fun think(inputs: FloatArray, duration: Int = 120): IntArray = synchronized(lock) {
@@ -162,15 +204,11 @@ class DosCombrain {
         val pass = runSpikingPass(safeInputs, duration)
         val spikeCounts = pass.conSpikeCounts
 
-        val outputScores = FloatArray(outputSize)
+        val outputScores = computeOutputScores(spikeCounts)
         var maxScore = -Float.MAX_VALUE
         var sumScore = 0f
         for (i in 0 until outputSize) {
-            var score = 0f
-            for (h in 0 until consciousSize) {
-                score += spikeCounts[h] * decisionLayer[h][i]
-            }
-            outputScores[i] = score
+            val score = outputScores[i]
             sumScore += score
             if (score > maxScore) maxScore = score
         }
@@ -195,7 +233,6 @@ class DosCombrain {
         val bestMagic = bestInRange(11, 14)
         val bestToy = bestInRange(15, 20)
 
-        // Determine highest-scoring category overall
         val catScores = floatArrayOf(
             outputScores[bestChill],
             outputScores[bestWork],
@@ -211,57 +248,131 @@ class DosCombrain {
         return intArrayOf(bestChill, bestWork, bestMagic, bestToy, bestCategory)
     }
 
+    /**
+     * Rate-coded, advantage-modulated SNN update with soft-target margin prediction error,
+     * gentle homeostatic weight decay, and episodic replay to avoid saturation & forgetting.
+     */
     fun learn(inputs: FloatArray, targetOutputs: IntArray, reward: Float, epochs: Int = 16) = synchronized(lock) {
         val safeInputs = normalizeInputs(inputs)
-        val pass = runSpikingPass(safeInputs, 100)
+        val clampedTargets = targetOutputs.filter { it in 0 until outputSize }.toIntArray()
+        if (clampedTargets.isEmpty()) return@synchronized
+
+        applySingleEpisodeUpdate(safeInputs, clampedTargets, reward, stepIntensity = (epochs.coerceIn(1, 16) / 8f).coerceIn(0.4f, 1.5f))
+
+        // Replay up to 2 prior real experiences gently so new lessons don't erase older habits
+        if (episodes.size >= 4) {
+            val replayCount = minOf(2, episodes.size)
+            for (r in 0 until replayCount) {
+                val ep = episodes[random.nextInt(episodes.size)]
+                applySingleEpisodeUpdate(ep.inputs, ep.targets, ep.reward, stepIntensity = 0.25f)
+            }
+        }
+
+        if (abs(reward) >= 0.15f) {
+            if (episodes.size >= MAX_EPISODES) {
+                episodes.removeAt(0)
+            }
+            episodes.add(Episode(safeInputs.copyOf(), clampedTargets.copyOf(), reward.coerceIn(-1f, 1f)))
+        }
+
+        rewardBaseline = (rewardBaseline * 0.90f + reward * 0.10f).coerceIn(-0.45f, 0.45f)
+        totalLearnSteps++
+        isDirty = true
+    }
+
+    private fun applySingleEpisodeUpdate(
+        safeInputs: FloatArray,
+        targetOutputs: IntArray,
+        reward: Float,
+        stepIntensity: Float
+    ) {
+        val pass = runSpikingPass(safeInputs, 80)
         val spikeCounts = pass.conSpikeCounts
         val inCounts = pass.hiddenInputSpikeCounts
+        val ticks = pass.ticks.toFloat()
 
-        val lr = 0.012f * reward
-        for (epoch in 0 until epochs) {
-            for (h in 0 until consciousSize) {
-                if (spikeCounts[h] > 0f) {
-                    for (o in 0 until outputSize) {
-                        var wasSelected = false
-                        for (t in targetOutputs) {
-                            if (t == o) {
-                                wasSelected = true
-                                break
-                            }
-                        }
-                        if (wasSelected) {
-                            decisionLayer[h][o] = (decisionLayer[h][o] + lr).coerceIn(-5f, 5f)
-                        } else {
-                            decisionLayer[h][o] = (decisionLayer[h][o] - lr * 0.12f).coerceIn(-5f, 5f)
-                        }
-                    }
+        // Compute current softmax distribution over outputs so predicted-right outcomes
+        // have near-zero error instead of endlessly pushing weights to +-5
+        val scores = computeOutputScores(spikeCounts)
+        val maxS = scores.maxOrNull() ?: 0f
+        var expSum = 0.0
+        val probs = FloatArray(outputSize)
+        for (o in 0 until outputSize) {
+            val e = exp(((scores[o] - maxS) * 0.08f).coerceIn(-12f, 0f).toDouble())
+            probs[o] = e.toFloat()
+            expSum += e
+        }
+        val invSum = if (expSum > 0.0) (1.0 / expSum).toFloat() else (1f / outputSize)
+        for (o in 0 until outputSize) probs[o] *= invSum
+
+        // Subtract baseline on positive rewards while preserving full strength for explicit negative corrections
+        val advantage = if (reward >= 0f) {
+            (reward - rewardBaseline * 0.65f).coerceIn(0.05f * reward, reward.coerceAtLeast(0.05f))
+        } else {
+            (reward - rewardBaseline.coerceAtLeast(0f) * 0.5f).coerceIn(-1.4f, -0.05f)
+        }
+
+        val targetSet = targetOutputs.toSet()
+        val baseLr = 0.08f * advantage * stepIntensity
+        val decay = 0.996f
+
+        for (h in 0 until consciousSize) {
+            val conRate = ((spikeCounts[h] / ticks) * 0.7f + lastConEligibility[h] * 0.3f).coerceIn(0f, 1f)
+            if (conRate <= 0.01f) continue
+
+            for (o in 0 until outputSize) {
+                val isTarget = o in targetSet
+                val predError = if (advantage >= 0f) {
+                    if (isTarget) (1f - probs[o]).coerceIn(0.08f, 1f) else -(probs[o] * 0.45f)
+                } else {
+                    if (isTarget) (0.35f + probs[o]).coerceIn(0.35f, 1.35f) else -(probs[o] * 0.15f)
                 }
+                val nextW = decisionLayer[h][o] * decay + baseLr * conRate * predError
+                decisionLayer[h][o] = nextW.coerceIn(-5f, 5f)
             }
         }
 
-        // Gentle plasticity in consciousCore integration pathways so hemispheres re-balance over time
-        val hiddenLr = 0.002f * reward
+        // Targeted consciousCore integration plasticity gated by postsynaptic activity & reward advantage
+        val hiddenLr = 0.006f * advantage * stepIntensity
+        val hiddenDecay = 0.9985f
         for (pre in inCounts.indices) {
-            if (inCounts[pre] > 0f) {
-                for (h in 0 until consciousSize) {
-                    if (spikeCounts[h] > 0f) {
-                        consciousCore.weightsIn[pre][h] = (consciousCore.weightsIn[pre][h] + hiddenLr).coerceIn(-6f, 6f)
-                    }
+            val preRate = ((inCounts[pre] / ticks) * 0.7f + lastInEligibility[pre] * 0.3f).coerceIn(0f, 1f)
+            if (preRate <= 0.01f) continue
+            for (h in 0 until consciousSize) {
+                val conRate = (spikeCounts[h] / ticks).coerceIn(0f, 1f)
+                if (conRate > 0.02f) {
+                    val delta = hiddenLr * preRate * conRate
+                    consciousCore.weightsIn[pre][h] = (consciousCore.weightsIn[pre][h] * hiddenDecay + delta).coerceIn(-6f, 6f)
                 }
             }
         }
-        totalLearnSteps++
+    }
+
+    fun getTopCategory(): Int = synchronized(lock) {
+        val scores = lastOutputScores
+        if (scores.all { it == 0f }) return CAT_CHILL
+        fun maxRange(s: Int, e: Int): Float = (s..e).maxOf { scores[it] }
+        val cats = floatArrayOf(
+            maxRange(0, 5),
+            maxRange(6, 10),
+            maxRange(11, 14),
+            maxRange(15, 20),
+            scores[21]
+        )
+        cats.indices.maxByOrNull { cats[it] } ?: CAT_CHILL
+    }
+
+    fun getCategoryLabel(cat: Int = getTopCategory()): String = when (cat) {
+        CAT_WORK -> "Working"
+        CAT_MAGIC -> "Playful Magic"
+        CAT_TOY -> "ToyBox"
+        CAT_HOME_NAP -> "Home Nap"
+        else -> "Chilling"
     }
 
     fun getTelemetrySummary(): String = synchronized(lock) {
-        val avgAbsWeight = decisionLayer.sumOf { row -> row.sumOf { kotlin.math.abs(it.toDouble()) } } / (consciousSize * outputSize)
-        val favName = when (val topIdx = lastOutputScores.indices.maxByOrNull { lastOutputScores[it] } ?: 0) {
-            in 0..5 -> "Chilling"
-            in 6..10 -> "Working"
-            in 11..14 -> "Playful Magic"
-            in 15..20 -> "ToyBox"
-            else -> "Home Nap"
-        }
+        val avgAbsWeight = decisionLayer.sumOf { row -> row.sumOf { abs(it.toDouble()) } } / (consciousSize * outputSize)
+        val favName = getCategoryLabel()
         "$totalLearnSteps lessons · strength ${"%.2f".format(avgAbsWeight)} · leans $favName"
     }
 
@@ -295,6 +406,7 @@ class DosCombrain {
             val json = JSONObject()
             json.put("version", BRAIN_VERSION)
             json.put("learnSteps", totalLearnSteps)
+            json.put("rewardBaseline", rewardBaseline.toDouble())
 
             saveWeights(json, "sub_wIn", subCore.weightsIn)
             saveWeights(json, "sub_rec", subCore.recurrent)
@@ -313,6 +425,7 @@ class DosCombrain {
                 file.writeText(json.toString())
                 tmpFile.delete()
             }
+            isDirty = false
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -329,6 +442,7 @@ class DosCombrain {
             if (!json.has("version") || json.getInt("version") != BRAIN_VERSION) return@synchronized false
 
             totalLearnSteps = json.optInt("learnSteps", 0)
+            rewardBaseline = json.optDouble("rewardBaseline", 0.0).toFloat().coerceIn(-0.45f, 0.45f)
             loadWeights(json, "sub_wIn", subCore.weightsIn)
             loadWeights(json, "sub_rec", subCore.recurrent)
             loadWeights(json, "left_wIn", leftCore.weightsIn)
@@ -338,6 +452,7 @@ class DosCombrain {
             loadWeights(json, "con_wIn", consciousCore.weightsIn)
             loadWeights(json, "con_rec", consciousCore.recurrent)
             loadWeights(json, "decisionLayer", decisionLayer)
+            isDirty = false
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -361,8 +476,13 @@ class DosCombrain {
         lastLeftSpikes = FloatArray(leftSize)
         lastRightSpikes = FloatArray(rightSize)
         lastConsciousSpikes = FloatArray(consciousSize)
+        lastConEligibility = FloatArray(consciousSize)
+        lastInEligibility = FloatArray(subSize + leftSize + rightSize)
+        episodes.clear()
         lastOutputScores = FloatArray(outputSize)
         lastConfidence = 0f
         totalLearnSteps = 0
+        rewardBaseline = 0f
+        isDirty = false
     }
 }

@@ -3,6 +3,7 @@ package com.devenlucaz.doscom.ai
 import android.content.Context
 import android.graphics.Bitmap
 import com.devenlucaz.doscom.brain.AppPreferenceMemory
+import com.devenlucaz.doscom.brain.BrainAutonomy
 import com.devenlucaz.doscom.brain.BrainInput
 import com.devenlucaz.doscom.brain.BrainManager
 import com.devenlucaz.doscom.brain.PersonalityGrowth
@@ -100,8 +101,10 @@ object LocalSpeechEngine {
             val discoveries = DiscoverySystem.getCollectionSnapshot().size
             val corner = HomeCornerSystem.getSummary()
             val lessons = BrainManager.brain.totalLearnSteps
+            val focus = BrainManager.brain.getCategoryLabel()
+            val autonomy = BrainAutonomy.getInspectorSummary()
             val vernux = VernuxStore.getStatusSummary()
-            return "Feeling ${mood.name.lowercase()}! Trait: $trait · $lessons brain lessons · $discoveries treasures · Home: $corner · Vernux: $vernux"
+            return "Feeling ${mood.name.lowercase()}! Trait: $trait · $lessons brain lessons ($focus) · $discoveries treasures · Home: $corner · Autonomy: $autonomy · Vernux: $vernux"
         }
         if (triggerLower.contains("treasure") || triggerLower.contains("discovery") || triggerLower.contains("found")) {
             val count = DiscoverySystem.getCollectionSnapshot().size
@@ -178,7 +181,11 @@ object LocalSpeechEngine {
 
         return when {
             triggerLower.contains("hello") || triggerLower.contains("hi") || triggerLower == "hey" -> {
+                val flavor = BrainAutonomy.getSpeechMoodFlavor()
                 val defaultMsg = when {
+                    flavor == "shy" -> "H-hi... just hanging out quietly on $appName."
+                    flavor == "sleepy" -> "Yawn~ hii... keeping a cozy eye on $appName 😴"
+                    flavor == "warm" -> "Hii! So happy to hang out with you on $appName! ✨"
                     isLateNight -> "Hii! Late night squad on $appName! 🌙"
                     mood == UserMood.FOCUSED -> "Hi! Keeping it chill while you focus on $appName."
                     else -> "Hi hi! Ready to hang out on $appName!"
@@ -291,6 +298,12 @@ object LocalSpeechEngine {
             "I'm listening! What are we up to?",
             "Boop! Just keeping watch on $appName."
         )
+        when (BrainAutonomy.getSpeechMoodFlavor()) {
+            "shy" -> pool.add("Staying tiny and quiet over in $appName~")
+            "sleepy" -> pool.add("Feeling a little eepy in $appName... 😴")
+            "warm" -> pool.add("Always glad to hang out with you here! ✨")
+            "curious" -> pool.add("Curious what we'll find in $appName! (${BrainManager.brain.getCategoryLabel()})")
+        }
         if (sessionMinutes >= 25) {
             pool.add("${sessionMinutes}m together on $appName already! Time flies!")
         }
