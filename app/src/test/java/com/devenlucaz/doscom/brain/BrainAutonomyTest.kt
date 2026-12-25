@@ -51,7 +51,7 @@ class BrainAutonomyTest {
         val plan = model.planWander(
             bounds = bounds,
             currentX = 180,
-            brainCategory = DosCombrain.CAT_EXPLORE,
+            brainCategory = DosCombrain.CAT_CHILL,
             isSilentMode = false,
             hour = 15,
             isCharging = false,
