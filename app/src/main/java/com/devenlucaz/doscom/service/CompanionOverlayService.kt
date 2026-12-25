@@ -172,8 +172,9 @@ class CompanionOverlayService : Service() {
     private fun getVisualHeightPx(viewH: Int): Float = viewH * 0.70f * getCurrentScale()
     private fun getBottomVisualPadPx(viewH: Int): Int = ((viewH - getVisualHeightPx(viewH)) * 0.5f).toInt()
     private fun getHorizontalEdgeOffsetPx(viewW: Int): Int {
-        // DosCom Idle_A half-width is ~0.242x height; keep face & cheeks flush against the screen bezel
-        val visualHalfWidthPx = getVisualHeightPx(viewW) * 0.24f * 0.95f
+        // Reserve full standing/waving half-width (~0.25 * drawSize) + 6dp bezel cushion so hands never clip off-screen
+        val drawSizePx = viewW * getCurrentScale()
+        val visualHalfWidthPx = drawSizePx * 0.25f + 6f * resources.displayMetrics.density
         return (viewW * 0.5f - visualHalfWidthPx).toInt().coerceAtLeast(0)
     }
     private fun getWanderBounds(): WanderBounds {
@@ -505,6 +506,18 @@ class CompanionOverlayService : Service() {
                     HapticFeedbackHelper.hapticsEnabled = enabled
                 }
             }
+            serviceScope.launch {
+                settingsRepo.propsEnabled.collect { enabled ->
+                    withContext(Dispatchers.Main) {
+                        if (::overlayView.isInitialized) {
+                            overlayView.propsEnabled = enabled
+                        }
+                        if (!enabled && ::idleEngine.isInitialized) {
+                            idleEngine.targetState.activeProp = PropType.NONE
+                        }
+                    }
+                }
+            }
             handler.postDelayed(caretakerRunnable, 5 * 60 * 1000L)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -545,7 +558,12 @@ class CompanionOverlayService : Service() {
                 val dropPx = bounds.floorY - layoutParams.y
                 if (dropPx > 20f * density && ::wanderEngine.isInitialized) {
                     val midX = (bounds.minX + bounds.maxX) / 2
-                    val wallX = if (layoutParams.x <= midX) bounds.minX else bounds.maxX
+                    val sleepRightPadPx = (layoutParams.width * getCurrentScale() * 0.22f).toInt()
+                    val wallX = if (layoutParams.x <= midX) {
+                        bounds.minX
+                    } else {
+                        max(bounds.safeMinX, bounds.maxX - sleepRightPadPx)
+                    }
                     wanderEngine.walkTo(
                         destX = wallX,
                         destY = bounds.floorY,

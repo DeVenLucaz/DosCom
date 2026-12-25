@@ -45,7 +45,11 @@ class PropGripTableTest {
         val sittingBook = PropGripTable.resolve(PropType.BOOK, "Sit_Floor_Idle", -20f)!!
 
         assertTrue("Party hat must sit higher than sunglasses", partyHat.offsetY < sunglasses.offsetY)
+        assertTrue("Sunglasses must span wider than DosCom eyes", sunglasses.scaleMult >= 0.36f)
         assertTrue("Boombox must rest near feet", boombox.offsetY > 0.15f)
         assertTrue("Sitting book moves closer to lap", sittingBook.offsetY > standingBook.offsetY)
+
+        val sittingSunglasses = PropGripTable.resolve(PropType.SUNGLASSES, "Sit_Floor_Idle", 0f)!!
+        assertTrue("Sitting sunglasses lower cleanly onto seated face", sittingSunglasses.offsetY > sunglasses.offsetY + 0.08f)
     }
 }

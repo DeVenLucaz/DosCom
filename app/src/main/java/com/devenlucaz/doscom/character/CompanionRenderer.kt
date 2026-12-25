@@ -113,7 +113,7 @@ class CompanionRenderer @JvmOverloads constructor(
             field = value
             if (renderMode == RenderMode.MODEL_3D) {
                 update3DModelState(force = false)
-                if (animChanged && value.activeProp != PropType.NONE) {
+                if (animChanged) {
                     invalidate()
                 }
             } else {
@@ -123,6 +123,15 @@ class CompanionRenderer @JvmOverloads constructor(
                     }
                     invalidate()
                 }
+            }
+        }
+
+    @Volatile
+    var propsEnabled: Boolean = true
+        set(value) {
+            if (field != value) {
+                field = value
+                postInvalidate()
             }
         }
 
@@ -357,6 +366,7 @@ class CompanionRenderer @JvmOverloads constructor(
     }
 
     private fun drawActiveProp(canvas: Canvas, behindPass: Boolean) {
+        if (!propsEnabled) return
         val prop = state.activeProp
         if (prop == PropType.NONE || prop.atlasIndex < 0) return
         val placement = PropGripTable.resolve(prop, state.animationName, state.bodyRotationY) ?: return

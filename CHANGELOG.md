@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.2.1] - 2026-12-25
+### Fixed & Added
+- **Standing & Sleep Edge Cutoff Fix (`CompanionOverlayService.kt`)**: Adjusted `getHorizontalEdgeOffsetPx()` to preserve DosCom's full relaxed/waving arm width (`0.24 * drawSize + 4dp` clearance) so arms, hands, and shoulders never clip outside the screen edge while standing or snapping, and added right-side margin clamping in `onBeforeSleep` for the lying sleep pose.
+- **Pixel-Calibrated Prop Sizing & Pose Tracking (`PropGripTable.kt`)**: Enlarged eyewear (`SUNGLASSES`, `OVERSIZED_GLASSES`, `BINOCULARS`) and hats (`PARTY_HAT`, `PILOT_HAT`, `DETECTIVE_HAT`, `PIRATE_HAT`) to match real measured sprite eye (`-0.140f` Y, `0.219` span) and crown geometry, shifted handheld tools outward to sit directly in DosCom's hands clear of the belly spiral, fixed sitting vertical offset (`+0.115f`), and added side-walk eyewear tracking (`±0.088f`).
+- **Props On/Off Toggle (`CompanionRenderer.kt`, `SettingsActivity.kt`, `SettingsRepository.kt`, `DosComBackupManager.kt`)**: Added **"Show Toys, Hats & Glasses (Props)"** toggle in **Settings → Behavior** (synced to backups) to show or hide all hats, glasses, toys, and discovery props cleanly in both 2D and 3D modes.
+
 ## [4.2.0] - 2026-12-25
 ### Added
 - **Optional Smart Meaning Pack (`MeaningPackManager.kt`, `SmartMeaningEngine.kt`, `WordPieceTokenizer.kt`, `MeaningVectorMatcher.kt`)**: Added an on-demand `~14.2 MB` zipped (`~22.4 MB` unpacked) unbundled `play-services-tflite-java` `all-MiniLM-L6-v2` INT8 sentence encoder with pure-Kotlin BERT WordPiece tokenization and precomputed 34-intent cosine anchors (`scripts/build_meaning_pack.py`), triggered only when deterministic `< 1 ms` `DosCom-Vernux` matching returns `NoMatch`.
