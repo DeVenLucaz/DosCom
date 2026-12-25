@@ -32,7 +32,7 @@ jobs:
         run: ls -lh rendered_sprites/sprites rendered_sprites/prop_motion_tracks.json && du -sh rendered_sprites/sprites
 
       - name: Upload Rendered Sprites Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: doscom-sprites-v440
           path: |
