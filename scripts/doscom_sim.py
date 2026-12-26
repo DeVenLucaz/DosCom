@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Required Notice: Copyright (c) 2026 Pruthvi Patole (DeVenLucaz) — Spark Core SNN (https://github.com/DeVenLucaz/DosCom)
+# Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE-AI-CORE.md).
 """
 DosComSim (Phase 14): Offline Multi-Screen Phone Simulator + SNN Pre-Trainer.
 

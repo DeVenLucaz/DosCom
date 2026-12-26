@@ -39,4 +39,4 @@ To build a debug APK locally:
 1. **Keep DosCom Offline & Safe:** Never add cloud analytics, camera capture permissions, background network polling, or weaken `ActionSafetyShield` banking/UPI/password protections.
 2. **Test Pure Logic Cleanly:** Add or update JUnit unit tests in `app/src/test` for any changes to SNN math, `BrainAutonomy`, `DosCom-Vernux` intent/safety rules, `SleepTimerPolicy`, sprite/GLB manifests, or spatial bounds.
 3. **Update Docs When Changing User Behavior:** Reflect user-facing changes in `CHANGELOG.md` and `wiki/` where appropriate.
-4. **License Compatibility:** Contributions are licensed under the **GNU General Public License v3.0 (GPL-3.0)** ([`LICENSE`](LICENSE)).
+4. **License Compatibility:** App shell contributions are licensed under **GNU GPL-3.0** ([`LICENSE`](LICENSE)). Experimental AI Core contributions (`brain/`, `vernux/`, `ai/`, `base_brain.json`, `scripts/doscom_sim.py`, `scripts/build_meaning_pack.py`) are licensed under **PolyForm Noncommercial 1.0.0** ([`LICENSE-AI-CORE.md`](LICENSE-AI-CORE.md)).

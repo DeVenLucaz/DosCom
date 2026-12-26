@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Required Notice: Copyright (c) 2026 Pruthvi Patole (DeVenLucaz) — DosCom Meaning Pack Tooling (https://github.com/DeVenLucaz/DosCom)
+# Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE-AI-CORE.md); packaged MiniLM weights/vocab remain Apache-2.0.
 """
 Builds and verifies the unbundled Phase 11 Smart Meaning Pack (~15-22 MB):
 1. Downloads Apache-2.0 INT8-quantized `all-MiniLM-L6-v2` TFLite model + BERT `vocab.txt`

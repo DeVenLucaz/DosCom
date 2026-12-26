@@ -1,3 +1,5 @@
+// Required Notice: Copyright (c) 2026 Pruthvi Patole (DeVenLucaz) — DosCom AI Core (https://github.com/DeVenLucaz/DosCom)
+// Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE-AI-CORE.md).
 package com.devenlucaz.doscom.ai
 
 import android.content.Context

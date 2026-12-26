@@ -2,7 +2,7 @@
 
 [![CI Build](https://github.com/DeVenLucaz/DosCom/actions/workflows/build.yml/badge.svg)](https://github.com/DeVenLucaz/DosCom/actions/workflows/build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/DeVenLucaz/DosCom?label=Release&color=00b4ff)](https://github.com/DeVenLucaz/DosCom/releases/latest)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-00e5ff.svg)](LICENSE)
+[![License: Dual (GPLv3 + PolyForm NC)](https://img.shields.io/badge/License-GPLv3%20%2B%20PolyForm--NC-00e5ff.svg)](LICENSE-AI-CORE.md)
 [![Android API 26+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-00ff9c.svg)](https://github.com/DeVenLucaz/DosCom/releases/latest)
 
 **Dedicated Site:** [devenlucaz.github.io/DevLuz/doscom](https://devenlucaz.github.io/DevLuz/doscom/) · **SNN Research:** [Architecture Deep-Dive](https://devenlucaz.github.io/DevLuz/research.html#doscom-snn) · **Docs:** [Live Wiki](https://github.com/DeVenLucaz/DosCom/wiki) · **Privacy:** [PRIVACY.md](PRIVACY.md) · **Security:** [SECURITY.md](SECURITY.md)
@@ -10,7 +10,9 @@
 > *"DosCom" is not an assistant pretending to be alive.*
 > *It is a tiny living creature that occasionally helps.*
 
-DosCom is a free, open-source **Android Shimeji alternative & 3D floating desktop pet** powered by a pure-Kotlin Spiking Neural Network (**Spark Core**). Unlike bloated ad-filled screen pets or cloud chatbots, DosCom runs **100% offline** on your phone — climbing screen bezels, playing with 26 bone-tracked props, reading screens locally via OCR, and running safe voice commands with zero cloud telemetry.
+DosCom is a free, source-available **Android Shimeji alternative & 3D floating desktop pet** powered by a pure-Kotlin Spiking Neural Network (**Spark Core `v3.2.0`**). Unlike bloated ad-filled screen pets or cloud chatbots, DosCom runs **100% offline** on your phone — climbing screen bezels, playing with 26 bone-tracked props, reading screens locally via OCR, and running safe voice commands with zero cloud telemetry.
+
+> **Licensing:** App Shell = **[GNU GPL-3.0](LICENSE)** · Experimental AI Core (`Spark Core v3.2.0`, `DosCom-Vernux`, Meaning Pack tooling) = **[PolyForm Noncommercial 1.0.0](LICENSE-AI-CORE.md)** *(free for personal, student, research & hobby reuse; no commercial use without permission)*.
 
 ---
 
@@ -152,7 +154,7 @@ Requires: Android SDK 34+, JDK 17. CI runs unit tests + Android Lint on every pu
 
 ## Frequently Asked Questions (FAQ)
 
-- **Is DosCom free and ad-free?** Yes — DosCom is 100% free and open-source under GNU **GPL-3.0**, with zero ads, subscriptions, or paywalled pets.
+- **Is DosCom free and ad-free?** Yes — DosCom is 100% free with zero ads, subscriptions, or paywalled pets (dual-licensed: **GPL-3.0** App Shell + **PolyForm Noncommercial 1.0.0** AI Core).
 - **Does DosCom send screen data or voice to any cloud server?** Never. SNN weights, habits, slang memory, and OCR frames stay completely on-device inside private storage (`android:allowBackup="false"`).
 - **Is it safe around banking, UPI, and password screens?** Yes — `ActionSafetyShield` strictly blocks Accessibility reads and clicks inside banking/payment apps, PIN/password inputs, lock screens, and uninstall dialogs, and requires tap confirmation (`ConfirmRing`) before external app launches or clipboard copies.
 - **Do I need root or Accessibility permission?** Neither is required. `ALIVE` and `AWAKE` run without Accessibility, and even `AWARE` supports offline **Screen Vision (OCR)** on Android without Accessibility.
@@ -160,9 +162,22 @@ Requires: Android SDK 34+, JDK 17. CI runs unit tests + Android Lint on every pu
 
 ---
 
+## Modular Downloads (Inspect & Learn)
+
+Curious developers, students, and hobbyists can inspect or embed the standalone modules under **[PolyForm Noncommercial 1.0.0](LICENSE-AI-CORE.md)**:
+
+- **Spark Core Brain (`v3.2.0` · Schema `v5`):** Evolves from Phase 8 `v1.0.0` (`8` inputs [6 mocks] → `48` neurons) into `v3.2.0` (`24` live inputs → `224` masked LIF neurons across 4 cores + `4,000`-episode `DosComSim` Day-1 `base_brain.json`). Grab `spark-core-v3.2.0.zip` or `base_brain.json` from [Releases](https://github.com/DeVenLucaz/DosCom/releases/tag/spark-core-v3.2.0).
+- **DosCom-Vernux (`v1.0.0` · Android/Kotlin):** Offline 34-intent engine, slang learner & 4-tier `ActionSafetyShield` (`doscom-vernux-v1.0.0.zip` at [Releases](https://github.com/DeVenLucaz/DosCom/releases/tag/doscom-vernux-v1.0.0)). Looking for Termux/Linux CLI? Use standalone **[Vernux (`v0.9.2`, GPL-3.0)](https://github.com/DeVenLucaz/Vernux/releases/tag/v0.9.2)**.
+- **Smart Meaning Pack (`v1` · `14.2 MB`):** Optional INT8 `all-MiniLM-L6-v2` fallback (`smart-meaning-pack-v1.zip` at [Releases](https://github.com/DeVenLucaz/DosCom/releases/tag/meaning-pack-v1) — `model.tflite` & `vocab.txt` under Apache-2.0, DosCom `anchors.json` under PolyForm Noncommercial 1.0.0).
+
+---
+
 ## License
 
-Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
+Dual-licensed by component:
+- **App Shell, Services, Physics & Visuals:** **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**
+- **Experimental AI Core (`brain/`, `vernux/`, `ai/`, `base_brain.json`, `doscom_sim.py`, `build_meaning_pack.py`):** **[PolyForm Noncommercial License 1.0.0](LICENSE-AI-CORE.md)** *(free for research, hobby & non-commercial projects with attribution; upstream `all-MiniLM-L6-v2` in `Smart Meaning Pack` remains Apache-2.0)*
+
 Check [`PRIVACY.md`](PRIVACY.md) and [`SECURITY.md`](SECURITY.md) for offline privacy guarantees and Safety Shield scope.
 
 ---
