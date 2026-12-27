@@ -68,6 +68,12 @@ Everything in AWAKE, rendered with either the custom-sculpted **Astro-ink-drop 3
 
 Antenna / eyes glow **emerald green**.
 
+### Touch & Ghost Modes (`Settings → Ghost Mode`)
+Separate from `ALIVE` / `AWAKE` / `AWARE`, control how DosCom handles screen touches over games or videos:
+- **Interactive (`100%` opacity):** Full touch, drag, headpats, throws, and chat (`0.72` opacity dim inside Quiet apps).
+- **Semi-Ghost (`60%` opacity):** Regular taps pass straight through (`FLAG_NOT_TOUCHABLE`); **press & hold DosCom's center for 1 second** to wake Interactive controls for `10s`, then auto-reverts.
+- **Full Ghost (`30%` opacity):** Zero touch interception anywhere on DosCom; tap **Disable Ghost Mode** in the ongoing notification shade (or Settings) to restore touch anytime.
+
 ---
 
 ## What DosCom Does
