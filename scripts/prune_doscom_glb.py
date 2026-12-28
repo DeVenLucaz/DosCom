@@ -92,6 +92,17 @@ KEEP_ANIMATIONS = [
     "Work_B",
     "Work_C",
     "Working_C",
+    # Curated dance, spin, martial-art & comedy clips restored for v5.3.0 (10)
+    "Running_Strafe_Left",
+    "Running_Strafe_Right",
+    "Melee_2H_Attack_Spin",
+    "Melee_2H_Attack_Spinning",
+    "Melee_1H_Attack_Jump_Chop",
+    "Melee_1H_Attack_Slice_Horizontal",
+    "Melee_Unarmed_Attack_Kick",
+    "Skeletons_Taunt",
+    "Skeletons_Walking",
+    "Death_A",
 ]
 
 
