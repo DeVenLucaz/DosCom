@@ -44,7 +44,7 @@ object DosComIntentCatalog {
             id = "creature_sword",
             domain = IntentDomain.CREATURE,
             triggers = listOf(
-                "grab your sword", "draw sword", "sword fight", "play sword", "knight mode",
+                "grab your sword", "draw sword", "sword fight", "play sword",
                 "talwar", "sword"
             ),
             label = "Grab your sword",
