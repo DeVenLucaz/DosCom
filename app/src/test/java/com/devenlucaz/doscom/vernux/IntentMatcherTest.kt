@@ -162,10 +162,10 @@ class IntentMatcherTest {
         assertEquals("creature_dance", chill.pattern?.id)
         assertEquals("CHILL", chill.params["vibe"])
 
-        val teach = matcher.match("teach dance spin shuffle wave")
+        val teach = matcher.match("teach dance slide bounce spin wave")
         assertTrue(teach.found)
         assertEquals("creature_teach_dance", teach.pattern?.id)
-        assertEquals("spin shuffle wave", teach.params["steps"])
+        assertEquals("slide bounce spin wave", teach.params["steps"])
 
         assertEquals("creature_magic_trick", matcher.match("do a magic trick").pattern?.id)
         assertEquals("creature_knight_fight", matcher.match("knight mode").pattern?.id)

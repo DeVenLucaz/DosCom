@@ -241,7 +241,7 @@ object DosComIntentCatalog {
             baseSafety = SafetyTier.GREEN_AUTO,
             minModeName = "ALIVE",
             hasSlots = true,
-            description = "Boombox out + non-repeating mix of taught dance moves & music notes",
+            description = "Non-repeating mix of bespoke dance moves, side slides & music notes",
             example = "dance"
         ),
         IntentPattern(
@@ -253,7 +253,7 @@ object DosComIntentCatalog {
             label = "Stop dancing",
             baseSafety = SafetyTier.GREEN_AUTO,
             minModeName = "ALIVE",
-            description = "Stops active dance choreography and puts away the boombox",
+            description = "Stops active dance choreography cleanly",
             example = "stop dancing"
         ),
         IntentPattern(
@@ -266,8 +266,8 @@ object DosComIntentCatalog {
             baseSafety = SafetyTier.GREEN_AUTO,
             minModeName = "ALIVE",
             hasSlots = true,
-            description = "Teaches DosCom your custom dance step combo (spin, shuffle, jump, wave, kick, robot, hype)",
-            example = "teach dance spin shuffle wave"
+            description = "Teaches DosCom your custom dance combo (slide, bounce, wave, spin, pop, hop, cheer)",
+            example = "teach dance slide bounce spin wave"
         ),
         IntentPattern(
             id = "creature_magic_trick",
@@ -302,7 +302,7 @@ object DosComIntentCatalog {
             label = "Party time",
             baseSafety = SafetyTier.GREEN_AUTO,
             minModeName = "ALIVE",
-            description = "Party hat + horn + confetti explosion + upbeat dance groove",
+            description = "Confetti explosion + upbeat custom dance mix",
             example = "party time"
         ),
         IntentPattern(
@@ -574,11 +574,11 @@ object DosComIntentCatalog {
 
     fun formatCheatSheet(crisp: Boolean = false): String {
         return if (crisp) {
-            "Commands: dance · teach dance spin jump · party time · magic trick · knight mode · play dead · nap · sword · fish · peekaboo · chase my finger · twin · quiet · mode · torch on/off · battery · timer 10m · open <app> · calc 25% of 480 · copy otp · scroll down · find <word> · focus mode · bedtime"
+            "Commands: dance · teach dance slide spin wave · party time · magic trick · knight mode · play dead · nap · torch on/off · battery · timer 10m · open <app> · calc 25% of 480 · copy otp · scroll down · find <word> · focus mode · bedtime"
         } else {
             buildString {
                 appendLine("Try telling me:")
-                appendLine("• Shows & Dance: dance, teach dance spin shuffle wave, party time, magic trick, knight mode, play dead")
+                appendLine("• Shows & Dance: dance, teach dance slide bounce spin wave, party time, magic trick, knight mode, play dead")
                 appendLine("• Creature & Play: nap, sword, fishing, peek a boo, chase my finger, summon twin, quiet, switch mode")
                 appendLine("• Tools: torch on/off, battery, timer 10 min, open YouTube, 25% of 480, copy otp")
                 appendLine("• Screen: scroll down, go back, find search")

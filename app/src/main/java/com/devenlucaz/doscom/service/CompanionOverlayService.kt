@@ -150,6 +150,7 @@ class CompanionOverlayService : Service() {
     @Volatile private var lastTiltSurfMs: Long = 0L
     private var danceStepRunnable: Runnable? = null
     private var danceStopRunnable: Runnable? = null
+    private var danceBeatRunnable: Runnable? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var transientAnimResetRunnable: Runnable? = null
@@ -1410,9 +1411,9 @@ class CompanionOverlayService : Service() {
                 val idleMs = System.currentTimeMillis() - BrainInput.lastInteractionTimeMs
                 if (idleMs > 90_000L && ModeManager.getMode(this) != CompanionMode.ALIVE && Random.nextFloat() < 0.28f) {
                     val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
-                    idleEngine.targetState.activeProp = PropType.BINOCULARS
+                    idleEngine.targetState.activeProp = PropType.NONE
                     idleEngine.targetState.bodyRotationY = 0f
-                    idleEngine.targetState.antennaGlow = 1.45f
+                    idleEngine.targetState.antennaGlow = 1.55f
                     idleEngine.targetState.animationName = "Idle_B"
                     overlayLifecycle.fxOverlayView?.spawnRippleRing(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.42f)
                     scheduleResetToIdle(2600L)
@@ -1833,8 +1834,8 @@ class CompanionOverlayService : Service() {
                 val vw = if (overlayView.width > 0) overlayView.width else (160 * density).toInt()
                 val vh = if (overlayView.height > 0) overlayView.height else vw
                 val facingRight = idleEngine.targetState.bodyRotationY >= -5f
-                val beamX = layoutParams.x + vw * (if (facingRight) 0.62f else 0.38f)
-                val beamY = layoutParams.y + vh * 0.54f
+                val beamX = layoutParams.x + vw * 0.50f
+                val beamY = layoutParams.y + vh * 0.42f
                 overlayLifecycle.fxOverlayView?.setFlashlightCone(true, beamX, beamY, facingRight)
             }
         } catch (_: Exception) {}
@@ -2214,7 +2215,7 @@ class CompanionOverlayService : Service() {
                 val msg = if (chillOverride == true) {
                     VernuxResponseFormatter.formatReply("Chill dance vibe ✓$learnedBadge", "Putting on a smooth chill groove! 🎵", style, "🎧")
                 } else {
-                    VernuxResponseFormatter.formatReply("Dance mix started ✓$learnedBadge", "Boombox out — watch my mix moves! 🕺", style, "🎵")
+                    VernuxResponseFormatter.formatReply("Dance mix started ✓$learnedBadge", "Watch these groove moves! 🕺", style, "🎵")
                 }
                 showSpeechBubble(msg, layoutParams.x, layoutParams.y)
             }
@@ -2231,7 +2232,7 @@ class CompanionOverlayService : Service() {
                 val parsed = DanceChoreographyEngine.parseTaughtSteps(rawSteps)
                 if (parsed.isEmpty()) {
                     showSpeechBubble(
-                        "Try: \"teach dance spin shuffle jump wave\" or \"teach dance robot kick hype\"!",
+                        "Try: \"teach dance slide bounce spin wave\" or \"teach dance pop jump cheer\"!",
                         layoutParams.x, layoutParams.y, autoDismissMs = 6000L
                     )
                 } else {
@@ -2285,7 +2286,7 @@ class CompanionOverlayService : Service() {
                     "Melee_Unarmed_Attack_Kick" to 900L,
                     "Cheering" to 1200L
                 )
-                idleEngine.targetState.activeProp = PropType.CARDBOARD_SWORD
+                idleEngine.targetState.activeProp = PropType.NONE
                 fun stepCombo(idx: Int) {
                     if (idx >= combo.size || idleEngine.isSleeping) {
                         scheduleResetToIdle(350L, scheduleNextWander = true)
@@ -2309,12 +2310,12 @@ class CompanionOverlayService : Service() {
                 if (idleEngine.isSleeping) idleEngine.wakeUp()
                 val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
                 DanceChoreographyEngine.setChillPreference(this, false)
-                startDanceRoutine(durationMs = 22_000L, explicitCommand = true, chillOverride = false, usePartyHat = true)
+                startDanceRoutine(durationMs = 22_000L, explicitCommand = true, chillOverride = false)
                 overlayLifecycle.fxOverlayView?.burstConfettiAndParty(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.35f)
                 syncAudioQuietFlag()
                 SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HAPPY)
                 showSpeechBubble(
-                    VernuxResponseFormatter.formatReply("Party time! 🎉$learnedBadge", "Party hat ON! Let's celebrate! 🎉", style, "🥳"),
+                    VernuxResponseFormatter.formatReply("Party time! 🎉$learnedBadge", "Let's celebrate! Confetti & dance mix! 🎉", style, "🥳"),
                     layoutParams.x, layoutParams.y
                 )
             }
@@ -2720,13 +2721,21 @@ class CompanionOverlayService : Service() {
     private fun startDanceRoutine(
         durationMs: Long,
         explicitCommand: Boolean,
-        chillOverride: Boolean? = null,
-        usePartyHat: Boolean = false
+        chillOverride: Boolean? = null
     ) {
         if (!::idleEngine.isInitialized || idleEngine.isSleeping) return
         stopDanceRoutine(resetToIdle = false)
         updateRoomDarknessFlashlight(false)
         RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+
+        val bounds = getWanderBounds()
+        val pad = (22 * resources.displayMetrics.density).toInt()
+        val stageMin = (bounds.minX + pad).coerceAtMost(bounds.maxX)
+        val stageMax = (bounds.maxX - pad).coerceAtLeast(stageMin)
+        if (layoutParams.x !in stageMin..stageMax) {
+            layoutParams.x = layoutParams.x.coerceIn(stageMin, stageMax)
+            updateRobotLayout()
+        }
 
         isDancingNow = true
         isMusicDanceAuto = !explicitCommand
@@ -2735,10 +2744,13 @@ class CompanionOverlayService : Service() {
         val isChill = chillOverride ?: (DanceChoreographyEngine.isChillPreferred(this) || (isNight && !explicitCommand))
         val taught = DanceChoreographyEngine.loadTaughtSteps(this)
 
-        idleEngine.targetState.activeProp = if (usePartyHat) PropType.PARTY_HAT else PropType.BOOMBOX
+        idleEngine.targetState.activeProp = PropType.NONE
 
         var queue = DanceChoreographyEngine.buildMixSequence(isChill, taught)
         var stepIdx = 0
+        var currentStep = queue[0]
+        var stepStartedAtMs = System.currentTimeMillis()
+        val density = resources.displayMetrics.density
 
         fun playNextStep() {
             if (!isDancingNow || !::idleEngine.isInitialized || idleEngine.isSleeping || isPhysicsActive) {
@@ -2750,12 +2762,14 @@ class CompanionOverlayService : Service() {
                 stepIdx = 0
             }
             val step = queue[stepIdx++]
+            currentStep = step
+            stepStartedAtMs = System.currentTimeMillis()
             idleEngine.targetState.bodyRotationY = step.yawDeg
             idleEngine.targetState.antennaGlow = step.glow
             idleEngine.targetState.animationName = step.animName
             idleEngine.targetState.animationPlayOnce = step.playOnce
             if (step.fxPulse && !isMutedByFullGhost()) {
-                val vw = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                val vw = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * density).toInt()
                 overlayLifecycle.fxOverlayView?.burstMusicNotes(
                     layoutParams.x + vw * 0.5f,
                     layoutParams.y + vw * 0.30f,
@@ -2768,7 +2782,24 @@ class CompanionOverlayService : Service() {
             handler.postDelayed(r, (step.durationMs / speed).toLong().coerceAtLeast(450L))
         }
 
+        val beatDriver = object : Runnable {
+            override fun run() {
+                if (!isDancingNow || !::idleEngine.isInitialized || idleEngine.isSleeping || isPhysicsActive) return
+                val elapsed = System.currentTimeMillis() - stepStartedAtMs
+                val beat = DanceChoreographyEngine.computeBeatMotion(currentStep, elapsed, isChill, density)
+                idleEngine.targetState.bodyOffsetX = beat.offsetX
+                idleEngine.targetState.bodyOffsetY = beat.offsetY
+                idleEngine.targetState.bodyRotation = beat.tiltDeg
+                idleEngine.targetState.scaleX = beat.scaleX
+                idleEngine.targetState.squashY = beat.squashY
+                idleEngine.targetState.antennaGlow = beat.glow
+                handler.postDelayed(this, 33L)
+            }
+        }
+
         playNextStep()
+        danceBeatRunnable = beatDriver
+        handler.postDelayed(beatDriver, 33L)
 
         val stopCheck = Runnable {
             val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
@@ -2783,13 +2814,22 @@ class CompanionOverlayService : Service() {
     }
 
     private fun stopDanceRoutine(resetToIdle: Boolean) {
+        danceBeatRunnable?.let { handler.removeCallbacks(it) }
         danceStepRunnable?.let { handler.removeCallbacks(it) }
         danceStopRunnable?.let { handler.removeCallbacks(it) }
+        danceBeatRunnable = null
         danceStepRunnable = null
         danceStopRunnable = null
         val wasDancing = isDancingNow
         isDancingNow = false
         isMusicDanceAuto = false
+        if (::idleEngine.isInitialized) {
+            idleEngine.targetState.bodyOffsetX = 0f
+            idleEngine.targetState.bodyOffsetY = 0f
+            idleEngine.targetState.bodyRotation = 0f
+            idleEngine.targetState.scaleX = 1f
+            idleEngine.targetState.squashY = 1f
+        }
         if (resetToIdle && wasDancing && ::idleEngine.isInitialized && !idleEngine.isSleeping) {
             idleEngine.targetState.activeProp = PropType.NONE
             idleEngine.targetState.bodyRotationY = 0f
@@ -2808,9 +2848,7 @@ class CompanionOverlayService : Service() {
             if (isDarkFlashlightActive) {
                 isDarkFlashlightActive = false
                 overlayLifecycle.fxOverlayView?.setFlashlightCone(false)
-                if (idleEngine.targetState.activeProp == PropType.FLASHLIGHT) {
-                    idleEngine.targetState.activeProp = PropType.NONE
-                }
+                idleEngine.targetState.activeProp = PropType.NONE
                 if (!idleEngine.isSleeping && !isDancingNow && idleEngine.targetState.animationName == "Sneaking") {
                     idleEngine.targetState.animationName = "Idle_A"
                 }
@@ -2819,8 +2857,8 @@ class CompanionOverlayService : Service() {
         }
         if (!isDarkFlashlightActive) {
             isDarkFlashlightActive = true
-            idleEngine.targetState.activeProp = PropType.FLASHLIGHT
-            idleEngine.targetState.antennaGlow = 1.65f
+            idleEngine.targetState.activeProp = PropType.NONE
+            idleEngine.targetState.antennaGlow = 1.85f
             idleEngine.targetState.animationName = "Sneaking"
             idleEngine.targetState.animationPlayOnce = false
         }
@@ -2829,8 +2867,8 @@ class CompanionOverlayService : Service() {
         val facingRight = idleEngine.targetState.bodyRotationY >= -5f
         overlayLifecycle.fxOverlayView?.setFlashlightCone(
             enabled = true,
-            originX = layoutParams.x + vw * (if (facingRight) 0.62f else 0.38f),
-            originY = layoutParams.y + vh * 0.54f,
+            originX = layoutParams.x + vw * 0.50f,
+            originY = layoutParams.y + vh * 0.42f,
             facingRight = facingRight
         )
     }
@@ -2958,19 +2996,17 @@ class CompanionOverlayService : Service() {
             }
             "CAMERA" -> {
                 stopDanceRoutine(resetToIdle = false)
+                idleEngine.targetState.activeProp = PropType.NONE
                 when (Random.nextInt(3)) {
                     0 -> {
-                        idleEngine.targetState.activeProp = PropType.SUNGLASSES
                         idleEngine.targetState.animationName = "Waving"
                         idleEngine.targetState.animationPlayOnce = true
                     }
                     1 -> {
-                        idleEngine.targetState.activeProp = PropType.PARTY_HAT
-                        idleEngine.targetState.animationName = "Skeletons_Taunt"
+                        idleEngine.targetState.animationName = "Dance_PopLock"
                         idleEngine.targetState.animationPlayOnce = true
                     }
                     else -> {
-                        idleEngine.targetState.activeProp = PropType.OVERSIZED_GLASSES
                         idleEngine.targetState.animationName = "Cheering"
                         idleEngine.targetState.animationPlayOnce = true
                     }

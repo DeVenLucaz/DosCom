@@ -27,7 +27,7 @@ class GlbAssetManifestTest {
 
         val bytes = glbFile.readBytes()
         assertTrue("GLB file too small", bytes.size > 1_000_000)
-        assertTrue("Curated GLB should remain compact (< 3.7 MB)", bytes.size < 3_700_000)
+        assertTrue("Curated GLB should remain compact (< 4.0 MB)", bytes.size < 4_000_000)
 
         val header = ByteBuffer.wrap(bytes, 0, 12).order(ByteOrder.LITTLE_ENDIAN)
         assertEquals(0x46546C67, header.int) // "glTF"
@@ -49,7 +49,7 @@ class GlbAssetManifestTest {
         val mapNames = mapJson.keys().asSequence().toSet()
 
         assertEquals("animation_map.json must match DosCom.glb clip set 1:1", glbNames, mapNames)
-        assertEquals("Curated companion clip count", 86, glbNames.size)
+        assertEquals("Curated companion clip count", 91, glbNames.size)
 
         val forbiddenPrefixes = listOf(
             "Ranged_1H_", "Ranged_2H_", "Ranged_Bow_",
@@ -74,7 +74,9 @@ class GlbAssetManifestTest {
             "Holding_A", "Holding_B", "Working_C", "Sawing", "Lockpicking",
             "Ranged_Magic_Raise", "Ranged_Magic_Summon", "Dodge_Left", "Dodge_Right",
             "Melee_2H_Attack_Spin", "Melee_1H_Attack_Jump_Chop", "Melee_Unarmed_Attack_Kick",
-            "Skeletons_Taunt", "Skeletons_Walking", "Death_A"
+            "Skeletons_Taunt", "Skeletons_Walking", "Death_A",
+            "Dance_SideSlide", "Dance_BounceGroove", "Dance_WaveRhythm",
+            "Dance_SpinPop", "Dance_PopLock"
         )
         for (clip in requiredCompanionClips) {
             assertTrue("Missing wired companion clip '$clip' in DosCom.glb", glbNames.contains(clip))

@@ -13,8 +13,8 @@ android {
         applicationId = "com.devenlucaz.doscom"
         minSdk = 26
         targetSdk = 34
-        versionCode = 39
-        versionName = "5.3.0"
+        versionCode = 40
+        versionName = "5.4.0"
     }
 
     signingConfigs {

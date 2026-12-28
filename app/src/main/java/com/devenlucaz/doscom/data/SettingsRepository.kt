@@ -41,7 +41,7 @@ class SettingsRepository @Inject constructor(
         val CARETAKER_ENABLED = booleanPreferencesKey("caretaker_enabled")
         val CHIRPS_ENABLED = booleanPreferencesKey("chirps_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
-        val PROPS_ENABLED = booleanPreferencesKey("props_enabled")
+        val PROPS_ENABLED = booleanPreferencesKey("props_enabled_v2")
         val PACE_PRESET = stringPreferencesKey("pace_preset")
         val AWARE_USE_3D = booleanPreferencesKey("aware_use_3d")
         val BIOMETRIC_LOCK_ENABLED = booleanPreferencesKey("biometric_lock_enabled")
@@ -67,7 +67,7 @@ class SettingsRepository @Inject constructor(
     val caretakerEnabled: Flow<Boolean> = dataStore.data.map { it[CARETAKER_ENABLED] ?: true }
     val chirpsEnabled: Flow<Boolean> = dataStore.data.map { it[CHIRPS_ENABLED] ?: false }
     val hapticsEnabled: Flow<Boolean> = dataStore.data.map { it[HAPTICS_ENABLED] ?: true }
-    val propsEnabled: Flow<Boolean> = dataStore.data.map { it[PROPS_ENABLED] ?: true }
+    val propsEnabled: Flow<Boolean> = dataStore.data.map { it[PROPS_ENABLED] ?: false }
     val awareUse3D: Flow<Boolean> = dataStore.data.map { it[AWARE_USE_3D] ?: true }
     val pacePreset: Flow<String> = dataStore.data.map { it[PACE_PRESET] ?: "BALANCED" }
     val biometricLockEnabled: Flow<Boolean> = dataStore.data.map { it[BIOMETRIC_LOCK_ENABLED] ?: false }

@@ -336,7 +336,8 @@
                     style="@style/CosmicSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:checked="true"
+                    android:checked="false"
+                    android:visibility="gone"
                     android:text="Show Toys, Hats &amp; Glasses (Props)" />
             </LinearLayout>
         </LinearLayout>

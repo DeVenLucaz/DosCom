@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.4.0] - 2026-12-28 *(Custom Bespoke Dance Clips & Clean Prop-Free Visuals)*
+### Added & Improved
+- **`5` Bespoke Keyframed Musical Dance Clips (`DosCom.glb`: `86 → 91` clips, `47 → 52` 2D Sprite Rows):**
+  - Authored `Dance_SideSlide` (forward-facing horizontal moonwalk glide), `Dance_BounceGroove` (upbeat double knee-bounce & head-bob), `Dance_WaveRhythm` (alternating raised-arm disco wave), `Dance_SpinPop` (happy 360° pirouette + bounce finish), and `Dance_PopLock` (crisp 4-beat isolation pops) directly onto `DosCom.glb`'s `23`-bone rig (`scripts/build_custom_dance_clips.py`), rendered at `2x`-SSAA WebP (`r47..r51`) with updated FK tracks (`prop_motion_tracks.json`).
+  - Removed gym exercises (`Push_Ups`, `Sit_Ups`), zombie walks (`Skeletons_Walking`), tilted dodge freezes, and combat weapon spins from the music dance pool (`DanceChoreographyEngine.kt`).
+  - Added a live beat-rhythm driver (`computeBeatMotion`) syncing smooth horizontal screen slides (`±24dp`), rhythmic `squashY` knee bounces, gentle shoulder leans, and pulsing cyan chest glow to both 2D sprites and 3D `DosCom.glb`.
+- **Props Hidden by Default & Prop-Free Reactive FX (`SettingsRepository.kt`, `CompanionRenderer.kt`, `CompanionOverlayService.kt`):**
+  - Set `props_enabled_v2` default to `false` and hid the cluttered props toggle in Settings so DosCom renders cleanly with zero floating/mismatched prop overlays.
+  - Updated **Darkness Flashlight**, **Live Music Dance**, **Party Time**, and idle glass peeks to rely cleanly on expressive body poses, glowing chest/eye aura, and `ScreenFxOverlayView` particle/spotlight FX.
+
 ## [5.3.0] - 2026-12-28 *(3D-Matched Props, Music Dance Floor & Living Presence)*
 ### Added & Improved
 - **Re-Created All `26` Props in Matching 3D Cosmic PBR Vinyl Style (`render_doscom_props.mjs`, `toy_props_sheet.webp`, `PropGripTable.kt`):**

@@ -356,6 +356,7 @@ class SettingsActivity : AppCompatActivity() {
             lifecycleScope.launch { settingsRepo.setPassiveObservation(isChecked) }
         }
 
+        switchPropsEnabled.visibility = android.view.View.GONE
         switchPropsEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (!spinnersReady) return@setOnCheckedChangeListener
             lifecycleScope.launch { settingsRepo.setPropsEnabled(isChecked) }
@@ -729,7 +730,7 @@ class SettingsActivity : AppCompatActivity() {
                             tvMascotSizeVal?.text = formatMascotSizePercent(7)
                             tvAnimSpeedVal?.text = formatAnimSpeedLabel(2)
                             switchPassiveObservation.isChecked = true
-                            switchPropsEnabled.isChecked = true
+                            switchPropsEnabled.isChecked = false
                             switchAwareUse3D.isChecked = true
                             switchSmartReply.isChecked = true
                             switchCaretaker.isChecked = true

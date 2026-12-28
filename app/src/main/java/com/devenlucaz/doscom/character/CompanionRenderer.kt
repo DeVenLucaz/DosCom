@@ -70,7 +70,7 @@ class CompanionRenderer @JvmOverloads constructor(
     )
 
     companion object {
-        private const val MAX_SPRITE_ROW = 46
+        private const val MAX_SPRITE_ROW = 51
         private const val SPRITE_CELL = 384
         private const val PROP_COLS = 6
         private const val PROP_CELL = 256
@@ -87,7 +87,8 @@ class CompanionRenderer @JvmOverloads constructor(
             row == 0 || row == 1 || row == 6 || row == 7 || row == 8 ||
                 row == 20 || row == 29 || row == 30 || row == 31 || row == 32 ||
                 row == 33 || row == 34 || row == 35 || row == 36 || row == 38 ||
-                row == 39 || row == 40 || row == 41 || row == 42 || row == 43 || row == 45
+                row == 39 || row == 40 || row == 41 || row == 42 || row == 43 || row == 45 ||
+                row == 47 || row == 48 || row == 49 || row == 51
 
         private fun getFrameAnchor(row: Int, frame: Int, rowBitmaps: RowBitmaps): FrameFaceAnchor? {
             if (!isFrontFaceRow(row)) return null
@@ -319,7 +320,7 @@ class CompanionRenderer @JvmOverloads constructor(
         }
 
     @Volatile
-    var propsEnabled: Boolean = true
+    var propsEnabled: Boolean = false
         set(value) {
             if (field != value) {
                 field = value
@@ -568,6 +569,11 @@ class CompanionRenderer @JvmOverloads constructor(
             animName == "Jump_Start" -> 23
             animName == "Jump_Land" -> 24
             animName.startsWith("Jump_") || animName == "Spawn_Air" -> 10
+            animName == "Dance_SideSlide" -> 47
+            animName == "Dance_BounceGroove" -> 48
+            animName == "Dance_WaveRhythm" -> 49
+            animName == "Dance_SpinPop" -> 50
+            animName == "Dance_PopLock" -> 51
             animName == "Dodge_Left" -> 33
             animName == "Dodge_Right" -> 34
             animName == "Running_Strafe_Left" -> 35
