@@ -399,7 +399,8 @@ async function main() {
           const by = Math.floor(idx / 6) * CELL;
           const bPart = await sharp(bodyFile).extract({ left: bx, top: by, width: CELL, height: CELL }).png().toBuffer();
           const ePart = await sharp(eyesFile).extract({ left: bx, top: by, width: CELL, height: CELL }).png().toBuffer();
-          const tile = await sharp(bPart).composite([{ input: ePart }]).resize(256, 256).png().toBuffer();
+          const comp384 = await sharp(bPart).composite([{ input: ePart }]).png().toBuffer();
+          const tile = await sharp(comp384).resize(256, 256).png().toBuffer();
           previewTiles.push({ input: tile, left: col * 256, top: d * 256 });
         }
       }
