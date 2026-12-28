@@ -397,10 +397,9 @@ function buildProp(idx) {
       g.add(sub);
       break;
     }
-    case 14: { // PIRATE_HAT (swept winged tricorne brim + gold trim + crisp silver star badge)
+    case 14: { // PIRATE_HAT (swept winged crimson tricorne brim + gold trim + star badge)
       const sub = new THREE.Group();
-      addMesh(sub, new THREE.SphereGeometry(0.46, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.48), M.navy, [0, 0.02, -0.02]);
-      // Winged crimson upturned brim with arched silhouette
+      addMesh(sub, new THREE.SphereGeometry(0.36, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.48), M.navy, [0, 0.08, -0.05]);
       addMesh(sub, new RoundedBoxGeometry(1.48, 0.44, 0.18, 4, 0.09), M.crimson, [0, 0.12, 0.20], [-0.14, 0, 0]);
       addMesh(sub, new RoundedBoxGeometry(1.52, 0.09, 0.22, 3, 0.03), M.gold, [0, 0.33, 0.18], [-0.14, 0, 0]);
       addMesh(sub, new THREE.OctahedronGeometry(0.15, 0), M.chrome, [0, 0.14, 0.33], [0, 0, 0.4], [1, 1, 0.45]);
@@ -673,8 +672,8 @@ async function main() {
         { name: 'BINOCULARS', idx: 4, ox: 0.0, oy: -0.188, scale: 0.40, px: 0.5, py: 0.5 },
         { name: 'PARTY_HAT', idx: 10, ox: 0.0, oy: -0.425, scale: 0.30, px: 0.5, py: 0.5 },
         { name: 'PILOT_HAT', idx: 11, ox: 0.0, oy: -0.338, scale: 0.44, px: 0.5, py: 0.5 },
-        { name: 'DETECTIVE', idx: 13, ox: 0.0, oy: -0.355, scale: 0.43, px: 0.5, py: 0.5 },
-        { name: 'PIRATE_HAT', idx: 14, ox: 0.0, oy: -0.365, scale: 0.47, px: 0.5, py: 0.5 },
+        { name: 'DETECTIVE', idx: 13, ox: 0.0, oy: -0.382, scale: 0.43, px: 0.5, py: 0.5 },
+        { name: 'PIRATE_HAT', idx: 14, ox: 0.0, oy: -0.375, scale: 0.47, px: 0.5, py: 0.5 },
         { name: 'BOOMBOX', idx: 6, ox: 0.275, oy: 0.230, scale: 0.34, px: 0.5, py: 0.5 },
         { name: 'SWORD', idx: 3, ox: 0.195, oy: 0.055, scale: 0.38, px: 0.24, py: 0.78 },
         { name: 'FLASHLIGHT', idx: 19, ox: 0.195, oy: 0.055, scale: 0.30, px: 0.26, py: 0.68 },
