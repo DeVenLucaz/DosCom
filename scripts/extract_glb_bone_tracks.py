@@ -47,6 +47,20 @@ ROW_SPECS = [
     {"row": 30, "clip": "Sit_Chair_Down",       "yaw": -12, "pitch": 90, "targetY": 1.02, "radius": 5.05, "frames": 12, "cols": 4},
     {"row": 31, "clip": "Sit_Floor_Down",       "yaw": -16, "pitch": 90, "targetY": 0.98, "radius": 5.05, "frames": 12, "cols": 4},
     {"row": 32, "clip": "Sit_Floor_StandUp",    "yaw": -16, "pitch": 90, "targetY": 0.98, "radius": 5.05, "frames": 12, "cols": 4},
+    {"row": 33, "clip": "Dodge_Left",                "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 34, "clip": "Dodge_Right",               "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 35, "clip": "Running_Strafe_Left",       "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 36, "clip": "Running_Strafe_Right",      "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 37, "clip": "Melee_2H_Attack_Spin",      "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 38, "clip": "Skeletons_Taunt",           "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 39, "clip": "Skeletons_Walking",         "yaw": -18, "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 40, "clip": "Ranged_Magic_Raise",        "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 41, "clip": "Ranged_Magic_Spellcasting", "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 42, "clip": "Ranged_Magic_Shoot",        "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 43, "clip": "Melee_Unarmed_Attack_Kick", "yaw": -15, "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 44, "clip": "Death_A",                   "yaw": -36, "pitch": 82, "targetY": 0.78, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 45, "clip": "Sit_Chair_StandUp",         "yaw": -12, "pitch": 90, "targetY": 1.02, "radius": 5.05, "frames": 12, "cols": 4},
+    {"row": 46, "clip": "Sit_Ups",                   "yaw": -45, "pitch": 86, "targetY": 0.72, "radius": 5.05, "frames": 16, "cols": 4},
 ]
 
 COMP_STRUCT = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}

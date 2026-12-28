@@ -98,7 +98,7 @@ object DosComIntentCatalog {
             id = "creature_wave",
             domain = IntentDomain.CREATURE,
             triggers = listOf(
-                "wave", "say hi", "wave hello", "say hello", "cheer", "celebrate", "dance"
+                "wave", "say hi", "wave hello", "say hello", "cheer"
             ),
             label = "Wave or cheer",
             baseSafety = SafetyTier.GREEN_AUTO,
