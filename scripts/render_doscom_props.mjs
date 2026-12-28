@@ -241,12 +241,23 @@ function buildProp(idx) {
       g.add(sub);
       break;
     }
-    case 5: { // BOOK (open angled hardback with crisp pages + gold bookmark)
+    case 5: { // BOOK (open angled hardback with faint page lines, cyan bookmark emblem & crisp covers)
+      const pageTex = canvasTex(256, 320, (ctx, w, h) => {
+        ctx.fillStyle = '#f3ead8';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#c8bfb0';
+        for (let y = 44; y < h - 36; y += 26) {
+          ctx.fillRect(28, y, w - 56, 6);
+        }
+        ctx.fillStyle = '#00bcd4';
+        ctx.fillRect(28, 22, 42, 10);
+      });
+      const pageMat = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.56, metalness: 0.02 });
       const sub = new THREE.Group();
       for (const s of [-1, 1]) {
         const tilt = s * -0.26;
         addMesh(sub, new RoundedBoxGeometry(0.66, 0.86, 0.06, 3, 0.02), M.crimson, [s * 0.34, 0, -0.04], [0, tilt, 0]);
-        addMesh(sub, new RoundedBoxGeometry(0.58, 0.78, 0.12, 3, 0.025), M.cream, [s * 0.31, 0.01, 0.03], [0, tilt, 0]);
+        addMesh(sub, new RoundedBoxGeometry(0.58, 0.78, 0.12, 3, 0.025), pageMat, [s * 0.31, 0.01, 0.03], [0, tilt, 0]);
       }
       addMesh(sub, new THREE.CylinderGeometry(0.06, 0.06, 0.86, 16), M.crimson, [0, 0, -0.10]);
       addMesh(sub, new RoundedBoxGeometry(0.08, 0.38, 0.03, 2, 0.01), M.gold, [0.16, -0.38, 0.10], [0.1, 0, 0.12]);
@@ -337,36 +348,32 @@ function buildProp(idx) {
       g.add(sub);
       break;
     }
-    case 11: { // PILOT_HAT (open-front aviator cap + brass/cyan goggles resting on brow)
+    case 11: { // PILOT_HAT (open-arch aviator cap clearing DosCom's glowing eyes + brass/cyan goggles)
       const sub = new THREE.Group();
-      addMesh(sub, new THREE.SphereGeometry(0.62, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.62), M.leather, [0, 0.05, 0]);
-      // Side ear flaps
+      addMesh(sub, new THREE.SphereGeometry(0.62, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.50), M.leather, [0, 0.10, 0]);
       for (const s of [-1, 1]) {
-        addMesh(sub, new RoundedBoxGeometry(0.18, 0.68, 0.44, 4, 0.07), M.leather, [s * 0.56, -0.22, -0.02], [0, 0, s * 0.14]);
-        addMesh(sub, new THREE.CylinderGeometry(0.10, 0.10, 0.06, 16), M.brass, [s * 0.62, -0.16, 0], [0, 0, Math.PI * 0.5]);
+        addMesh(sub, new RoundedBoxGeometry(0.16, 0.54, 0.40, 4, 0.07), M.leather, [s * 0.58, -0.06, -0.06], [0, 0, s * 0.16]);
+        addMesh(sub, new THREE.CylinderGeometry(0.095, 0.095, 0.06, 16), M.brass, [s * 0.64, -0.02, -0.04], [0, 0, Math.PI * 0.5]);
       }
-      // Brim fur trim + twin aviation goggles on forehead
-      addMesh(sub, new RoundedBoxGeometry(1.16, 0.14, 0.16, 3, 0.05), M.cream, [0, 0.10, 0.52]);
+      addMesh(sub, new RoundedBoxGeometry(1.16, 0.13, 0.15, 3, 0.05), M.cream, [0, 0.14, 0.52]);
       for (const s of [-1, 1]) {
-        addMesh(sub, new THREE.TorusGeometry(0.20, 0.048, 14, 24), M.brass, [s * 0.24, 0.30, 0.54], [-0.26, s * 0.18, 0]);
-        addMesh(sub, new THREE.SphereGeometry(0.17, 16, 14), M.lensGlass, [s * 0.24, 0.30, 0.54], [0, 0, 0], [1, 1, 0.35]);
+        addMesh(sub, new THREE.TorusGeometry(0.20, 0.048, 14, 24), M.brass, [s * 0.24, 0.33, 0.54], [-0.26, s * 0.18, 0]);
+        addMesh(sub, new THREE.SphereGeometry(0.17, 16, 14), M.lensGlass, [s * 0.24, 0.33, 0.54], [0, 0, 0], [1, 1, 0.35]);
       }
-      addMesh(sub, new RoundedBoxGeometry(0.14, 0.06, 0.06, 2, 0.02), M.brass, [0, 0.30, 0.57]);
-      sub.rotation.set(0.16, 0.08, 0);
+      addMesh(sub, new RoundedBoxGeometry(0.14, 0.06, 0.06, 2, 0.02), M.brass, [0, 0.33, 0.57]);
+      sub.rotation.set(0.14, 0.06, 0);
       g.add(sub);
       break;
     }
-    case 12: { // SUNGLASSES (wide-set 3D curved wrap frames tuned to DosCom's cheek width)
+    case 12: { // SUNGLASSES (bold curved wide-set frames matching DosCom's eyes)
       const sub = new THREE.Group();
       for (const s of [-1, 1]) {
-        // Bold sculpted rim + dark glossy sapphire lens
-        addMesh(sub, new RoundedBoxGeometry(0.64, 0.44, 0.09, 4, 0.10), M.coral, [s * 0.42, 0, 0.12], [0, s * -0.16, s * -0.05]);
-        addMesh(sub, new RoundedBoxGeometry(0.54, 0.34, 0.105, 4, 0.08), M.lensDark, [s * 0.42, 0, 0.13], [0, s * -0.16, s * -0.05]);
-        // Cyan metallic corner temple hinges & backward arms
-        addMesh(sub, new RoundedBoxGeometry(0.08, 0.08, 0.55, 2, 0.02), M.titanium, [s * 0.72, 0.06, -0.14], [0, s * 0.12, 0]);
+        addMesh(sub, new RoundedBoxGeometry(0.68, 0.48, 0.09, 4, 0.10), M.coral, [s * 0.44, 0, 0.12], [0, s * -0.15, s * -0.04]);
+        addMesh(sub, new RoundedBoxGeometry(0.58, 0.37, 0.105, 4, 0.08), M.lensDark, [s * 0.44, 0, 0.13], [0, s * -0.15, s * -0.04]);
+        addMesh(sub, new RoundedBoxGeometry(0.08, 0.08, 0.52, 2, 0.02), M.titanium, [s * 0.74, 0.06, -0.14], [0, s * 0.12, 0]);
       }
       addMesh(sub, new RoundedBoxGeometry(0.28, 0.08, 0.09, 3, 0.03), M.coral, [0, 0.08, 0.15]);
-      sub.rotation.set(0.10, 0, 0);
+      sub.rotation.set(0.08, 0, 0);
       g.add(sub);
       break;
     }
@@ -390,14 +397,14 @@ function buildProp(idx) {
       g.add(sub);
       break;
     }
-    case 14: { // PIRATE_HAT (3D curved bicorne with gold rim + glowing/silver star emblem)
+    case 14: { // PIRATE_HAT (swept winged tricorne brim + gold trim + crisp silver star badge)
       const sub = new THREE.Group();
-      addMesh(sub, new THREE.SphereGeometry(0.46, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), M.navy, [0, -0.10, 0]);
-      addMesh(sub, new RoundedBoxGeometry(1.42, 0.42, 0.20, 4, 0.08), M.crimson, [0, 0.05, 0.24], [-0.14, 0, 0]);
-      addMesh(sub, new RoundedBoxGeometry(1.46, 0.09, 0.24, 3, 0.03), M.gold, [0, 0.24, 0.22], [-0.14, 0, 0]);
-      // Star badge
-      addMesh(sub, new THREE.OctahedronGeometry(0.16, 0), M.chrome, [0, 0.06, 0.36], [0, 0, 0.4], [1, 1, 0.45]);
-      sub.rotation.set(0.16, 0, 0);
+      addMesh(sub, new THREE.SphereGeometry(0.46, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.48), M.navy, [0, 0.02, -0.02]);
+      // Winged crimson upturned brim with arched silhouette
+      addMesh(sub, new RoundedBoxGeometry(1.48, 0.44, 0.18, 4, 0.09), M.crimson, [0, 0.12, 0.20], [-0.14, 0, 0]);
+      addMesh(sub, new RoundedBoxGeometry(1.52, 0.09, 0.22, 3, 0.03), M.gold, [0, 0.33, 0.18], [-0.14, 0, 0]);
+      addMesh(sub, new THREE.OctahedronGeometry(0.15, 0), M.chrome, [0, 0.14, 0.33], [0, 0, 0.4], [1, 1, 0.45]);
+      sub.rotation.set(0.14, 0, 0);
       g.add(sub);
       break;
     }
@@ -649,22 +656,30 @@ async function main() {
     console.log('Saved 3D-matched prop sheet to', OUT_SHEET);
 
     // Build a quick visual contact sheet preview of DosCom wearing key props
-    const idleSheet = path.join(ROOT, 'rendered_sprites/sprites/body_r00.webp');
-    const eyesSheet = path.join(ROOT, 'rendered_sprites/sprites/eyes_r00.webp');
+    const idleSheet = fs.existsSync(path.join(ROOT, 'rendered_sprites/sprites/body_r00.webp'))
+      ? path.join(ROOT, 'rendered_sprites/sprites/body_r00.webp')
+      : path.join(ASSETS_DIR, 'sprites/body_r00.webp');
+    const eyesSheet = fs.existsSync(path.join(ROOT, 'rendered_sprites/sprites/eyes_r00.webp'))
+      ? path.join(ROOT, 'rendered_sprites/sprites/eyes_r00.webp')
+      : path.join(ASSETS_DIR, 'sprites/eyes_r00.webp');
     if (fs.existsSync(idleSheet) && fs.existsSync(eyesSheet)) {
       const baseBody = await sharp(idleSheet).extract({ left: 0, top: 0, width: 384, height: 384 }).png().toBuffer();
       const baseEyes = await sharp(eyesSheet).extract({ left: 0, top: 0, width: 384, height: 384 }).png().toBuffer();
       const charOnly = await sharp(baseBody).composite([{ input: baseEyes }]).png().toBuffer();
 
       const samples = [
-        { name: 'SUNGLASSES', idx: 12, ox: 0.0, oy: -0.145, scale: 0.44, px: 0.5, py: 0.5 },
-        { name: 'OVERSIZED', idx: 15, ox: 0.0, oy: -0.145, scale: 0.47, px: 0.5, py: 0.5 },
-        { name: 'PARTY_HAT', idx: 10, ox: 0.0, oy: -0.340, scale: 0.34, px: 0.5, py: 0.5 },
-        { name: 'PILOT_HAT', idx: 11, ox: 0.0, oy: -0.245, scale: 0.46, px: 0.5, py: 0.5 },
-        { name: 'PIRATE_HAT', idx: 14, ox: 0.0, oy: -0.280, scale: 0.48, px: 0.5, py: 0.5 },
+        { name: 'SUNGLASSES', idx: 12, ox: 0.0, oy: -0.188, scale: 0.45, px: 0.5, py: 0.5 },
+        { name: 'OVERSIZED', idx: 15, ox: 0.0, oy: -0.188, scale: 0.47, px: 0.5, py: 0.5 },
+        { name: 'BINOCULARS', idx: 4, ox: 0.0, oy: -0.188, scale: 0.40, px: 0.5, py: 0.5 },
+        { name: 'PARTY_HAT', idx: 10, ox: 0.0, oy: -0.425, scale: 0.30, px: 0.5, py: 0.5 },
+        { name: 'PILOT_HAT', idx: 11, ox: 0.0, oy: -0.338, scale: 0.44, px: 0.5, py: 0.5 },
+        { name: 'DETECTIVE', idx: 13, ox: 0.0, oy: -0.355, scale: 0.43, px: 0.5, py: 0.5 },
+        { name: 'PIRATE_HAT', idx: 14, ox: 0.0, oy: -0.365, scale: 0.47, px: 0.5, py: 0.5 },
         { name: 'BOOMBOX', idx: 6, ox: 0.275, oy: 0.230, scale: 0.34, px: 0.5, py: 0.5 },
         { name: 'SWORD', idx: 3, ox: 0.195, oy: 0.055, scale: 0.38, px: 0.24, py: 0.78 },
         { name: 'FLASHLIGHT', idx: 19, ox: 0.195, oy: 0.055, scale: 0.30, px: 0.26, py: 0.68 },
+        { name: 'BOOK', idx: 5, ox: 0.175, oy: 0.080, scale: 0.30, px: 0.5, py: 0.5 },
+        { name: 'FISHING_ROD', idx: 0, ox: 0.205, oy: 0.045, scale: 0.44, px: 0.24, py: 0.78 },
       ];
 
       const tiles = [];
@@ -684,7 +699,7 @@ async function main() {
         tiles.push({ input: combined, left: (i % 4) * 384, top: Math.floor(i / 4) * 384 });
       }
       await sharp({
-        create: { width: 4 * 384, height: 2 * 384, channels: 4, background: { r: 10, g: 16, b: 32, alpha: 255 } }
+        create: { width: 4 * 384, height: 3 * 384, channels: 4, background: { r: 10, g: 16, b: 32, alpha: 255 } }
       })
         .composite(tiles)
         .png()
