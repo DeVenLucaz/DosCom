@@ -107,7 +107,7 @@ class CompanionOverlayService : Service() {
     private lateinit var layoutParams: WindowManager.LayoutParams
     private var lastScreenshot: Bitmap? = null
 
-    private val overlayLifecycle by lazy { OverlayLifecycle(this, handler) }
+    private val overlayLifecycle by lazy { OverlayLifecycle(this) }
     private var touchCoordinator: TouchCoordinator? = null
     private var queryRouter: QueryRouter? = null
     private var peekOverlayView: PeekABooOverlayView? = null
@@ -1770,7 +1770,7 @@ class CompanionOverlayService : Service() {
     private fun resolveForegroundPackage(): String {
         val watcherPkg = if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else ""
         if (watcherPkg.isNotBlank()) return watcherPkg
-        return DosComAccessibilityService.instance?.getActivePackageName().orEmpty()
+        return DosComAccessibilityService.instance?.getForegroundPackageName().orEmpty()
     }
 
     private fun evaluateAndApplyGhostState() {
