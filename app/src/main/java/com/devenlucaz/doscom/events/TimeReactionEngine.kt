@@ -22,17 +22,27 @@ import java.util.Calendar
 class TimeReactionEngine(
     private val context: Context,
     private val engine: IdleAnimationEngine,
-    private val windowManager: WindowManager
+    private val windowManager: WindowManager,
+    private val onMusicStateChanged: ((isMusicActive: Boolean) -> Unit)? = null,
+    private val onDarknessChanged: ((isDark: Boolean) -> Unit)? = null,
+    private val onGravityTilt: ((tiltX: Float, isStrongTilt: Boolean) -> Unit)? = null
 ) : SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val powerManager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
     private val handler = Handler(Looper.getMainLooper())
     
     private var lastShakeTime = 0L
     private var lastStepTime = 0L
     private var stepCadenceStreak = 0
     private var hasHardwareStepSensor = false
+    private var wasMusicPlaying = false
+    private var wasDarkRoom = false
+    private var darkSinceMs = 0L
+    private var gravityX = 0f
+    private var wasTilted = false
+    private var lastTiltEmitMs = 0L
     private var keyboardView: View? = null
     private var keyboardLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var wasKeyboardOpen = false
@@ -40,6 +50,19 @@ class TimeReactionEngine(
         override fun run() {
             checkTime()
             handler.postDelayed(this, 15 * 60 * 1000L)
+        }
+    }
+    private val musicPollRunnable = object : Runnable {
+        override fun run() {
+            val interactive = powerManager?.isInteractive != false
+            if (interactive) {
+                val active = runCatching { audioManager.isMusicActive }.getOrDefault(false)
+                if (active != wasMusicPlaying) {
+                    wasMusicPlaying = active
+                    onMusicStateChanged?.invoke(active)
+                }
+            }
+            handler.postDelayed(this, if (interactive) 1500L else 5000L)
         }
     }
 
@@ -72,6 +95,11 @@ class TimeReactionEngine(
         val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_NORMAL)
 
+        val light = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
+        if (light != null) {
+            sensorManager.registerListener(this, light, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+
         try {
             val stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
             if (stepSensor != null) {
@@ -93,6 +121,7 @@ class TimeReactionEngine(
         
         checkTime()
         handler.postDelayed(periodicTimeRunnable, 15 * 60 * 1000L)
+        handler.postDelayed(musicPollRunnable, 1200L)
         checkRingerMode()
         checkAirplaneMode()
         setupKeyboardDetector()
@@ -297,10 +326,29 @@ class TimeReactionEngine(
             triggerStepBounce()
             return
         }
+        if (type == Sensor.TYPE_LIGHT) {
+            val lux = event.values[0]
+            val now = System.currentTimeMillis()
+            if (lux <= 7f) {
+                if (darkSinceMs == 0L) darkSinceMs = now
+                if (!wasDarkRoom && now - darkSinceMs >= 2200L) {
+                    wasDarkRoom = true
+                    onDarknessChanged?.invoke(true)
+                }
+            } else if (lux >= 22f) {
+                darkSinceMs = 0L
+                if (wasDarkRoom) {
+                    wasDarkRoom = false
+                    onDarknessChanged?.invoke(false)
+                }
+            }
+            return
+        }
         if (type == Sensor.TYPE_ACCELEROMETER) {
             val x = event.values[0]
             val y = event.values[1]
             val z = event.values[2]
+            gravityX = gravityX * 0.80f + x * 0.20f
             val accel = Math.sqrt((x * x + y * y + z * z).toDouble()).toFloat() - SensorManager.GRAVITY_EARTH
             val now = System.currentTimeMillis()
 
@@ -311,17 +359,29 @@ class TimeReactionEngine(
                         context.triggerShakeReaction()
                     }
                 }
-            } else if (!hasHardwareStepSensor && accel in 1.6f..4.6f) {
-                val gap = now - lastStepTime
-                if (gap in 320L..900L) {
-                    stepCadenceStreak++
-                    lastStepTime = now
-                    if (stepCadenceStreak >= 2) {
-                        triggerStepBounce()
+            } else {
+                val strongTilt = kotlin.math.abs(gravityX) >= 4.9f && !engine.isSleeping
+                val levelAgain = kotlin.math.abs(gravityX) < 2.2f
+                if (strongTilt && (now - lastTiltEmitMs >= 70L)) {
+                    lastTiltEmitMs = now
+                    wasTilted = true
+                    onGravityTilt?.invoke(gravityX, true)
+                } else if (wasTilted && levelAgain) {
+                    wasTilted = false
+                    onGravityTilt?.invoke(0f, false)
+                }
+                if (!hasHardwareStepSensor && accel in 1.6f..4.6f) {
+                    val gap = now - lastStepTime
+                    if (gap in 320L..900L) {
+                        stepCadenceStreak++
+                        lastStepTime = now
+                        if (stepCadenceStreak >= 2) {
+                            triggerStepBounce()
+                        }
+                    } else if (gap > 900L) {
+                        stepCadenceStreak = 1
+                        lastStepTime = now
                     }
-                } else if (gap > 900L) {
-                    stepCadenceStreak = 1
-                    lastStepTime = now
                 }
             }
         }

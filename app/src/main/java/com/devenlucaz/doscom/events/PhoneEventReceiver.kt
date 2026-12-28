@@ -14,7 +14,9 @@ import com.devenlucaz.doscom.character.PropType
 class PhoneEventReceiver(
     private val engine: IdleAnimationEngine,
     private val onWalkToBottom: (onArrived: () -> Unit) -> Unit,
-    private val onComfortSignal: ((signal: String) -> Unit)? = null
+    private val onComfortSignal: ((signal: String) -> Unit)? = null,
+    private val onChargerBurst: (() -> Unit)? = null,
+    private val onHeadsetStateChanged: ((plugged: Boolean) -> Unit)? = null
 ) : BroadcastReceiver() {
 
     private var isLowBattery = false
@@ -46,15 +48,19 @@ class PhoneEventReceiver(
                 handler.removeCallbacksAndMessages(null)
                 engine.interact()
                 onComfortSignal?.invoke("charging")
-                engine.targetState.antennaGlow = 1.25f
+                onChargerBurst?.invoke()
+                engine.targetState.antennaGlow = 1.65f
                 if (isLowBattery) {
                     isLowBattery = false
                     engine.targetState.bodyRotationY = 0f
-                    engine.targetState.animationName = "Hit_A"
+                    engine.targetState.animationName = "Ranged_Magic_Raise"
                     engine.targetState.animationPlayOnce = true
-                    handler.postDelayed({ doChargeSequence() }, scaledMs(750L))
+                    handler.postDelayed({ doChargeSequence() }, scaledMs(1100L))
                 } else {
-                    doChargeSequence()
+                    engine.targetState.bodyRotationY = 0f
+                    engine.targetState.animationName = "Ranged_Magic_Raise"
+                    engine.targetState.animationPlayOnce = true
+                    handler.postDelayed({ doChargeSequence() }, scaledMs(1100L))
                 }
             }
             Intent.ACTION_POWER_DISCONNECTED -> {
@@ -89,6 +95,7 @@ class PhoneEventReceiver(
             }
             Intent.ACTION_HEADSET_PLUG -> {
                 val state = intent.getIntExtra("state", 0)
+                onHeadsetStateChanged?.invoke(state == 1)
                 if (engine.isSleeping) return
                 if (state == 1) {
                     engine.targetState.activeProp = PropType.BOOMBOX

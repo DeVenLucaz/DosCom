@@ -79,9 +79,9 @@ Separate from `ALIVE` / `AWAKE` / `AWARE`, control how DosCom handles screen tou
 ## What DosCom Does
 
 ### Hybrid 2D/3D Astro-ink-drop Visuals
-- **3D Model (`AWARE` option):** Custom sculpted `DosCom.glb` with spiral galaxy torso emittance and `76` curated skeletal companion clips (`180ms` smooth crossfades + `ClipChainGrammar`).
-- **HD Sprite Sheets (`33` Rows, up to `24` Frames):** `384×384` `2x`-SSAA WebP sheets covering idle, walk, run, jump chains, wall climbs, crawl, chair/floor sit transitions, sleep lie/rise transitions, sword chop, fishing cast/reel/catch, and live 60–120 FPS procedural eye blinks, gaze, `^_^` crescents, and chest galaxy shimmer.
-- **Bone-Tracked Vinyl-Toy Props:** `26` contrasting `256×256` lossless WebP cutouts driven by `prop_motion_tracks.json` skeletal wrist/head trajectories and handle grip pivots.
+- **3D Model (`AWARE` option):** Custom sculpted `DosCom.glb` with spiral galaxy torso emittance and `86` curated skeletal companion clips (`180ms` smooth crossfades + `ClipChainGrammar`).
+- **HD Sprite Sheets (`47` Rows, up to `24` Frames):** `384×384` `2x`-SSAA WebP sheets covering idle, walk, run, jump chains, strafe shuffles, 360° spin, dodges, wall climbs, crawl, chair/floor sit transitions, sleep lie/rise transitions, magic casts, martial tricks, play-dead gag, sword chop, fishing cast/reel/catch, and live 60–120 FPS procedural eye blinks, gaze, `^_^` crescents, and chest galaxy shimmer.
+- **3D-Matched Cosmic PBR Props (`toy_props_sheet.webp`):** `26` contrasting `256×256` `2x`-SSAA Three.js-rendered satin vinyl/metallic props (sharing DosCom's exact `RoomEnvironment + ACESFilmic` lighting rig!) driven by `prop_motion_tracks.json` skeletal wrist/head trajectories and calibrated fit offsets.
 
 ### Moves Like a Creature
 - **Wall-Ladder Descent → Bottom Walk:** When perched high on a screen edge, DosCom spawns a glowing holographic wall ladder (`LadderOverlayView`) along the bezel, climbs straight down rung-by-rung, steps onto the floor, and walks or runs horizontally across the bottom.
@@ -92,14 +92,12 @@ Separate from `ALIVE` / `AWAKE` / `AWARE`, control how DosCom handles screen tou
 - Sleeps peacefully reclined on its side/back with closed crescent eyes and rising `Zzz` particles; wakes immediately on tap or drag.
 
 ### It Reacts to Your Phone & Cares About Pace
-- **Charging:** Climbs down to the floor and sits cheerfully.
-- **Headphones:** Pulls out a boombox and dances.
-- **Screenshots:** Waves (`"Caught in 4K!"`).
-- **Keyboard open:** Peeks above the keyboard edge.
-- **Silent mode:** Switches to crouching **Sneaking** tiptoes.
-- **Airplane mode:** Puts on aviator goggles (`PILOT_HAT`).
-- **Shake / Steps:** Reacts to hard shakes (`Dodge_Backward` against bezel) and bounces rhythmically when walking steps are detected.
-- **Gentle Caretaker:** Cooldown-protected check-ins for late-night scrolling, long sessions, and low battery (`<= 15%`).
+- **Live Music Dance Floor (`DanceChoreographyEngine`):** Detects background music anywhere (`AudioManager.isMusicActive`), pulls out `BOOMBOX`, mixes non-repeating step routines + floating neon music notes (`♪`/`♫`), adapts chill late-night sways vs. upbeat party grooves, and learns custom user combos (*"teach dance spin shuffle wave"*).
+- **Room Darkness Flashlight (`Sensor.TYPE_LIGHT`):** When the room goes dark, equips `FLASHLIGHT` with a soft cyan spotlight cone while creeping (`Sneaking`).
+- **Tilt-Gravity Surfing:** Tilting your phone sharply makes DosCom lean into the slope and surf toward the edge leaving cyan footprints.
+- **Charging, Video Corner & Camera Photobombs:** Bursts electric sparks when plugged in before sitting down cleanly, tucks into a dimmed corner seat during `VIDEO` playback, and strikes randomized poses (`SUNGLASSES`, `PARTY_HAT`, `OVERSIZED_GLASSES`) in Camera.
+- **Screenshots, Keyboard, Silent & Airplane Mode:** Waves (`"Caught in 4K!"`), peeks above open keyboards, sneaks silently on mute, and pops on aviator goggles in airplane mode.
+- **Gentle Caretaker & Extended Idle Peek:** Cooldown-protected check-ins for late-night scrolling, long sessions, and low battery (`<= 15%`), plus binocular glass knocks (`spawnRippleRing`).
 
 ### Spark Core Brain & Quiet Mode (`DosCombrain.kt`, `brain.json` v5)
 Every install grows an individual offline **4-Core Spiking Neural Network** (`Leaky Integrate-and-Fire` in pure Kotlin):
@@ -132,7 +130,7 @@ Tracks decayed persistent sentiment (`EmotionalMemory`) and celebrates both your
 
 ## Tech Stack
 
-Kotlin · DosCom-Vernux (pure-Kotlin intent core + 4-tier Safety Shield) · Optional unbundled Play Services TFLite (`all-MiniLM-L6-v2` INT8 Smart Meaning Pack) · Custom 3D `DosCom.glb` (`<model-viewer>`, 76 companion clips) · `33`-row `2x`-SSAA WebP Sprites & 26 Bone-Tracked Vinyl-Toy Props · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN + Brain Autonomy (`base_brain.json` Day-1 instincts) · `LifeLoopEngine` & `SleepTimerPolicy` · Jetpack `DataStore` · AndroidX `BiometricPrompt` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · Dark-Cosmic Studio UI · 61 JVM Unit Tests · GitHub Actions CI/CD
+Kotlin · DosCom-Vernux (pure-Kotlin intent core, `41` intents + 4-tier Safety Shield) · Optional unbundled Play Services TFLite (`all-MiniLM-L6-v2` INT8 Smart Meaning Pack) · Custom 3D `DosCom.glb` (`<model-viewer>`, `86` companion clips) · `47`-row `2x`-SSAA WebP Sprites & `26` 3D Cosmic PBR Props · `WindowManager` · `AccessibilityService` · ML Kit OCR + Unbundled Smart Reply · Spark Core SNN + Brain Autonomy (`base_brain.json` Day-1 instincts) · `LifeLoopEngine` & `SleepTimerPolicy` · Jetpack `DataStore` · AndroidX `BiometricPrompt` · Dagger Hilt · `Choreographer` · Procedural `AudioTrack` PCM · Dark-Cosmic Studio UI · JVM Unit Tests + Android Lint · GitHub Actions CI/CD
 
 ---
 

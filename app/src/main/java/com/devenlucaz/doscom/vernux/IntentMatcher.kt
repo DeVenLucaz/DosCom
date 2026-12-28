@@ -102,7 +102,10 @@ class IntentMatcher(
             "goodnight" to "bedtime",
             "gn" to "bedtime",
             "commands" to "help",
-            "cheatsheet" to "help"
+            "cheatsheet" to "help",
+            "naach" to "dance",
+            "nacho" to "dance",
+            "jaadu" to "magic"
         )
 
         val FILLER_NOUNS: Set<String> = setOf(
@@ -529,6 +532,18 @@ class IntentMatcher(
                 MODE_RE.find(trimmed)?.groupValues?.get(1)?.uppercase()?.let {
                     params["mode"] = it
                 }
+            }
+            "creature_dance" -> {
+                val lower = trimmed.lowercase()
+                if ("chill" in lower || "lofi" in lower || "calm" in lower || "slow" in lower) {
+                    params["vibe"] = "CHILL"
+                } else if ("party" in lower || "hype" in lower || "fast" in lower) {
+                    params["vibe"] = "PARTY"
+                }
+            }
+            "creature_teach_dance" -> {
+                val steps = extractRemainderAfterTrigger(trimmed, listOf("teach dance", "learn dance", "dance moves", "mix dance"))
+                if (steps.isNotBlank()) params["steps"] = steps
             }
         }
         return params

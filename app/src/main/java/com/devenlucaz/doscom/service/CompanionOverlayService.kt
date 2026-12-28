@@ -23,6 +23,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.devenlucaz.doscom.ai.SmartMeaningEngine
 import com.devenlucaz.doscom.animation.ClimbEngine
 import com.devenlucaz.doscom.animation.ClipChainGrammar
+import com.devenlucaz.doscom.animation.DanceChoreographyEngine
 import com.devenlucaz.doscom.animation.IdleAnimationEngine
 import com.devenlucaz.doscom.animation.MimeEngine
 import com.devenlucaz.doscom.animation.RoutineEngine
@@ -143,6 +144,12 @@ class CompanionOverlayService : Service() {
     @Volatile private var isSilentMode: Boolean = false
     @Volatile private var caretakerEnabled: Boolean = true
     @Volatile private var lastAppReactionMs: Long = 0L
+    @Volatile private var isDancingNow: Boolean = false
+    @Volatile private var isMusicDanceAuto: Boolean = false
+    @Volatile private var isDarkFlashlightActive: Boolean = false
+    @Volatile private var lastTiltSurfMs: Long = 0L
+    private var danceStepRunnable: Runnable? = null
+    private var danceStopRunnable: Runnable? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var transientAnimResetRunnable: Runnable? = null
@@ -1014,6 +1021,8 @@ class CompanionOverlayService : Service() {
             onPointerDownReset = {
                 cancelPhysicsThrow()
                 dismissPeekABoo(popBack = false)
+                stopDanceRoutine(resetToIdle = false)
+                updateRoomDarknessFlashlight(false)
             },
             onDragStart = {
                 transientAnimResetRunnable?.let { handler.removeCallbacks(it) }
@@ -1083,6 +1092,23 @@ class CompanionOverlayService : Service() {
                         }
                     }
                 }
+            },
+            onChargerBurst = {
+                val fallback = (160 * resources.displayMetrics.density).toInt()
+                val vw = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallback
+                val vh = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else fallback
+                overlayLifecycle.fxOverlayView?.burstElectricSparks(layoutParams.x + vw * 0.5f, layoutParams.y + vh * 0.45f)
+            },
+            onHeadsetStateChanged = { plugged ->
+                if (plugged && !idleEngine.isSleeping && !isMutedByFullGhost() &&
+                    ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE &&
+                    !AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)
+                ) {
+                    val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                    if (am.isMusicActive) {
+                        startDanceRoutine(durationMs = 24_000L, explicitCommand = false)
+                    }
+                }
             }
         )
         phoneEventReceiver.register(this)
@@ -1091,7 +1117,32 @@ class CompanionOverlayService : Service() {
         appContextWatcher.setPaused(initialMode == CompanionMode.ALIVE)
         appContextWatcher.start()
 
-        timeReactionEngine = com.devenlucaz.doscom.events.TimeReactionEngine(this, idleEngine, windowManager)
+        timeReactionEngine = com.devenlucaz.doscom.events.TimeReactionEngine(
+            context = this,
+            engine = idleEngine,
+            windowManager = windowManager,
+            onMusicStateChanged = { isMusic ->
+                handler.post {
+                    if (!::idleEngine.isInitialized) return@post
+                    if (isMusic) {
+                        val mode = ModeManager.getMode(this@CompanionOverlayService)
+                        if (mode != CompanionMode.ALIVE && !idleEngine.isSleeping &&
+                            !AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory) && !isMutedByFullGhost()
+                        ) {
+                            startDanceRoutine(durationMs = 26_000L, explicitCommand = false)
+                        }
+                    } else if (isMusicDanceAuto && isDancingNow) {
+                        stopDanceRoutine(resetToIdle = true)
+                    }
+                }
+            },
+            onDarknessChanged = { isDark ->
+                handler.post { updateRoomDarknessFlashlight(isDark) }
+            },
+            onGravityTilt = { gx, strongTilt ->
+                handler.post { handleGravityTilt(gx, strongTilt) }
+            }
+        )
         timeReactionEngine.start()
     }
 
@@ -1146,6 +1197,8 @@ class CompanionOverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopDanceRoutine(resetToIdle = false)
+        isDarkFlashlightActive = false
         RoutineEngine.isBrainFrozenForGhost = false
         semiGhostWakeTimeoutRunnable = null
         handler.removeCallbacksAndMessages(null)
@@ -1353,7 +1406,18 @@ class CompanionOverlayService : Service() {
                     startPeekABoo()
                 }
             }
-            PlayfulChoice.NONE -> Unit
+            PlayfulChoice.NONE -> {
+                val idleMs = System.currentTimeMillis() - BrainInput.lastInteractionTimeMs
+                if (idleMs > 90_000L && ModeManager.getMode(this) != CompanionMode.ALIVE && Random.nextFloat() < 0.28f) {
+                    val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                    idleEngine.targetState.activeProp = PropType.BINOCULARS
+                    idleEngine.targetState.bodyRotationY = 0f
+                    idleEngine.targetState.antennaGlow = 1.45f
+                    idleEngine.targetState.animationName = "Idle_B"
+                    overlayLifecycle.fxOverlayView?.spawnRippleRing(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.42f)
+                    scheduleResetToIdle(2600L)
+                }
+            }
         }
     }
 
@@ -1764,6 +1828,15 @@ class CompanionOverlayService : Service() {
                 overlayView.height,
                 getCurrentScale()
             )
+            if (isDarkFlashlightActive) {
+                val density = resources.displayMetrics.density
+                val vw = if (overlayView.width > 0) overlayView.width else (160 * density).toInt()
+                val vh = if (overlayView.height > 0) overlayView.height else vw
+                val facingRight = idleEngine.targetState.bodyRotationY >= -5f
+                val beamX = layoutParams.x + vw * (if (facingRight) 0.62f else 0.38f)
+                val beamY = layoutParams.y + vh * 0.54f
+                overlayLifecycle.fxOverlayView?.setFlashlightCone(true, beamX, beamY, facingRight)
+            }
         } catch (_: Exception) {}
     }
 
@@ -2127,6 +2200,149 @@ class CompanionOverlayService : Service() {
                 val lessons = BrainManager.brain.totalLearnSteps
                 val summary = "${VernuxStore.getStatusSummary()}\nSpark Core: $lessons lessons"
                 showSpeechBubble(summary, layoutParams.x, layoutParams.y, autoDismissMs = 7000L)
+            }
+            "creature_dance" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                val vibe = params["vibe"]
+                val chillOverride = when (vibe) {
+                    "CHILL" -> true
+                    "PARTY" -> false
+                    else -> null
+                }
+                if (chillOverride != null) DanceChoreographyEngine.setChillPreference(this, chillOverride)
+                startDanceRoutine(durationMs = 20_000L, explicitCommand = true, chillOverride = chillOverride)
+                val msg = if (chillOverride == true) {
+                    VernuxResponseFormatter.formatReply("Chill dance vibe ✓$learnedBadge", "Putting on a smooth chill groove! 🎵", style, "🎧")
+                } else {
+                    VernuxResponseFormatter.formatReply("Dance mix started ✓$learnedBadge", "Boombox out — watch my mix moves! 🕺", style, "🎵")
+                }
+                showSpeechBubble(msg, layoutParams.x, layoutParams.y)
+            }
+            "creature_stop_dance" -> {
+                stopDanceRoutine(resetToIdle = true)
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Dance stopped ✓", "Catching my breath! ✨", style, "😌"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_teach_dance" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                val rawSteps = params["steps"].orEmpty().ifBlank { originalQuery }
+                val parsed = DanceChoreographyEngine.parseTaughtSteps(rawSteps)
+                if (parsed.isEmpty()) {
+                    showSpeechBubble(
+                        "Try: \"teach dance spin shuffle jump wave\" or \"teach dance robot kick hype\"!",
+                        layoutParams.x, layoutParams.y, autoDismissMs = 6000L
+                    )
+                } else {
+                    DanceChoreographyEngine.saveTaughtSequence(this, rawSteps, parsed)
+                    DanceChoreographyEngine.setChillPreference(this, false)
+                    startDanceRoutine(durationMs = 16_000L, explicitCommand = true, chillOverride = false)
+                    val moveNames = parsed.joinToString(" → ") { it.animName.substringBefore("_Attack_").replace("Running_Strafe_", "Strafe ") }
+                    showSpeechBubble(
+                        VernuxResponseFormatter.formatReply("Taught: $moveNames ✓", "Learned your combo! Watch: $moveNames ✨", style, "🕺"),
+                        layoutParams.x, layoutParams.y, autoDismissMs = 5500L
+                    )
+                }
+            }
+            "creature_magic_trick" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                stopDanceRoutine(resetToIdle = false)
+                updateRoomDarknessFlashlight(false)
+                RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+                val chain = ClipChainGrammar.magicRitualChain()
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                fun runMagicStep(idx: Int) {
+                    if (idx >= chain.size || idleEngine.isSleeping) {
+                        scheduleResetToIdle(350L, scheduleNextWander = true)
+                        return
+                    }
+                    val st = chain[idx]
+                    idleEngine.targetState.bodyRotationY = 0f
+                    idleEngine.targetState.animationName = st.animName
+                    idleEngine.targetState.animationPlayOnce = st.playOnce
+                    idleEngine.targetState.antennaGlow = st.glow ?: 1.65f
+                    if (idx == 1 || idx == 2) {
+                        overlayLifecycle.fxOverlayView?.burstMagicSparks(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.40f)
+                    }
+                    handler.postDelayed({ runMagicStep(idx + 1) }, st.durationMs)
+                }
+                runMagicStep(0)
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Cosmic spell ✨$learnedBadge", "Abracadabra — cosmic sparkles! ✨", style, "🪄"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_knight_fight" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                stopDanceRoutine(resetToIdle = false)
+                updateRoomDarknessFlashlight(false)
+                RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                val combo = listOf(
+                    "Melee_1H_Attack_Jump_Chop" to 950L,
+                    "Melee_1H_Attack_Slice_Horizontal" to 850L,
+                    "Melee_Unarmed_Attack_Kick" to 900L,
+                    "Cheering" to 1200L
+                )
+                idleEngine.targetState.activeProp = PropType.CARDBOARD_SWORD
+                fun stepCombo(idx: Int) {
+                    if (idx >= combo.size || idleEngine.isSleeping) {
+                        scheduleResetToIdle(350L, scheduleNextWander = true)
+                        return
+                    }
+                    val (clip, dur) = combo[idx]
+                    idleEngine.targetState.bodyRotationY = -12f
+                    idleEngine.targetState.animationName = clip
+                    idleEngine.targetState.animationPlayOnce = true
+                    idleEngine.targetState.antennaGlow = 1.6f
+                    overlayLifecycle.fxOverlayView?.burstElectricSparks(layoutParams.x + viewW * 0.55f, layoutParams.y + viewW * 0.48f)
+                    handler.postDelayed({ stepCombo(idx + 1) }, dur)
+                }
+                stepCombo(0)
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Knight combo! ⚔️$learnedBadge", "Hi-yah! Sword combo unleashed! ⚔️", style, "⚔️"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_party_time" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                DanceChoreographyEngine.setChillPreference(this, false)
+                startDanceRoutine(durationMs = 22_000L, explicitCommand = true, chillOverride = false, usePartyHat = true)
+                overlayLifecycle.fxOverlayView?.burstConfettiAndParty(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.35f)
+                syncAudioQuietFlag()
+                SoundChirpEngine.play(this, SoundChirpEngine.Chirp.HAPPY)
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Party time! 🎉$learnedBadge", "Party hat ON! Let's celebrate! 🎉", style, "🥳"),
+                    layoutParams.x, layoutParams.y
+                )
+            }
+            "creature_play_dead" -> {
+                if (idleEngine.isSleeping) idleEngine.wakeUp()
+                stopDanceRoutine(resetToIdle = false)
+                updateRoomDarknessFlashlight(false)
+                RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                idleEngine.targetState.activeProp = PropType.NONE
+                idleEngine.targetState.bodyRotationY = -30f
+                idleEngine.targetState.antennaGlow = 0.35f
+                idleEngine.targetState.animationName = "Death_A"
+                idleEngine.targetState.animationPlayOnce = true
+                overlayLifecycle.fxOverlayView?.spawnRippleRing(layoutParams.x + viewW * 0.5f, layoutParams.y + viewW * 0.65f, Color.parseColor("#FF6B9E"))
+                showSpeechBubble(
+                    VernuxResponseFormatter.formatReply("Dramatic flop 💀", "Blegh... *dramatic flop* 😵", style, "💀"),
+                    layoutParams.x, layoutParams.y, autoDismissMs = 2400L
+                )
+                handler.postDelayed({
+                    if (!idleEngine.isSleeping) {
+                        idleEngine.targetState.bodyRotationY = 0f
+                        idleEngine.targetState.antennaGlow = 1.35f
+                        idleEngine.targetState.animationName = "Sit_Floor_StandUp"
+                        idleEngine.targetState.animationPlayOnce = true
+                        scheduleResetToIdle(1100L, scheduleNextWander = true)
+                    }
+                }, 2500L)
             }
             "tool_torch_on" -> {
                 val ok = VernuxActionExecutor.setFlashlight(this, true).isSuccess
@@ -2501,6 +2717,176 @@ class CompanionOverlayService : Service() {
         }
     }
 
+    private fun startDanceRoutine(
+        durationMs: Long,
+        explicitCommand: Boolean,
+        chillOverride: Boolean? = null,
+        usePartyHat: Boolean = false
+    ) {
+        if (!::idleEngine.isInitialized || idleEngine.isSleeping) return
+        stopDanceRoutine(resetToIdle = false)
+        updateRoomDarknessFlashlight(false)
+        RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+
+        isDancingNow = true
+        isMusicDanceAuto = !explicitCommand
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val isNight = hour >= 22 || hour < 6
+        val isChill = chillOverride ?: (DanceChoreographyEngine.isChillPreferred(this) || (isNight && !explicitCommand))
+        val taught = DanceChoreographyEngine.loadTaughtSteps(this)
+
+        idleEngine.targetState.activeProp = if (usePartyHat) PropType.PARTY_HAT else PropType.BOOMBOX
+
+        var queue = DanceChoreographyEngine.buildMixSequence(isChill, taught)
+        var stepIdx = 0
+
+        fun playNextStep() {
+            if (!isDancingNow || !::idleEngine.isInitialized || idleEngine.isSleeping || isPhysicsActive) {
+                stopDanceRoutine(resetToIdle = false)
+                return
+            }
+            if (stepIdx >= queue.size) {
+                queue = DanceChoreographyEngine.buildMixSequence(isChill, taught)
+                stepIdx = 0
+            }
+            val step = queue[stepIdx++]
+            idleEngine.targetState.bodyRotationY = step.yawDeg
+            idleEngine.targetState.antennaGlow = step.glow
+            idleEngine.targetState.animationName = step.animName
+            idleEngine.targetState.animationPlayOnce = step.playOnce
+            if (step.fxPulse && !isMutedByFullGhost()) {
+                val vw = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+                overlayLifecycle.fxOverlayView?.burstMusicNotes(
+                    layoutParams.x + vw * 0.5f,
+                    layoutParams.y + vw * 0.30f,
+                    includePulseRing = !isChill
+                )
+            }
+            val r = Runnable { playNextStep() }
+            danceStepRunnable = r
+            val speed = idleEngine.animSpeedMultiplier.coerceIn(0.4f, 2.2f)
+            handler.postDelayed(r, (step.durationMs / speed).toLong().coerceAtLeast(450L))
+        }
+
+        playNextStep()
+
+        val stopCheck = Runnable {
+            val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            if (isMusicDanceAuto && am.isMusicActive && !idleEngine.isSleeping && !isMutedByFullGhost()) {
+                startDanceRoutine(durationMs = 24_000L, explicitCommand = false, chillOverride = chillOverride)
+            } else {
+                stopDanceRoutine(resetToIdle = true)
+            }
+        }
+        danceStopRunnable = stopCheck
+        handler.postDelayed(stopCheck, durationMs)
+    }
+
+    private fun stopDanceRoutine(resetToIdle: Boolean) {
+        danceStepRunnable?.let { handler.removeCallbacks(it) }
+        danceStopRunnable?.let { handler.removeCallbacks(it) }
+        danceStepRunnable = null
+        danceStopRunnable = null
+        val wasDancing = isDancingNow
+        isDancingNow = false
+        isMusicDanceAuto = false
+        if (resetToIdle && wasDancing && ::idleEngine.isInitialized && !idleEngine.isSleeping) {
+            idleEngine.targetState.activeProp = PropType.NONE
+            idleEngine.targetState.bodyRotationY = 0f
+            idleEngine.targetState.antennaGlow = 1f
+            idleEngine.targetState.animationName = "Idle_A"
+            idleEngine.targetState.animationPlayOnce = false
+            if (::wanderEngine.isInitialized) wanderEngine.scheduleWander()
+        }
+    }
+
+    private fun updateRoomDarknessFlashlight(isDark: Boolean) {
+        if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
+        if (!isDark || idleEngine.isSleeping || isDancingNow || isPhysicsActive || isMutedByFullGhost() ||
+            ModeManager.getMode(this) == CompanionMode.ALIVE
+        ) {
+            if (isDarkFlashlightActive) {
+                isDarkFlashlightActive = false
+                overlayLifecycle.fxOverlayView?.setFlashlightCone(false)
+                if (idleEngine.targetState.activeProp == PropType.FLASHLIGHT) {
+                    idleEngine.targetState.activeProp = PropType.NONE
+                }
+                if (!idleEngine.isSleeping && !isDancingNow && idleEngine.targetState.animationName == "Sneaking") {
+                    idleEngine.targetState.animationName = "Idle_A"
+                }
+            }
+            return
+        }
+        if (!isDarkFlashlightActive) {
+            isDarkFlashlightActive = true
+            idleEngine.targetState.activeProp = PropType.FLASHLIGHT
+            idleEngine.targetState.antennaGlow = 1.65f
+            idleEngine.targetState.animationName = "Sneaking"
+            idleEngine.targetState.animationPlayOnce = false
+        }
+        val vw = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * resources.displayMetrics.density).toInt()
+        val vh = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else vw
+        val facingRight = idleEngine.targetState.bodyRotationY >= -5f
+        overlayLifecycle.fxOverlayView?.setFlashlightCone(
+            enabled = true,
+            originX = layoutParams.x + vw * (if (facingRight) 0.62f else 0.38f),
+            originY = layoutParams.y + vh * 0.54f,
+            facingRight = facingRight
+        )
+    }
+
+    private fun handleGravityTilt(gravityX: Float, strongTilt: Boolean) {
+        if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
+        if (idleEngine.isSleeping || isPhysicsActive || isPerchingOnLedge || isClingingToWallOrCeiling ||
+            isDancingNow || isImeOpenNow || touchCoordinator?.isDragging == true ||
+            effectiveGhostMode == GhostModePolicy.MODE_FULL_GHOST ||
+            ModeManager.getMode(this) == CompanionMode.ALIVE ||
+            AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)
+        ) {
+            if (!strongTilt && kotlin.math.abs(idleEngine.targetState.bodyRotation) in 1f..24f) {
+                idleEngine.targetState.bodyRotation = 0f
+            }
+            return
+        }
+
+        if (!strongTilt) {
+            idleEngine.targetState.bodyRotation = 0f
+            if (idleEngine.targetState.animationName == "Dodge_Left" ||
+                idleEngine.targetState.animationName == "Dodge_Right"
+            ) {
+                idleEngine.targetState.animationName = "Idle_A"
+                idleEngine.targetState.animationPlayOnce = false
+            }
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val bounds = getWanderBounds()
+        // Positive accelerometer X tilts phone LEFT side down -> slide right-to-left (-X)
+        val dx = (-gravityX * 3.8f * density).toInt()
+        val nextX = (layoutParams.x + dx).coerceIn(bounds.minX, bounds.maxX)
+        idleEngine.targetState.bodyRotation = (-gravityX * 2.3f).coerceIn(-18f, 18f)
+        idleEngine.targetState.bodyRotationY = if (dx < 0) -25f else 25f
+        idleEngine.targetState.animationName = if (dx < 0) "Dodge_Left" else "Dodge_Right"
+        idleEngine.targetState.animationPlayOnce = false
+
+        if (nextX != layoutParams.x) {
+            if (::wanderEngine.isInitialized) wanderEngine.cancelWander()
+            layoutParams.x = nextX
+            updateRobotLayout()
+            val now = System.currentTimeMillis()
+            if (now - lastTiltSurfMs >= 210L && !isMutedByFullGhost()) {
+                lastTiltSurfMs = now
+                val vw = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else (160 * density).toInt()
+                val vh = if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else vw
+                overlayLifecycle.fxOverlayView?.addFootprint(
+                    layoutParams.x + vw * 0.5f,
+                    layoutParams.y + vh - getBottomVisualPadPx(vh) - (4 * density)
+                )
+            }
+        }
+    }
+
     private fun handleAppCategoryReaction(categoryName: String) {
         if (!::idleEngine.isInitialized || !::layoutParams.isInitialized) return
         if (idleEngine.isSleeping) return
@@ -2548,18 +2934,48 @@ class CompanionOverlayService : Service() {
 
         when (categoryName) {
             "MUSIC" -> {
-                idleEngine.targetState.activeProp = PropType.BOOMBOX
-                idleEngine.targetState.bodyRotationY = 0f
-                idleEngine.targetState.antennaGlow = 1.35f
-                idleEngine.targetState.animationName = "Cheering"
-                idleEngine.targetState.animationPlayOnce = false
+                startDanceRoutine(durationMs = 24_000L, explicitCommand = false)
                 bubbleText = "Ooh, what are we listening to? 🎵"
             }
+            "VIDEO" -> {
+                stopDanceRoutine(resetToIdle = false)
+                updateRoomDarknessFlashlight(false)
+                val bounds = getWanderBounds()
+                val screenW = ScreenMetrics.getScreenWidth(this)
+                val fallback = (160 * resources.displayMetrics.density).toInt()
+                val viewW = if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else fallback
+                val seatX = if (layoutParams.x + viewW / 2 < screenW / 2) bounds.minX else bounds.maxX
+                wanderEngine.walkTo(destX = seatX, destY = bounds.floorY) {
+                    if (!idleEngine.isSleeping) {
+                        idleEngine.targetState.activeProp = PropType.NONE
+                        idleEngine.targetState.bodyRotationY = if (seatX == bounds.minX) 22f else -22f
+                        idleEngine.targetState.antennaGlow = 0.55f
+                        idleEngine.targetState.animationName = "Sit_Floor_Idle"
+                        idleEngine.targetState.animationPlayOnce = false
+                    }
+                }
+                bubbleText = "Movie corner ready! 🍿"
+            }
             "CAMERA" -> {
-                idleEngine.targetState.activeProp = PropType.SUNGLASSES
+                stopDanceRoutine(resetToIdle = false)
+                when (Random.nextInt(3)) {
+                    0 -> {
+                        idleEngine.targetState.activeProp = PropType.SUNGLASSES
+                        idleEngine.targetState.animationName = "Waving"
+                        idleEngine.targetState.animationPlayOnce = true
+                    }
+                    1 -> {
+                        idleEngine.targetState.activeProp = PropType.PARTY_HAT
+                        idleEngine.targetState.animationName = "Skeletons_Taunt"
+                        idleEngine.targetState.animationPlayOnce = true
+                    }
+                    else -> {
+                        idleEngine.targetState.activeProp = PropType.OVERSIZED_GLASSES
+                        idleEngine.targetState.animationName = "Cheering"
+                        idleEngine.targetState.animationPlayOnce = true
+                    }
+                }
                 idleEngine.targetState.bodyRotationY = 0f
-                idleEngine.targetState.animationName = "Waving"
-                idleEngine.targetState.animationPlayOnce = true
                 bubbleText = "Say cheese! 📸"
             }
             "MAPS" -> {

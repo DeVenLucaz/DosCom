@@ -27,7 +27,7 @@ class GlbAssetManifestTest {
 
         val bytes = glbFile.readBytes()
         assertTrue("GLB file too small", bytes.size > 1_000_000)
-        assertTrue("Pruned GLB should remain compact (< 3.5 MB)", bytes.size < 3_500_000)
+        assertTrue("Curated GLB should remain compact (< 3.7 MB)", bytes.size < 3_700_000)
 
         val header = ByteBuffer.wrap(bytes, 0, 12).order(ByteOrder.LITTLE_ENDIAN)
         assertEquals(0x46546C67, header.int) // "glTF"
@@ -49,11 +49,11 @@ class GlbAssetManifestTest {
         val mapNames = mapJson.keys().asSequence().toSet()
 
         assertEquals("animation_map.json must match DosCom.glb clip set 1:1", glbNames, mapNames)
-        assertEquals("Curated companion clip count", 76, glbNames.size)
+        assertEquals("Curated companion clip count", 86, glbNames.size)
 
         val forbiddenPrefixes = listOf(
-            "Skeletons_", "Ranged_1H_", "Ranged_2H_", "Ranged_Bow_",
-            "Melee_2H_", "Melee_Dualwield_", "Melee_Block", "Death_"
+            "Ranged_1H_", "Ranged_2H_", "Ranged_Bow_",
+            "Melee_Dualwield_", "Melee_Block"
         )
         for (name in glbNames) {
             for (prefix in forbiddenPrefixes) {
@@ -64,14 +64,17 @@ class GlbAssetManifestTest {
 
         val requiredCompanionClips = listOf(
             "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C",
-            "Running_A", "Running_B", "Crawling", "Sneaking",
+            "Running_A", "Running_B", "Running_Strafe_Left", "Running_Strafe_Right",
+            "Crawling", "Sneaking",
             "Sit_Chair_Down", "Sit_Chair_Idle", "Sit_Chair_StandUp",
             "Sit_Floor_Down", "Sit_Floor_Idle", "Sit_Floor_StandUp",
             "Jump_Start", "Jump_Idle", "Jump_Land", "Jump_Full_Short",
             "Fishing_Cast", "Fishing_Idle", "Fishing_Bite", "Fishing_Tug",
             "Fishing_Reeling", "Fishing_Catch",
             "Holding_A", "Holding_B", "Working_C", "Sawing", "Lockpicking",
-            "Ranged_Magic_Raise", "Ranged_Magic_Summon", "Dodge_Left", "Dodge_Right"
+            "Ranged_Magic_Raise", "Ranged_Magic_Summon", "Dodge_Left", "Dodge_Right",
+            "Melee_2H_Attack_Spin", "Melee_1H_Attack_Jump_Chop", "Melee_Unarmed_Attack_Kick",
+            "Skeletons_Taunt", "Skeletons_Walking", "Death_A"
         )
         for (clip in requiredCompanionClips) {
             assertTrue("Missing wired companion clip '$clip' in DosCom.glb", glbNames.contains(clip))

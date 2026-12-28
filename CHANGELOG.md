@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.3.0] - 2026-12-28 *(3D-Matched Props, Music Dance Floor & Living Presence)*
+### Added & Improved
+- **Re-Created All `26` Props in Matching 3D Cosmic PBR Vinyl Style (`render_doscom_props.mjs`, `toy_props_sheet.webp`, `PropGripTable.kt`):**
+  - Replaced flat cartoon-outlined 2D illustrations with `2x`-SSAA Three.js (`RoomEnvironment + ACESFilmic`) satin-vinyl/titanium/gold/cyan-LED 3D models sharing DosCom's exact cosmic lighting rig while popping clearly against his obsidian body.
+  - Recalibrated eyewear (`SUNGLASSES`, `OVERSIZED_GLASSES`, `BINOCULARS`) to sit squarely over DosCom's wide-set eyes and raised hats (`PARTY_HAT`, `PILOT_HAT`, `DETECTIVE_HAT`, `PIRATE_HAT`) to perch cleanly on his pointed hood.
+- **Resurrected `10` Curated Clips (`DosCom.glb`: `76 -> 86` clips) + `14` New `2x`-SSAA 2D Sprite Rows (`r33..r46`, `47` total):**
+  - Restored `Running_Strafe_Left/Right`, `Melee_2H_Attack_Spin/Spinning`, `Melee_1H_Attack_Jump_Chop`, `Melee_1H_Attack_Slice_Horizontal`, `Melee_Unarmed_Attack_Kick`, `Skeletons_Taunt`, `Skeletons_Walking`, and `Death_A` from pre-prune archive while keeping guns/bows/combat-bloat excluded.
+  - Rendered dedicated `2x`-SSAA 2D sprite sheets & `prop_motion_tracks.json` trajectories for strafes, 360° spin, dodges (`Dodge_Left/Right`), magic steps (`Raise/Spellcasting/Shoot`), robot dance, martial kick, `Sit_Ups`, `Sit_Chair_StandUp`, and `Death_A`.
+- **Live Music Dance Floor (`DanceChoreographyEngine.kt`, `TimeReactionEngine.kt`, `ScreenFxOverlayView.kt`):**
+  - Zero-permission `AudioManager.isMusicActive` detection launches non-repeating dance mixes (boombox, hops, side shuffles, 360° spins, floor breakdance, chill night sways) with floating neon music notes (`♪`/`♫`) and beat pulse rings, plus user-taught combos (*"teach dance spin shuffle wave"*).
+- **Room Darkness Flashlight, Tilt-Gravity Surfing, Charger Sparks & Showstoppers:**
+  - `Sensor.TYPE_LIGHT` darkness detection pulls out `FLASHLIGHT` with a soft translucent cyan spotlight cone on `ScreenFxOverlayView` in dark rooms.
+  - `Sensor.TYPE_ACCELEROMETER` low-pass tilt causes DosCom to lean into steep side tilts (`Dodge_Left/Right`) and surf leaving glowing cyan footprints.
+  - Electric charger sparks (`ACTION_POWER_CONNECTED`), movie-corner dimmed watching in `VIDEO` apps, randomized camera photobombs, extended-idle glass ripple knocks, and **7 new `DosCom-Vernux` commands** (`dance`, `stop dancing`, `teach dance`, `do a magic trick`, `knight mode`, `party time`, `play dead` — `41` total intents).
+
 ## [5.2.0-rc2] - 2026-12-28 *(Ghost & Telemetry Hardening)*
 ### Fixed & Improved (Real-World Multi-Day Usage Audit)
 - **Smart Auto-Yield `Semi-Ghost`, Silent `Full Ghost` & Compact Interactive Hit-Box (`GhostModePolicy.kt`, `OverlayLifecycle.kt`, `TouchCoordinator.kt`, `CompanionOverlayService.kt`):**

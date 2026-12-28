@@ -70,7 +70,7 @@ class CompanionRenderer @JvmOverloads constructor(
     )
 
     companion object {
-        private const val MAX_SPRITE_ROW = 32
+        private const val MAX_SPRITE_ROW = 46
         private const val SPRITE_CELL = 384
         private const val PROP_COLS = 6
         private const val PROP_CELL = 256
@@ -85,7 +85,9 @@ class CompanionRenderer @JvmOverloads constructor(
 
         private fun isFrontFaceRow(row: Int): Boolean =
             row == 0 || row == 1 || row == 6 || row == 7 || row == 8 ||
-                row == 20 || row == 29 || row == 30 || row == 31 || row == 32
+                row == 20 || row == 29 || row == 30 || row == 31 || row == 32 ||
+                row == 33 || row == 34 || row == 35 || row == 36 || row == 38 ||
+                row == 39 || row == 40 || row == 41 || row == 42 || row == 43 || row == 45
 
         private fun getFrameAnchor(row: Int, frame: Int, rowBitmaps: RowBitmaps): FrameFaceAnchor? {
             if (!isFrontFaceRow(row)) return null
@@ -552,7 +554,8 @@ class CompanionRenderer @JvmOverloads constructor(
             animName.startsWith("Walking") -> if (yawDeg < 0f) 3 else 2
             animName.startsWith("Running") -> if (yawDeg < 0f) 5 else 4
             animName == "Waving" || animName == "Interact" -> 6
-            animName == "Cheering" || animName.startsWith("Ranged_Magic") -> 7
+            animName == "Cheering" -> 7
+            animName.startsWith("Ranged_Magic") -> 41
             animName == "Sit_Chair_Down" -> 30
             animName.startsWith("Sit_Chair") -> 20
             animName == "Sit_Floor_Down" -> 31
@@ -565,8 +568,23 @@ class CompanionRenderer @JvmOverloads constructor(
             animName == "Jump_Start" -> 23
             animName == "Jump_Land" -> 24
             animName.startsWith("Jump_") || animName == "Spawn_Air" -> 10
+            animName == "Dodge_Left" -> 33
+            animName == "Dodge_Right" -> 34
+            animName == "Running_Strafe_Left" -> 35
+            animName == "Running_Strafe_Right" -> 36
+            animName == "Melee_2H_Attack_Spin" || animName == "Melee_2H_Attack_Spinning" -> 37
+            animName == "Skeletons_Taunt" -> 38
+            animName == "Skeletons_Walking" -> 39
+            animName == "Ranged_Magic_Raise" -> 40
+            animName == "Ranged_Magic_Spellcasting" || animName == "Ranged_Magic_Spellcasting_Long" ||
+                animName == "Ranged_Magic_Summon" -> 41
+            animName == "Ranged_Magic_Shoot" -> 42
+            animName == "Melee_Unarmed_Attack_Kick" -> 43
+            animName == "Death_A" || animName.startsWith("Death_") -> 44
+            animName == "Sit_Chair_StandUp" -> 45
+            animName == "Sit_Ups" -> 46
             animName.startsWith("Dodge_") || animName.startsWith("Hit_") ||
-                animName.startsWith("Death_") || animName == "Throw" -> 11
+                animName == "Throw" -> 11
             animName.startsWith("Melee_") -> 16
             animName == "Fishing_Cast" -> 27
             animName == "Fishing_Bite" || animName == "Fishing_Tug" ||
@@ -578,7 +596,7 @@ class CompanionRenderer @JvmOverloads constructor(
                 animName == "Lockpicking" || animName == "Pickaxe" || animName == "Hammer" ||
                 animName == "Dig" || animName == "Chop" || animName == "Saw" ||
                 animName == "Lockpick" || animName == "Use_Item" || animName.startsWith("Holding_") -> 12
-            animName == "Push_Ups" || animName == "Sit_Ups" -> 13
+            animName == "Push_Ups" -> 13
             else -> 0
         }
     }

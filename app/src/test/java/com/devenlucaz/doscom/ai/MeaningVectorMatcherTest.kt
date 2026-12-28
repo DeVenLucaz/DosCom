@@ -54,6 +54,6 @@ class MeaningVectorMatcherTest {
         assertNull("Ambiguous tie must reject", tieHit)
 
         // Every catalog pattern has unique ID
-        assertEquals(34, DosComIntentCatalog.PATTERNS.map { it.id }.toSet().size)
+        assertEquals(41, DosComIntentCatalog.PATTERNS.map { it.id }.toSet().size)
     }
 }

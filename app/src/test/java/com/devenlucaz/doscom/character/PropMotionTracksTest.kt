@@ -18,11 +18,11 @@ class PropMotionTracksTest {
     }
 
     @Test
-    fun motionTracksCoverAll33SpriteRowsWithNonTrivialBoneTrajectories() {
+    fun motionTracksCoverAll47SpriteRowsWithNonTrivialBoneTrajectories() {
         val file = resolveAsset("prop_motion_tracks.json")
         val tracks = PropMotionTracks.parseJson(file.readText())
-        assertEquals(33, tracks.size)
-        for (r in 0..32) {
+        assertEquals(47, tracks.size)
+        for (r in 0..46) {
             val rowTrack = tracks[r]!!
             assertTrue("Row $r must have frames", rowTrack.frames >= 12)
             assertEquals(rowTrack.frames, rowTrack.handR.size)

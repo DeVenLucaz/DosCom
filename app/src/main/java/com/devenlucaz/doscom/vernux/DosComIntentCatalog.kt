@@ -230,6 +230,93 @@ object DosComIntentCatalog {
             description = "Shows learned phrases, talking style, and Spark Core lessons",
             example = "learned phrases"
         ),
+        IntentPattern(
+            id = "creature_dance",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "dance", "start dancing", "music dance", "groove", "party vibe", "chill vibe",
+                "nacho", "naach", "dance for me", "vibe check"
+            ),
+            label = "Dance mix",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            hasSlots = true,
+            description = "Boombox out + non-repeating mix of taught dance moves & music notes",
+            example = "dance"
+        ),
+        IntentPattern(
+            id = "creature_stop_dance",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "stop dancing", "stop dance", "pause dance", "stop music dance"
+            ),
+            label = "Stop dancing",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Stops active dance choreography and puts away the boombox",
+            example = "stop dancing"
+        ),
+        IntentPattern(
+            id = "creature_teach_dance",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "teach dance {steps}", "learn dance {steps}", "dance moves {steps}", "mix dance {steps}"
+            ),
+            label = "Teach dance combo",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            hasSlots = true,
+            description = "Teaches DosCom your custom dance step combo (spin, shuffle, jump, wave, kick, robot, hype)",
+            example = "teach dance spin shuffle wave"
+        ),
+        IntentPattern(
+            id = "creature_magic_trick",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "do a magic trick", "magic trick", "cast a spell", "do magic", "abracadabra", "magic show"
+            ),
+            label = "Magic trick",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Performs a 3-step glowing cosmic spell ritual with floating magic sparks",
+            example = "do a magic trick"
+        ),
+        IntentPattern(
+            id = "creature_knight_fight",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "knight mode", "sword trick", "fight", "show fight", "sparring", "sword combo"
+            ),
+            label = "Knight combo",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Equips toy sword and performs a jump-chop, slash & kick trick combo",
+            example = "knight mode"
+        ),
+        IntentPattern(
+            id = "creature_party_time",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "party time", "throw a party", "celebrate", "party mode"
+            ),
+            label = "Party time",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Party hat + horn + confetti explosion + upbeat dance groove",
+            example = "party time"
+        ),
+        IntentPattern(
+            id = "creature_play_dead",
+            domain = IntentDomain.CREATURE,
+            triggers = listOf(
+                "play dead", "faint", "dramatic flop", "knockout", "pretend dead"
+            ),
+            label = "Play dead gag",
+            baseSafety = SafetyTier.GREEN_AUTO,
+            minModeName = "ALIVE",
+            description = "Dramatic playful flop gag before hopping right back up",
+            example = "play dead"
+        ),
 
         // -------------------------------------------------------------------
         // 2. Phone Mini-Tools (AWAKE+)
@@ -487,10 +574,11 @@ object DosComIntentCatalog {
 
     fun formatCheatSheet(crisp: Boolean = false): String {
         return if (crisp) {
-            "Commands: nap · sword · fish · peekaboo · chase my finger · twin · quiet · mode · torch on/off · battery · timer 10m · open <app> · calc 25% of 480 · copy otp · scroll down · back · find <word> · focus mode · bedtime · dev mode"
+            "Commands: dance · teach dance spin jump · party time · magic trick · knight mode · play dead · nap · sword · fish · peekaboo · chase my finger · twin · quiet · mode · torch on/off · battery · timer 10m · open <app> · calc 25% of 480 · copy otp · scroll down · find <word> · focus mode · bedtime"
         } else {
             buildString {
                 appendLine("Try telling me:")
+                appendLine("• Shows & Dance: dance, teach dance spin shuffle wave, party time, magic trick, knight mode, play dead")
                 appendLine("• Creature & Play: nap, sword, fishing, peek a boo, chase my finger, summon twin, quiet, switch mode")
                 appendLine("• Tools: torch on/off, battery, timer 10 min, open YouTube, 25% of 480, copy otp")
                 appendLine("• Screen: scroll down, go back, find search")

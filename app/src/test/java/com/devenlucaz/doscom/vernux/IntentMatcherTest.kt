@@ -150,4 +150,26 @@ class IntentMatcherTest {
         assertEquals("screen_find", findOtp.pattern?.id)
         assertEquals("otp", findOtp.params["target"])
     }
+
+    @Test
+    fun danceShowstoppersAndTaughtStepSlotsMatchCleanly() {
+        val dance = matcher.match("dance")
+        assertTrue(dance.found)
+        assertEquals("creature_dance", dance.pattern?.id)
+
+        val chill = matcher.match("chill vibe")
+        assertTrue(chill.found)
+        assertEquals("creature_dance", chill.pattern?.id)
+        assertEquals("CHILL", chill.params["vibe"])
+
+        val teach = matcher.match("teach dance spin shuffle wave")
+        assertTrue(teach.found)
+        assertEquals("creature_teach_dance", teach.pattern?.id)
+        assertEquals("spin shuffle wave", teach.params["steps"])
+
+        assertEquals("creature_magic_trick", matcher.match("do a magic trick").pattern?.id)
+        assertEquals("creature_knight_fight", matcher.match("knight mode").pattern?.id)
+        assertEquals("creature_party_time", matcher.match("party time").pattern?.id)
+        assertEquals("creature_play_dead", matcher.match("play dead").pattern?.id)
+    }
 }
