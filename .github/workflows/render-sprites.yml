@@ -6,8 +6,13 @@ on:
       props_only:
         description: 'Only re-render 3D prop atlas and preview'
         required: false
-        default: 'true'
+        default: 'false'
         type: boolean
+      rows_filter:
+        description: 'Optional comma-separated row indices to render (empty = all)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -31,19 +36,18 @@ jobs:
           npm install three@0.170.0 playwright@1.49.1 sharp@0.33.5
           npx playwright install chromium
 
-      - name: Render 47 Sprite Rows & Bone Tracks
+      - name: Render Sprite Rows & Dance Preview
         if: inputs.props_only != true
+        env:
+          ROWS_FILTER: ${{ inputs.rows_filter }}
         run: node scripts/render_doscom_sprites.mjs
 
-      - name: Render 26 3D Cosmic PBR Props & Preview
-        run: node scripts/render_doscom_props.mjs
-
       - name: Check Output Sizes
-        run: ls -lh rendered_sprites/toy_props_sheet.webp rendered_sprites/props_on_doscom_preview.png
+        run: ls -lh rendered_sprites/ rendered_sprites/sprites/
 
-      - name: Upload Rendered Sprites & Props Artifact
+      - name: Upload Rendered Sprites & Preview Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: doscom-sprites-v530
+          name: doscom-sprites-v540
           path: |
             rendered_sprites/

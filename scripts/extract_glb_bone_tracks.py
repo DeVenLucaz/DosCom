@@ -61,6 +61,11 @@ ROW_SPECS = [
     {"row": 44, "clip": "Death_A",                   "yaw": -36, "pitch": 82, "targetY": 0.78, "radius": 5.05, "frames": 16, "cols": 4},
     {"row": 45, "clip": "Sit_Chair_StandUp",         "yaw": -12, "pitch": 90, "targetY": 1.02, "radius": 5.05, "frames": 12, "cols": 4},
     {"row": 46, "clip": "Sit_Ups",                   "yaw": -45, "pitch": 86, "targetY": 0.72, "radius": 5.05, "frames": 16, "cols": 4},
+    {"row": 47, "clip": "Dance_SideSlide",           "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 48, "clip": "Dance_BounceGroove",        "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 49, "clip": "Dance_WaveRhythm",          "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 50, "clip": "Dance_SpinPop",             "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
+    {"row": 51, "clip": "Dance_PopLock",             "yaw": 0,   "pitch": 90, "targetY": 1.00, "radius": 5.05, "frames": 24, "cols": 6},
 ]
 
 COMP_STRUCT = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}

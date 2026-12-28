@@ -71,6 +71,12 @@ const ROW_SPECS = [
   { row: 44, clip: 'Death_A',                   yaw: -36, pitch: 82, targetY: 0.78, radius: 5.05, cols: 4, rows: 4 },
   { row: 45, clip: 'Sit_Chair_StandUp',         yaw: -12, pitch: 90, targetY: 1.02, radius: 5.05, cols: 4, rows: 3 },
   { row: 46, clip: 'Sit_Ups',                   yaw: -45, pitch: 86, targetY: 0.72, radius: 5.05, cols: 4, rows: 4 },
+  // r47..r51: 5 bespoke musical dance clips authored in v5.4.0
+  { row: 47, clip: 'Dance_SideSlide',           yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 48, clip: 'Dance_BounceGroove',        yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 49, clip: 'Dance_WaveRhythm',          yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 50, clip: 'Dance_SpinPop',             yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
+  { row: 51, clip: 'Dance_PopLock',             yaw: 0,   pitch: 90, targetY: 1.00, radius: 5.05, cols: 6, rows: 4 },
 ];
 
 function buildServerHtml() {
@@ -324,10 +330,16 @@ async function main() {
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.__doscomReady === true, { timeout: 60000 });
 
+    const filterEnv = (process.env.ROWS_FILTER || '').trim();
+    const filterSet = filterEnv
+      ? new Set(filterEnv.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n)))
+      : null;
+    const activeSpecs = filterSet ? ROW_SPECS.filter((s) => filterSet.has(s.row)) : ROW_SPECS;
+
     const tracks = { version: 1, cellSize: CELL, rows: {} };
     let restHandRAngle = 0;
 
-    for (const spec of ROW_SPECS) {
+    for (const spec of activeSpecs) {
       const total = spec.cols * spec.rows;
       const bodyFrames = [];
       const eyeFrames = [];
@@ -373,6 +385,34 @@ async function main() {
 
     fs.writeFileSync(TRACKS_OUT, JSON.stringify(tracks, null, 2) + '\n');
     console.log('Saved bone tracks to', TRACKS_OUT);
+
+    // Build a visual 5-row dance storyboard preview (6 key frames per bespoke dance)
+    const previewTiles = [];
+    for (let d = 0; d < 5; d++) {
+      const rIdx = 47 + d;
+      const bodyFile = path.join(SPRITES_OUT, `body_r${rIdx}.webp`);
+      const eyesFile = path.join(SPRITES_OUT, `eyes_r${rIdx}.webp`);
+      if (fs.existsSync(bodyFile) && fs.existsSync(eyesFile)) {
+        for (let col = 0; col < 6; col++) {
+          const idx = col * 4;
+          const bx = (idx % 6) * CELL;
+          const by = Math.floor(idx / 6) * CELL;
+          const bPart = await sharp(bodyFile).extract({ left: bx, top: by, width: CELL, height: CELL }).png().toBuffer();
+          const ePart = await sharp(eyesFile).extract({ left: bx, top: by, width: CELL, height: CELL }).png().toBuffer();
+          const tile = await sharp(bPart).composite([{ input: ePart }]).resize(256, 256).png().toBuffer();
+          previewTiles.push({ input: tile, left: col * 256, top: d * 256 });
+        }
+      }
+    }
+    if (previewTiles.length > 0) {
+      await sharp({
+        create: { width: 6 * 256, height: 5 * 256, channels: 4, background: { r: 10, g: 16, b: 32, alpha: 255 } }
+      })
+        .composite(previewTiles)
+        .png()
+        .toFile(path.join(ROOT, 'rendered_sprites/dance_preview.png'));
+      console.log('Saved 5-dance storyboard preview');
+    }
   } finally {
     await browser.close();
     server.close();
