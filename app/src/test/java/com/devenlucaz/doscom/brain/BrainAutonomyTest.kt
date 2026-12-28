@@ -138,4 +138,16 @@ class BrainAutonomyTest {
         assertEquals(s1.shyness, s2.shyness, 1e-4f)
         assertEquals(listOf("choice_2", "choice_3", "choice_4"), s2.recentChoices)
     }
+
+    @Test
+    fun sleepRestedGentlyRecoversTrustAlongsideEnergyAndShyness() {
+        val model = AutonomyModel()
+        model.recordEvent(GroomingEvent.SHOO_DISMISS)
+        val afterDismiss = model.snapshot()
+        model.recordEvent(GroomingEvent.SLEEP_RESTED)
+        val afterSleep = model.snapshot()
+        assertTrue(afterSleep.trust > afterDismiss.trust)
+        assertTrue(afterSleep.shyness < afterDismiss.shyness)
+        assertTrue(afterSleep.energy >= afterDismiss.energy)
+    }
 }

@@ -138,6 +138,7 @@ class AutonomyModel {
             GroomingEvent.SLEEP_RESTED -> {
                 energy += 0.18f
                 shyness -= 0.05f
+                trust += 0.015f
             }
             GroomingEvent.CHARGING_BOOST -> {
                 energy += 0.14f

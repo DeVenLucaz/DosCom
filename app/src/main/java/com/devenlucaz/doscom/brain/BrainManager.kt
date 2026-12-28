@@ -6,7 +6,9 @@ import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object BrainManager {
@@ -20,6 +22,9 @@ object BrainManager {
 
     @Volatile
     private var lastSavedMs = 0L
+
+    @Volatile
+    private var pendingSaveJob: Job? = null
 
     fun init(context: Context) {
         if (isInitialized) return
@@ -41,19 +46,34 @@ object BrainManager {
     }
 
     /**
-     * Debounces writing `brain.json` to flash storage so frequent Phase 10 learning
-     * across wander/touch/speech never hammers the disk.
+     * Debounces writing `brain.json` to flash storage while guaranteeing dirty weights
+     * flush after [SAVE_DEBOUNCE_MS] so updates inside the window are never lost.
      */
     fun saveDebounced(context: Context) {
+        val appContext = context.applicationContext
         val now = SystemClock.uptimeMillis()
         if (!brain.isDirty) return
-        if (now - lastSavedMs >= SAVE_DEBOUNCE_MS) {
+        val elapsed = now - lastSavedMs
+        if (lastSavedMs == 0L || elapsed >= SAVE_DEBOUNCE_MS) {
+            pendingSaveJob?.cancel()
+            pendingSaveJob = null
             lastSavedMs = now
-            brain.save(context.applicationContext)
+            brain.save(appContext)
+        } else if (pendingSaveJob?.isActive != true) {
+            val delayMs = (SAVE_DEBOUNCE_MS - elapsed).coerceIn(500L, SAVE_DEBOUNCE_MS)
+            pendingSaveJob = scope.launch {
+                delay(delayMs)
+                if (brain.isDirty) {
+                    lastSavedMs = SystemClock.uptimeMillis()
+                    brain.save(appContext)
+                }
+            }
         }
     }
 
     fun flushNow(context: Context) {
+        pendingSaveJob?.cancel()
+        pendingSaveJob = null
         if (!isInitialized && !brain.isDirty) return
         if (brain.isDirty) {
             brain.save(context.applicationContext)

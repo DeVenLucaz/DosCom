@@ -10,10 +10,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -29,19 +26,18 @@ import com.devenlucaz.doscom.utils.ScreenshotHelper
 /**
  * Manages overlay window lifecycle concerns extracted from CompanionOverlayService:
  * foreground notification (Android 14+ FGS type guard), FX layer, holographic wall ladder,
- * and Interactive / Semi-Ghost / Full Ghost window flags.
+ * and tight Interactive touch proxy / Semi-Ghost / Full Ghost pass-through states.
  */
 class OverlayLifecycle(
-    private val service: Service,
-    private val handler: Handler = Handler(Looper.getMainLooper())
+    private val service: Service
 ) {
     private var ladderView: LadderOverlayView? = null
-    private var semiGhostView: View? = null
-    private var semiGhostLayoutParams: WindowManager.LayoutParams? = null
+    private var touchProxyView: View? = null
+    private var touchProxyParams: WindowManager.LayoutParams? = null
     var fxOverlayView: ScreenFxOverlayView? = null
         private set
 
-    fun updateForegroundNotification(currentGhostMode: Int) {
+    fun updateForegroundNotification(userGhostMode: Int, effectiveGhostMode: Int = userGhostMode) {
         val channelId = "doscom_overlay"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -63,9 +59,20 @@ class OverlayLifecycle(
             CompanionMode.AWARE -> "AWARE"
         }
 
+        val contentText = when {
+            userGhostMode == GhostModePolicy.MODE_FULL_GHOST ->
+                "Full Ghost (30% silent pass-through)"
+            userGhostMode == GhostModePolicy.MODE_SEMI_GHOST && effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE ->
+                "Semi-Ghost · Interactive on this screen"
+            userGhostMode == GhostModePolicy.MODE_SEMI_GHOST ->
+                "Semi-Ghost (65% auto tap-through)"
+            else ->
+                "Interactive · Your cosmic companion is active"
+        }
+
         val builder = NotificationCompat.Builder(service, channelId)
             .setContentTitle("DosCom is running ($modeStr)")
-            .setContentText("Your cosmic companion is active")
+            .setContentText(contentText)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -79,16 +86,30 @@ class OverlayLifecycle(
         )
         builder.addAction(0, "Settings", settingsPendingIntent)
 
-        if (currentGhostMode == 2) {
-            val disableGhostIntent = Intent(service, CompanionOverlayService::class.java).apply {
-                action = "ACTION_DISABLE_GHOST_MODE"
+        val toggleLabel: String
+        val toggleAction: String
+        when {
+            effectiveGhostMode == GhostModePolicy.MODE_SEMI_GHOST -> {
+                toggleLabel = "Wake 25s"
+                toggleAction = CompanionOverlayService.ACTION_PEEK_INTERACTIVE
             }
-            val disableGhostPendingIntent = PendingIntent.getService(
-                service, 1, disableGhostIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder.addAction(NotificationCompat.Action.Builder(0, "Disable Ghost Mode", disableGhostPendingIntent).build())
+            userGhostMode != GhostModePolicy.MODE_INTERACTIVE -> {
+                toggleLabel = "Disable Ghost"
+                toggleAction = CompanionOverlayService.ACTION_DISABLE_GHOST_MODE
+            }
+            else -> {
+                toggleLabel = "Ghost Mode"
+                toggleAction = CompanionOverlayService.ACTION_TOGGLE_GHOST_MODE
+            }
         }
+        val ghostToggleIntent = Intent(service, CompanionOverlayService::class.java).apply {
+            action = toggleAction
+        }
+        val ghostTogglePendingIntent = PendingIntent.getService(
+            service, 1, ghostToggleIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        builder.addAction(0, toggleLabel, ghostTogglePendingIntent)
 
         val stopIntent = Intent(service, CompanionOverlayService::class.java).apply {
             action = "ACTION_STOP"
@@ -184,7 +205,6 @@ class OverlayLifecycle(
             windowManager.addView(view, params)
             view.animate().alpha(1f).setDuration(140L).start()
             ladderView = view
-            view.animate().alpha(1f).setDuration(180L).start()
         } catch (_: Exception) {
         }
     }
@@ -201,111 +221,106 @@ class OverlayLifecycle(
         }
     }
 
-    fun syncSemiGhostPosition(
+    fun syncTouchProxy(
         windowManager: WindowManager,
         overlayX: Int,
         overlayY: Int,
         overlayWidth: Int,
-        overlayHeight: Int
+        overlayHeight: Int,
+        scale: Float
     ) {
-        val sgView = semiGhostView ?: return
-        val sgParams = semiGhostLayoutParams ?: return
-        val sizePx = (60 * service.resources.displayMetrics.density).toInt()
-        val centerX = overlayX + overlayWidth / 2
-        val centerY = overlayY + overlayHeight / 2
-        sgParams.x = centerX - sizePx / 2
-        sgParams.y = centerY - sizePx / 2
-        try { windowManager.updateViewLayout(sgView, sgParams) } catch (_: Exception) {}
+        val proxy = touchProxyView ?: return
+        val params = touchProxyParams ?: return
+        val density = service.resources.displayMetrics.density
+        val fallbackSize = (160 * density).toInt()
+        val w = if (overlayWidth > 0) overlayWidth else fallbackSize
+        val h = if (overlayHeight > 0) overlayHeight else fallbackSize
+        val (boxW, boxH) = GhostModePolicy.computeInteractiveHitboxPx(w, h, scale, density)
+        params.width = boxW
+        params.height = boxH
+        params.x = overlayX + (w - boxW) / 2
+        params.y = overlayY + (h - boxH) / 2
+        try { windowManager.updateViewLayout(proxy, params) } catch (_: Exception) {}
     }
 
-    fun applyGhostMode(
-        mode: Int,
+    fun applyGhostEvaluation(
+        eval: GhostModePolicy.Evaluation,
+        isQuietApp: Boolean,
         windowManager: WindowManager,
         overlayView: View,
         layoutParams: WindowManager.LayoutParams,
-        getCurrentGhostMode: () -> Int,
-        onPeekInteractive: () -> Unit,
+        touchListener: View.OnTouchListener,
+        scale: Float,
         onUpdateLayout: () -> Unit
     ) {
-        semiGhostView?.let {
-            try { windowManager.removeView(it) } catch (_: Exception) {}
-            semiGhostView = null
-        }
-
-        when (mode) {
-            0 -> {
-                layoutParams.flags = layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                overlayView.alpha = 1.0f
-            }
-            1 -> {
-                layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                overlayView.alpha = 0.6f
-                setupSemiGhostView(windowManager, overlayView, layoutParams, getCurrentGhostMode, onPeekInteractive, onUpdateLayout)
-            }
-            2 -> {
-                layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                overlayView.alpha = 0.3f
-            }
-        }
+        // Keep the 160dp visual canvas permanently non-touchable so invisible air never swallows clicks
+        layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        overlayView.alpha = eval.targetAlpha(isQuietApp)
         onUpdateLayout()
+
+        if (eval.isTouchPassThrough) {
+            removeTouchProxy(windowManager)
+        } else {
+            ensureTouchProxy(windowManager, overlayView, layoutParams, touchListener, scale)
+        }
     }
 
-    private fun setupSemiGhostView(
+    private fun ensureTouchProxy(
         windowManager: WindowManager,
         overlayView: View,
         layoutParams: WindowManager.LayoutParams,
-        getCurrentGhostMode: () -> Int,
-        onPeekInteractive: () -> Unit,
-        onUpdateLayout: () -> Unit
+        touchListener: View.OnTouchListener,
+        scale: Float
     ) {
-        val sizePx = (60 * service.resources.displayMetrics.density).toInt()
-        val sg = View(service).apply { setBackgroundColor(Color.TRANSPARENT) }
-        val centerX = layoutParams.x + overlayView.width / 2
-        val centerY = layoutParams.y + overlayView.height / 2
+        val density = service.resources.displayMetrics.density
+        val fallbackSize = (160 * density).toInt()
+        val w = if (overlayView.width > 0) overlayView.width else fallbackSize
+        val h = if (overlayView.height > 0) overlayView.height else fallbackSize
+        val (boxW, boxH) = GhostModePolicy.computeInteractiveHitboxPx(w, h, scale, density)
 
+        val existing = touchProxyView
+        val existingParams = touchProxyParams
+        if (existing != null && existingParams != null) {
+            existing.setOnTouchListener(touchListener)
+            existingParams.width = boxW
+            existingParams.height = boxH
+            existingParams.x = layoutParams.x + (w - boxW) / 2
+            existingParams.y = layoutParams.y + (h - boxH) / 2
+            try { windowManager.updateViewLayout(existing, existingParams) } catch (_: Exception) {}
+            return
+        }
+
+        val proxy = View(service).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnTouchListener(touchListener)
+        }
         val params = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
+            boxW,
+            boxH,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = centerX - sizePx / 2
-            y = centerY - sizePx / 2
-        }
-
-        var touchDownRunnable: Runnable? = null
-        sg.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    touchDownRunnable = Runnable {
-                        applyGhostMode(0, windowManager, overlayView, layoutParams, getCurrentGhostMode, onPeekInteractive, onUpdateLayout)
-                        onPeekInteractive()
-                        handler.postDelayed({
-                            if (getCurrentGhostMode() == 1) {
-                                applyGhostMode(1, windowManager, overlayView, layoutParams, getCurrentGhostMode, onPeekInteractive, onUpdateLayout)
-                            }
-                        }, 10_000L)
-                    }
-                    handler.postDelayed(touchDownRunnable!!, 1000L)
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_MOVE -> {
-                    touchDownRunnable?.let { handler.removeCallbacks(it) }
-                    true
-                }
-                else -> false
-            }
+            x = layoutParams.x + (w - boxW) / 2
+            y = layoutParams.y + (h - boxH) / 2
         }
 
         try {
-            windowManager.addView(sg, params)
-            semiGhostView = sg
-            semiGhostLayoutParams = params
+            windowManager.addView(proxy, params)
+            touchProxyView = proxy
+            touchProxyParams = params
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    private fun removeTouchProxy(windowManager: WindowManager) {
+        val proxy = touchProxyView ?: return
+        touchProxyView = null
+        touchProxyParams = null
+        proxy.setOnTouchListener(null)
+        try { windowManager.removeView(proxy) } catch (_: Exception) {}
     }
 
     fun releaseAll(windowManager: WindowManager) {
@@ -314,10 +329,6 @@ class OverlayLifecycle(
             try { windowManager.removeView(it) } catch (_: Exception) {}
             fxOverlayView = null
         }
-        semiGhostView?.let {
-            try { windowManager.removeView(it) } catch (_: Exception) {}
-            semiGhostView = null
-        }
-        semiGhostLayoutParams = null
+        removeTouchProxy(windowManager)
     }
 }

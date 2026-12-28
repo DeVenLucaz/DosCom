@@ -28,6 +28,7 @@ object AppPreferenceMemory {
         var negativeScore: Float = 0f,
         var quietStrikes: Int = 0,
         var explicitQuiet: Boolean = false,
+        var ghostPrefCount: Int = 0,
         val toyScores: FloatArray = FloatArray(6)
     )
 
@@ -66,6 +67,7 @@ object AppPreferenceMemory {
                             negativeScore = obj.optDouble("neg", 0.0).toFloat(),
                             quietStrikes = obj.optInt("quiet", 0),
                             explicitQuiet = obj.optBoolean("explicit", false),
+                            ghostPrefCount = obj.optInt("ghostPref", 0),
                             toyScores = toys
                         )
                     }
@@ -120,6 +122,30 @@ object AppPreferenceMemory {
         save(context)
     }
 
+    /**
+     * Records non-punitive preference when the user activates Ghost / Semi-Ghost inside an app
+     * without lowering trust or raising quiet hostility strikes.
+     */
+    fun recordGhostPreference(context: Context, category: AppCategory) {
+        synchronized(this) {
+            val st = entry(category)
+            st.ghostPrefCount = (st.ghostPrefCount + 1).coerceAtMost(50)
+        }
+        save(context)
+    }
+
+    fun getGhostPreferredCategories(): List<String> = synchronized(this) {
+        statsByCategory.entries
+            .filter { (_, st) -> st.ghostPrefCount > 0 }
+            .sortedByDescending { it.value.ghostPrefCount }
+            .map { it.key.lowercase().replaceFirstChar { c -> c.uppercase() } }
+    }
+
+    fun getGhostSummary(): String {
+        val prefs = getGhostPreferredCategories()
+        return if (prefs.isEmpty()) "None noted" else prefs.joinToString(", ")
+    }
+
     fun shouldBeQuiet(category: AppCategory): Boolean = synchronized(this) {
         val st = statsByCategory[category.name] ?: return false
         st.explicitQuiet || (st.quietStrikes >= 2 && st.negativeScore > st.positiveScore * 0.8f)
@@ -171,6 +197,7 @@ object AppPreferenceMemory {
                 obj.put("neg", st.negativeScore.toDouble())
                 obj.put("quiet", st.quietStrikes)
                 obj.put("explicit", st.explicitQuiet)
+                obj.put("ghostPref", st.ghostPrefCount)
                 val arr = JSONArray()
                 for (v in st.toyScores) arr.put(v.toDouble())
                 obj.put("toys", arr)

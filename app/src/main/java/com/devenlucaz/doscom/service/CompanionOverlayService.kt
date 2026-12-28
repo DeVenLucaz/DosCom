@@ -58,6 +58,7 @@ import com.devenlucaz.doscom.systems.ToddlerGrowthStage
 import com.devenlucaz.doscom.systems.ToyBoxSystem
 import com.devenlucaz.doscom.ui.PeekABooOverlayView
 import com.devenlucaz.doscom.utils.HapticFeedbackHelper
+import com.devenlucaz.doscom.utils.PermissionHelper
 import com.devenlucaz.doscom.utils.ScreenMetrics
 import com.devenlucaz.doscom.utils.ScreenshotHelper
 import java.time.LocalDate
@@ -92,6 +93,13 @@ import kotlin.math.roundToInt
 @AndroidEntryPoint
 class CompanionOverlayService : Service() {
 
+    companion object {
+        const val ACTION_DISABLE_GHOST_MODE = "ACTION_DISABLE_GHOST_MODE"
+        const val ACTION_TOGGLE_GHOST_MODE = "ACTION_TOGGLE_GHOST_MODE"
+        const val ACTION_PEEK_INTERACTIVE = "ACTION_PEEK_INTERACTIVE"
+        const val ACTION_REFRESH_GHOST_STATE = "ACTION_REFRESH_GHOST_STATE"
+    }
+
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private lateinit var windowManager: WindowManager
@@ -123,6 +131,10 @@ class CompanionOverlayService : Service() {
     private var activeSpeechBubble: com.devenlucaz.doscom.ui.SpeechBubble? = null
 
     @Volatile private var currentGhostMode: Int = 0
+    @Volatile private var effectiveGhostMode: Int = 0
+    @Volatile private var semiGhostWakeUntilMs: Long = 0L
+    @Volatile private var isImeOpenNow: Boolean = false
+    private var semiGhostWakeTimeoutRunnable: Runnable? = null
     @Volatile private var userAnimSpeedMultiplier: Float = 1.0f
     @Volatile private var userSleepTimerMs: Long = 5 * 60 * 1000L
     @Volatile private var hasAppliedInitialSleepTimer: Boolean = false
@@ -137,7 +149,7 @@ class CompanionOverlayService : Service() {
     private var appReactionResetRunnable: Runnable? = null
     private val caretakerRunnable = object : Runnable {
         override fun run() {
-            if (caretakerEnabled && ::idleEngine.isInitialized && ::layoutParams.isInitialized && !idleEngine.isSleeping) {
+            if (caretakerEnabled && !isMutedByFullGhost() && ::idleEngine.isInitialized && ::layoutParams.isInitialized && !idleEngine.isSleeping) {
                 val mode = ModeManager.getMode(this@CompanionOverlayService)
                 if (mode != CompanionMode.ALIVE) {
                     val appLabel = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "your phone"
@@ -218,6 +230,14 @@ class CompanionOverlayService : Service() {
 
     private fun checkKeyboardPerchAdjustment() {
         if (!::overlayView.isInitialized || !::layoutParams.isInitialized || !::idleEngine.isInitialized) return
+        val screenHeight = ScreenMetrics.getScreenHeight(this)
+        val imeNow = (DosComAccessibilityService.instance?.getImeOverlapPx(screenHeight) ?: 0) > 0
+        if (imeNow != isImeOpenNow) {
+            isImeOpenNow = imeNow
+            if (currentGhostMode == GhostModePolicy.MODE_SEMI_GHOST) {
+                evaluateAndApplyGhostState()
+            }
+        }
         if (idleEngine.isSleeping || isPhysicsActive || isPerchingOnLedge || isClingingToWallOrCeiling) return
         if (touchCoordinator?.isDragging == true) return
         val bounds = getWanderBounds()
@@ -274,11 +294,14 @@ class CompanionOverlayService : Service() {
         )
     }
 
+    private fun isMutedByFullGhost(): Boolean =
+        effectiveGhostMode == GhostModePolicy.MODE_FULL_GHOST
+
     private fun isQuietNow(): Boolean =
         isSilentMode || AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory)
 
     private fun syncAudioQuietFlag() {
-        val q = isQuietNow()
+        val q = isQuietNow() || isMutedByFullGhost()
         SoundChirpEngine.isSilentContext = q
         HapticFeedbackHelper.isSilentContext = q
     }
@@ -316,7 +339,9 @@ class CompanionOverlayService : Service() {
             idleEngine.isModel3DMode = is3D
         }
         if (::appContextWatcher.isInitialized) {
-            appContextWatcher.setPaused(mode == CompanionMode.ALIVE)
+            val watchForSemiGhost = currentGhostMode == GhostModePolicy.MODE_SEMI_GHOST &&
+                PermissionHelper.hasUsageAccess(this)
+            appContextWatcher.setPaused(mode == CompanionMode.ALIVE && !watchForSemiGhost)
         }
     }
 
@@ -398,18 +423,58 @@ class CompanionOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            "ACTION_DISABLE_GHOST_MODE" -> {
-                currentGhostMode = 0
-                serviceScope.launch { settingsRepo.setGhostMode(0) }
-                updateGhostMode(0)
-                updateForegroundNotification()
+            ACTION_DISABLE_GHOST_MODE -> {
+                semiGhostWakeUntilMs = 0L
+                semiGhostWakeTimeoutRunnable?.let { handler.removeCallbacks(it) }
+                currentGhostMode = GhostModePolicy.MODE_INTERACTIVE
+                serviceScope.launch { settingsRepo.setGhostMode(GhostModePolicy.MODE_INTERACTIVE) }
+                evaluateAndApplyGhostState()
             }
-            "ACTION_TOGGLE_GHOST_MODE" -> {
-                val newMode = if (currentGhostMode == 2) 0 else 2
+            ACTION_TOGGLE_GHOST_MODE -> {
+                val newMode = if (currentGhostMode == GhostModePolicy.MODE_INTERACTIVE) {
+                    AppPreferenceMemory.recordGhostPreference(this, BrainInput.lastAppCategory)
+                    GhostModePolicy.MODE_SEMI_GHOST
+                } else {
+                    GhostModePolicy.MODE_INTERACTIVE
+                }
+                semiGhostWakeUntilMs = 0L
+                semiGhostWakeTimeoutRunnable?.let { handler.removeCallbacks(it) }
                 currentGhostMode = newMode
                 serviceScope.launch { settingsRepo.setGhostMode(newMode) }
-                updateGhostMode(newMode)
-                updateForegroundNotification()
+                evaluateAndApplyGhostState()
+            }
+            ACTION_PEEK_INTERACTIVE -> {
+                val nowMs = System.currentTimeMillis()
+                semiGhostWakeUntilMs = nowMs + GhostModePolicy.SEMI_GHOST_WAKE_DURATION_MS
+                if (::idleEngine.isInitialized) {
+                    idleEngine.interact()
+                    idleEngine.targetState.animationName = "Waving"
+                    idleEngine.targetState.animationPlayOnce = true
+                    scheduleResetToIdle(2000L, scheduleNextWander = true)
+                }
+                evaluateAndApplyGhostState()
+                semiGhostWakeTimeoutRunnable?.let { handler.removeCallbacks(it) }
+                val revert = Runnable {
+                    semiGhostWakeUntilMs = 0L
+                    evaluateAndApplyGhostState()
+                }
+                semiGhostWakeTimeoutRunnable = revert
+                handler.postDelayed(revert, GhostModePolicy.SEMI_GHOST_WAKE_DURATION_MS)
+            }
+            ACTION_REFRESH_GHOST_STATE -> {
+                serviceScope.launch {
+                    val mode = settingsRepo.ghostMode.first().coerceIn(0, 2)
+                    withContext(Dispatchers.Main) {
+                        if (currentGhostMode != mode) {
+                            if (currentGhostMode == GhostModePolicy.MODE_INTERACTIVE && mode != GhostModePolicy.MODE_INTERACTIVE) {
+                                AppPreferenceMemory.recordGhostPreference(this@CompanionOverlayService, BrainInput.lastAppCategory)
+                            }
+                            semiGhostWakeUntilMs = 0L
+                            currentGhostMode = mode
+                        }
+                        evaluateAndApplyGhostState()
+                    }
+                }
             }
             "ACTION_REFRESH_NOTIFICATION" -> {
                 updateForegroundNotification()
@@ -478,17 +543,23 @@ class CompanionOverlayService : Service() {
                             idleEngine.targetState.scale = scaleFloat
                             idleEngine.targetState.scaleX = 1f
                             clampOverlayToBounds()
+                            updateRobotLayout()
                         }
                     }
                 }
             }
             serviceScope.launch {
                 settingsRepo.ghostMode.collect { mode ->
-                    if (currentGhostMode != mode) {
-                        currentGhostMode = mode
+                    val clamped = mode.coerceIn(GhostModePolicy.MODE_INTERACTIVE, GhostModePolicy.MODE_FULL_GHOST)
+                    if (currentGhostMode != clamped) {
+                        val enteringGhost = (currentGhostMode == GhostModePolicy.MODE_INTERACTIVE && clamped != GhostModePolicy.MODE_INTERACTIVE)
+                        currentGhostMode = clamped
+                        semiGhostWakeUntilMs = 0L
                         withContext(Dispatchers.Main) {
-                            updateGhostMode(mode)
-                            updateForegroundNotification()
+                            if (enteringGhost) {
+                                AppPreferenceMemory.recordGhostPreference(this@CompanionOverlayService, BrainInput.lastAppCategory)
+                            }
+                            evaluateAndApplyGhostState()
                         }
                     }
                 }
@@ -765,7 +836,10 @@ class CompanionOverlayService : Service() {
             paddedSizePx,
             paddedSizePx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -917,7 +991,7 @@ class CompanionOverlayService : Service() {
             scheduleResetToIdle(1800)
         }
 
-        // TouchCoordinator handles gestures, pinch-to-scale, headpats & throw velocity
+        // TouchCoordinator attaches to the compact body-fitted touch proxy managed by OverlayLifecycle
         touchCoordinator = TouchCoordinator(
             context = this,
             layoutParams = layoutParams,
@@ -925,11 +999,14 @@ class CompanionOverlayService : Service() {
             setScale = { newScale ->
                 idleEngine.targetState.scale = newScale
                 idleEngine.targetState.scaleX = 1f
+                updateRobotLayout()
             },
             persistScale = { scale ->
                 val scaleInt = scaleToMascotProgress(scale)
                 serviceScope.launch { settingsRepo.setMascotScale(scaleInt) }
             },
+            getOverlayWidthPx = { if (::overlayView.isInitialized && overlayView.width > 0) overlayView.width else paddedSizePx },
+            getOverlayHeightPx = { if (::overlayView.isInitialized && overlayView.height > 0) overlayView.height else paddedSizePx },
             getHorizontalEdgeOffsetPx = { viewW -> getHorizontalEdgeOffsetPx(viewW) },
             getBottomVisualPadPx = { viewH -> getBottomVisualPadPx(viewH) },
             onUpdateLayout = { updateRobotLayout() },
@@ -943,7 +1020,13 @@ class CompanionOverlayService : Service() {
                 MimeEngine.cancel()
                 BrainInput.recordInteraction()
                 if (idleEngine.isSleeping) idleEngine.wakeUp() else idleEngine.interact()
-                RoutineEngine.interruptCurrentActivity(this@CompanionOverlayService, wanderEngine, idleEngine, scheduleNext = false)
+                RoutineEngine.interruptCurrentActivity(
+                    this@CompanionOverlayService,
+                    wanderEngine,
+                    idleEngine,
+                    scheduleNext = false,
+                    penalizeIfPending = false
+                )
                 idleEngine.targetState.animationName = "Jump_Idle"
                 idleEngine.targetState.animationPlayOnce = false
             },
@@ -955,10 +1038,10 @@ class CompanionOverlayService : Service() {
             onLongPress = { showLongPressReactionBox() },
             handler = handler
         )
-        overlayView.setOnTouchListener(touchCoordinator)
 
         windowManager.addView(overlayView, layoutParams)
         setupFxOverlay()
+        evaluateAndApplyGhostState()
         startIdleBehaviors()
 
         phoneEventReceiver = com.devenlucaz.doscom.events.PhoneEventReceiver(
@@ -978,7 +1061,7 @@ class CompanionOverlayService : Service() {
                 if (signal == "charging") {
                     BrainAutonomy.recordGrooming(this@CompanionOverlayService, GroomingEvent.CHARGING_BOOST)
                 }
-                if (ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE && !isQuietNow()) {
+                if (!isMutedByFullGhost() && ModeManager.getMode(this@CompanionOverlayService) != CompanionMode.ALIVE && !isQuietNow()) {
                     val stage = currentGrowthStage()
                     when (signal) {
                         "charging" -> {
@@ -1039,7 +1122,14 @@ class CompanionOverlayService : Service() {
                 scheduleResetToIdle(1800, scheduleNextWander = true)
             },
             onReactedNegative = {
-                RoutineEngine.interruptCurrentActivity(this@CompanionOverlayService, wanderEngine, idleEngine, scheduleNext = false)
+                RoutineEngine.interruptCurrentActivity(
+                    this@CompanionOverlayService,
+                    wanderEngine,
+                    idleEngine,
+                    scheduleNext = false,
+                    penalizeIfPending = true
+                )
+                RoutineEngine.reinforceLastInteraction(this@CompanionOverlayService, -0.45f)
                 idleEngine.targetState.bodyRotationY = 0f
                 idleEngine.targetState.antennaGlow = 0.55f
                 idleEngine.targetState.animationName = "Hit_A"
@@ -1051,11 +1141,13 @@ class CompanionOverlayService : Service() {
     }
 
     private fun updateForegroundNotification() {
-        overlayLifecycle.updateForegroundNotification(currentGhostMode)
+        overlayLifecycle.updateForegroundNotification(currentGhostMode, effectiveGhostMode)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        RoutineEngine.isBrainFrozenForGhost = false
+        semiGhostWakeTimeoutRunnable = null
         handler.removeCallbacksAndMessages(null)
         MimeEngine.cancel()
         RoutineEngine.stopAll()
@@ -1239,7 +1331,7 @@ class CompanionOverlayService : Service() {
     }
 
     private fun maybeTriggerPlayfulEasterEgg() {
-        if (idleEngine.isSleeping || isQuietNow() || isPhysicsActive || peekOverlayView != null || twinView != null) return
+        if (idleEngine.isSleeping || isQuietNow() || effectiveGhostMode != GhostModePolicy.MODE_INTERACTIVE || isPhysicsActive || peekOverlayView != null || twinView != null) return
         val isPlayfulMood = MoodEngine.currentMood == com.devenlucaz.doscom.personality.UserMood.HYPED ||
             MoodEngine.currentMood == com.devenlucaz.doscom.personality.UserMood.SILLY
         val choice = BrainAutonomy.evaluatePlayfulEvent(
@@ -1630,15 +1722,16 @@ class CompanionOverlayService : Service() {
         val bounds = getWanderBounds()
         val now = System.currentTimeMillis()
         val wasQuickDismiss = (now - RoutineEngine.lastActivityStartedMs) < 15_000L || (now - lastAppReactionMs) < 15_000L
-        if (wasQuickDismiss) {
+        val isFlingDismiss = GhostModePolicy.isFlingDismissDrag(releaseVx, releaseVy, density)
+        // Gentle slow drags merely reposition DosCom; only fast angry flings penalize trust & learn quiet strikes
+        if (wasQuickDismiss && isFlingDismiss && effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE) {
             val cat = BrainInput.lastAppCategory
             val wasQuietAlready = AppPreferenceMemory.shouldBeQuiet(cat)
             BrainAutonomy.recordGrooming(this, GroomingEvent.SHOO_DISMISS)
             AppPreferenceMemory.recordShooDismiss(this, cat)
+            RoutineEngine.reinforceLastInteraction(this, -0.45f)
             if (!wasQuietAlready && AppPreferenceMemory.shouldBeQuiet(cat)) {
-                if (currentGhostMode == 0 && ::overlayView.isInitialized) {
-                    overlayView.alpha = 0.72f
-                }
+                overlayView.alpha = 0.72f
                 if (ModeManager.getMode(this) != CompanionMode.ALIVE) {
                     val label = if (::appContextWatcher.isInitialized) appContextWatcher.lastAppLabel else "this app"
                     showSpeechBubble("Okay, I'll stay quiet in $label 🤫", layoutParams.x, layoutParams.y)
@@ -1663,27 +1756,55 @@ class CompanionOverlayService : Service() {
     private fun updateRobotLayout() {
         try {
             windowManager.updateViewLayout(overlayView, layoutParams)
-            overlayLifecycle.syncSemiGhostPosition(
-                windowManager, layoutParams.x, layoutParams.y, overlayView.width, overlayView.height
+            overlayLifecycle.syncTouchProxy(
+                windowManager,
+                layoutParams.x,
+                layoutParams.y,
+                overlayView.width,
+                overlayView.height,
+                getCurrentScale()
             )
         } catch (_: Exception) {}
     }
 
-    private fun updateGhostMode(mode: Int) {
-        if (!::windowManager.isInitialized || !::overlayView.isInitialized || !::layoutParams.isInitialized) return
-        overlayLifecycle.applyGhostMode(
-            mode = mode,
-            windowManager = windowManager,
-            overlayView = overlayView,
-            layoutParams = layoutParams,
-            getCurrentGhostMode = { currentGhostMode },
-            onPeekInteractive = {
-                idleEngine.targetState.animationName = "Waving"
-                idleEngine.targetState.animationPlayOnce = true
-                scheduleResetToIdle(2000)
-            },
-            onUpdateLayout = { updateRobotLayout() }
+    private fun resolveForegroundPackage(): String {
+        val watcherPkg = if (::appContextWatcher.isInitialized) appContextWatcher.lastPackage else ""
+        if (watcherPkg.isNotBlank()) return watcherPkg
+        return DosComAccessibilityService.instance?.getActivePackageName().orEmpty()
+    }
+
+    private fun evaluateAndApplyGhostState() {
+        val mode = ModeManager.getMode(this)
+        if (::appContextWatcher.isInitialized) {
+            val watchForSemiGhost = currentGhostMode == GhostModePolicy.MODE_SEMI_GHOST &&
+                PermissionHelper.hasUsageAccess(this)
+            appContextWatcher.setPaused(mode == CompanionMode.ALIVE && !watchForSemiGhost)
+        }
+        val eval = GhostModePolicy.evaluate(
+            userGhostMode = currentGhostMode,
+            foregroundPkg = resolveForegroundPackage(),
+            isImeOpen = isImeOpenNow,
+            nowMs = System.currentTimeMillis(),
+            semiWakeUntilMs = semiGhostWakeUntilMs,
+            hasForegroundObserver = PermissionHelper.hasUsageAccess(this) || PermissionHelper.isAccessibilityGranted()
         )
+        effectiveGhostMode = eval.effectiveGhostMode
+        RoutineEngine.isBrainFrozenForGhost = eval.freezeBrainLearning
+        syncAudioQuietFlag()
+        if (::windowManager.isInitialized && ::overlayView.isInitialized && ::layoutParams.isInitialized) {
+            val listener = touchCoordinator ?: return
+            overlayLifecycle.applyGhostEvaluation(
+                eval = eval,
+                isQuietApp = AppPreferenceMemory.shouldBeQuiet(BrainInput.lastAppCategory),
+                windowManager = windowManager,
+                overlayView = overlayView,
+                layoutParams = layoutParams,
+                touchListener = listener,
+                scale = getCurrentScale(),
+                onUpdateLayout = { updateRobotLayout() }
+            )
+        }
+        updateForegroundNotification()
     }
 
     private fun startIdleBehaviors() {
@@ -1978,7 +2099,7 @@ class CompanionOverlayService : Service() {
             }
             "creature_quiet_on" -> {
                 AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, true)
-                if (currentGhostMode == 0 && ::overlayView.isInitialized) overlayView.alpha = 0.72f
+                if (effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE && ::overlayView.isInitialized) overlayView.alpha = 0.72f
                 showSpeechBubble(
                     VernuxResponseFormatter.formatReply("Quiet in $appLabel ✓", "Got it! Staying quiet in $appLabel!", style, "🤫"),
                     layoutParams.x, layoutParams.y
@@ -1986,7 +2107,7 @@ class CompanionOverlayService : Service() {
             }
             "creature_quiet_off" -> {
                 AppPreferenceMemory.setExplicitQuiet(this, BrainInput.lastAppCategory, false)
-                if (currentGhostMode == 0 && ::overlayView.isInitialized) overlayView.alpha = 1.0f
+                if (effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE && ::overlayView.isInitialized) overlayView.alpha = 1.0f
                 showSpeechBubble(
                     VernuxResponseFormatter.formatReply("Active in $appLabel ✓", "Yay! Back to playful mode in $appLabel!", style, "✨"),
                     layoutParams.x, layoutParams.y
@@ -2161,7 +2282,7 @@ class CompanionOverlayService : Service() {
                 ModeManager.setMode(this, CompanionMode.AWARE)
                 applyCompanionModeVisuals(CompanionMode.AWARE)
                 updateForegroundNotification()
-                if (currentGhostMode == 0 && ::overlayView.isInitialized) overlayView.alpha = 1.0f
+                if (effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE && ::overlayView.isInitialized) overlayView.alpha = 1.0f
                 val (pct, charging) = BrainInput.getBatteryInfo(this)
                 val battWord = if (charging) "charging" else "battery"
                 showSpeechBubble(
@@ -2353,7 +2474,7 @@ class CompanionOverlayService : Service() {
                 idleEngine.targetState.animationName = "Waving"
                 idleEngine.targetState.animationPlayOnce = true
                 val now = System.currentTimeMillis()
-                if (ModeManager.getMode(this) != CompanionMode.ALIVE && !isQuietNow() && now - lastChirpAppNotifMs > 18_000L) {
+                if (!isMutedByFullGhost() && ModeManager.getMode(this) != CompanionMode.ALIVE && !isQuietNow() && now - lastChirpAppNotifMs > 18_000L) {
                     lastChirpAppNotifMs = now
                     syncAudioQuietFlag()
                     SoundChirpEngine.play(this, SoundChirpEngine.Chirp.CURIOUS)
@@ -2385,6 +2506,9 @@ class CompanionOverlayService : Service() {
         if (idleEngine.isSleeping) return
         val category = runCatching { AppCategory.valueOf(categoryName) }.getOrDefault(AppCategory.OTHER)
         BrainInput.recordAppSwitch(category)
+        if (currentGhostMode == GhostModePolicy.MODE_SEMI_GHOST) {
+            evaluateAndApplyGhostState()
+        }
 
         if (isPerchingOnLedge) {
             isPerchingOnLedge = false
@@ -2394,13 +2518,19 @@ class CompanionOverlayService : Service() {
         val mode = ModeManager.getMode(this)
         if (mode == CompanionMode.ALIVE) return
 
-        RoutineEngine.interruptCurrentActivity(this, wanderEngine, idleEngine, scheduleNext = false)
+        RoutineEngine.interruptCurrentActivity(
+            this,
+            wanderEngine,
+            idleEngine,
+            scheduleNext = false,
+            penalizeIfPending = false
+        )
         appReactionResetRunnable?.let { handler.removeCallbacks(it) }
         lastAppReactionMs = System.currentTimeMillis()
 
         // Learned Quiet Mode: stay subtle, semi-translucent & out of the way in shooed apps
         if (AppPreferenceMemory.shouldBeQuiet(category)) {
-            if (currentGhostMode == 0 && ::overlayView.isInitialized) {
+            if (effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE && ::overlayView.isInitialized) {
                 overlayView.alpha = 0.72f
             }
             idleEngine.targetState.activeProp = PropType.NONE
@@ -2409,7 +2539,7 @@ class CompanionOverlayService : Service() {
             idleEngine.targetState.animationName = "Sit_Floor_Idle"
             idleEngine.targetState.animationPlayOnce = false
             return
-        } else if (currentGhostMode == 0 && ::overlayView.isInitialized && overlayView.alpha < 0.99f) {
+        } else if (effectiveGhostMode == GhostModePolicy.MODE_INTERACTIVE && ::overlayView.isInitialized && overlayView.alpha < 0.99f) {
             overlayView.alpha = 1.0f
         }
 
@@ -2470,7 +2600,7 @@ class CompanionOverlayService : Service() {
             }
         }
 
-        if (mode == CompanionMode.AWARE && bubbleText != null) {
+        if (!isMutedByFullGhost() && mode == CompanionMode.AWARE && bubbleText != null) {
             showSpeechBubble(bubbleText, layoutParams.x, layoutParams.y)
         }
 

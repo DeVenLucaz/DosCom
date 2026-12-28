@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.2.0-rc2] - 2026-12-28 *(Ghost & Telemetry Hardening)*
+### Fixed & Improved (Real-World Multi-Day Usage Audit)
+- **Smart Auto-Yield `Semi-Ghost`, Silent `Full Ghost` & Compact Interactive Hit-Box (`GhostModePolicy.kt`, `OverlayLifecycle.kt`, `TouchCoordinator.kt`, `CompanionOverlayService.kt`):**
+  - Replaced the `160dp × 160dp` touch-blocking square with a body-fitted touch proxy (~65% less blocked background air at default scale) while keeping props, 2D sprites, and 3D GLB unclipped on a non-touchable canvas.
+  - Upgraded **Semi-Ghost (`65%`)** to **Smart Auto-Yield** (true zero-block pass-through inside active apps, games & open IME keyboards, auto-restoring `Interactive` on calm Launchers or via **Wake `25s`** in the ongoing notification).
+  - Made **Full Ghost (`30%`)** truly locked and silent pass-through everywhere, muting autonomous speech/chirps until disabled via notification, Quick Tile, or Settings.
+  - Added Android Quick Settings tile (**`DosComTileService`**, `Interactive → Semi-Ghost → Full Ghost`) plus 1-tap notification controls across all modes.
+- **Ghost-Isolated SNN & Fixed Brain Telemetry Starvation (`RoutineEngine.kt`, `BrainManager.kt`, `BrainAutonomy.kt`, `AppPreferenceMemory.kt`):**
+  - Froze SNN rewards, idle penalties, and `quietStrikes` while in Ghost pass-through (`RoutineEngine.isBrainFrozenForGhost`), tracking per-app Ghost usage separately via non-punitive `AppPreferenceMemory.recordGhostPreference()`.
+  - Prevented app switches (`APP_CONTEXT_CHANGED`), shakes, friendly single taps, and gentle repositioning drags (`< 900 dp/s` fling threshold) from firing false `-0.45f` / `SHOO_DISMISS` penalties that tanked `trust` and locked `OTHER` apps into permanent Quiet Mode.
+  - Fixed `BrainManager.saveDebounced()` dropping dirty `learn()` updates inside the `30s` window (added scheduled coroutine flush) and added gentle `+0.015` `trust` comfort recovery during `SLEEP_RESTED`.
+  - Added unit tests in `GhostModePolicyTest.kt` and `BrainAutonomyTest.kt`.
+
 ## [5.2.0-rc1] - 2026-12-26 *(Final Test Version)*
 ### Security, Quality & Repository Hardening
 - **Zero Cloud Auto-Backup (`AndroidManifest.xml`):** Disabled Android OS automatic cloud backup (`android:allowBackup="false"`) so private `brain.json`, habits, and optional Custom AI keys never sync to Google Drive (all backups stay explicit user-triggered SAF exports via `DosComBackupManager`).

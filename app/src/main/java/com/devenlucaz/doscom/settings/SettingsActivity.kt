@@ -253,7 +253,11 @@ class SettingsActivity : AppCompatActivity() {
         sleepAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerSleepTimer.adapter = sleepAdapter
 
-        val ghostAdapter = ArrayAdapter(this, R.layout.spinner_item_cosmic, arrayOf("Interactive", "Semi-Ghost", "Full Ghost"))
+        val ghostAdapter = ArrayAdapter(
+            this,
+            R.layout.spinner_item_cosmic,
+            arrayOf("Interactive (Compact Hit-Box)", "Semi-Ghost (Smart Auto-Yield)", "Full Ghost (Silent Pass-Through)")
+        )
         ghostAdapter.setDropDownViewResource(R.layout.spinner_dropdown_cosmic)
         spinnerGhostMode.adapter = ghostAdapter
 
@@ -930,6 +934,7 @@ class SettingsActivity : AppCompatActivity() {
             appendLine("Meaning Pack: $packSummary")
             appendLine("Favorite Corner: ${HomeCornerSystem.getSummary()}")
             appendLine("Quiet Apps: ${AppPreferenceMemory.getSummary()}")
+            appendLine("Ghost Preferred Apps: ${AppPreferenceMemory.getGhostSummary()}")
             append("Vernux: ${VernuxStore.getStatusSummary()}")
         }
     }

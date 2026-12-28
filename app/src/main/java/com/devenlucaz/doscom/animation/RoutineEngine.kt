@@ -29,6 +29,7 @@ object RoutineEngine {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     @Volatile private var isActivityRunning = false
+    @Volatile var isBrainFrozenForGhost = false
     @Volatile private var pendingRewardInputs: FloatArray? = null
     @Volatile private var pendingRewardOutputs: IntArray? = null
     @Volatile private var pendingToyIdx: Int = -1
@@ -93,15 +94,16 @@ object RoutineEngine {
     }
 
     /**
-     * Called when the user taps/drags/reacts to the character.
-     * Aborts any running routine sequence, cancels pending wander, sends negative reward if
-     * interrupted within the reinforcement window, and returns true if an activity was active.
+     * Called when an active routine is interrupted (drag, app switch, explicit command, or negative reaction).
+     * App switches and gentle repositions cancel silently ([penalizeIfPending] = false);
+     * only explicit negative reactions/dismissals or fast flings penalize the brain when not frozen in Ghost Mode.
      */
     fun interruptCurrentActivity(
         context: Context,
         wanderEngine: WanderEngine,
         idleEngine: IdleAnimationEngine,
-        scheduleNext: Boolean = true
+        scheduleNext: Boolean = true,
+        penalizeIfPending: Boolean = false
     ): Boolean {
         val wasRunning = isActivityRunning
         isActivityRunning = false
@@ -118,7 +120,7 @@ object RoutineEngine {
         pendingRewardOutputs = null
         pendingToyIdx = -1
 
-        if (inputs != null && targets != null) {
+        if (penalizeIfPending && !isBrainFrozenForGhost && inputs != null && targets != null) {
             val appContext = context.applicationContext
             val activeCategory = BrainInput.lastAppCategory
             scope.launch {
@@ -165,7 +167,9 @@ object RoutineEngine {
         }
 
         val appContext = context.applicationContext
-        PersonalityGrowth.record(PersonalityEvent.IDLE_OBSERVED, appContext)
+        if (!isBrainFrozenForGhost) {
+            PersonalityGrowth.record(PersonalityEvent.IDLE_OBSERVED, appContext)
+        }
         scope.launch {
             BrainManager.init(appContext)
             val inputs = BrainInput.buildInputs(appContext)
@@ -315,24 +319,32 @@ object RoutineEngine {
         pendingRewardOutputs = targetOutputs.clone()
         pendingToyIdx = toyIdx
 
-        handler.postDelayed({
-            val rewardIn = pendingRewardInputs
-            val rewardOut = pendingRewardOutputs
-            val tIdx = pendingToyIdx
-            if (rewardIn != null && rewardOut != null) {
-                pendingRewardInputs = null
-                pendingRewardOutputs = null
-                pendingToyIdx = -1
-                if (!AppPreferenceMemory.shouldBeQuiet(category)) {
-                    scope.launch {
-                        // Gentle completion nudge (avoid locking random early habits via huge self-reward)
-                        BrainManager.brain.learn(rewardIn, rewardOut, reward = 0.08f)
-                        BrainManager.saveDebounced(appContext)
-                        AppPreferenceMemory.recordOutcome(appContext, category, tIdx, 0.10f)
+        if (!isBrainFrozenForGhost) {
+            handler.postDelayed({
+                val rewardIn = pendingRewardInputs
+                val rewardOut = pendingRewardOutputs
+                val tIdx = pendingToyIdx
+                if (rewardIn != null && rewardOut != null) {
+                    pendingRewardInputs = null
+                    pendingRewardOutputs = null
+                    pendingToyIdx = -1
+                    if (!isBrainFrozenForGhost) {
+                        val quietNow = AppPreferenceMemory.shouldBeQuiet(category)
+                        val isQuietFriendlyOut = rewardOut.any { it <= 5 || it == 21 }
+                        if (!quietNow || isQuietFriendlyOut) {
+                            scope.launch {
+                                val rewardAmt = if (quietNow) 0.04f else 0.08f
+                                BrainManager.brain.learn(rewardIn, rewardOut, reward = rewardAmt)
+                                BrainManager.saveDebounced(appContext)
+                                if (!quietNow) {
+                                    AppPreferenceMemory.recordOutcome(appContext, category, tIdx, 0.10f)
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }, 14_000L)
+            }, 14_000L)
+        }
     }
 
     private fun setAnim(engine: IdleAnimationEngine, name: String, once: Boolean) {

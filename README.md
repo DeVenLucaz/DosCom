@@ -1,4 +1,4 @@
-# DosCom · v5.2.0-rc1
+# DosCom · v5.2.0-rc2
 
 [![CI Build](https://github.com/DeVenLucaz/DosCom/actions/workflows/build.yml/badge.svg)](https://github.com/DeVenLucaz/DosCom/actions/workflows/build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/DeVenLucaz/DosCom?label=Release&color=00b4ff)](https://github.com/DeVenLucaz/DosCom/releases/latest)
@@ -68,11 +68,11 @@ Everything in AWAKE, rendered with either the custom-sculpted **Astro-ink-drop 3
 
 Antenna / eyes glow **emerald green**.
 
-### Touch & Ghost Modes (`Settings → Ghost Mode`)
-Separate from `ALIVE` / `AWAKE` / `AWARE`, control how DosCom handles screen touches over games or videos:
-- **Interactive (`100%` opacity):** Full touch, drag, headpats, throws, and chat (`0.72` opacity dim inside Quiet apps).
-- **Semi-Ghost (`60%` opacity):** Regular taps pass straight through (`FLAG_NOT_TOUCHABLE`); **press & hold DosCom's center for 1 second** to wake Interactive controls for `10s`, then auto-reverts.
-- **Full Ghost (`30%` opacity):** Zero touch interception anywhere on DosCom; tap **Disable Ghost Mode** in the ongoing notification shade (or Settings) to restore touch anytime.
+### Touch & Ghost Modes (`Settings → Ghost Mode` / Quick Settings Tile)
+Separate from `ALIVE` / `AWAKE` / `AWARE`, control how DosCom handles screen touches over games, typing, or videos:
+- **Interactive (`100%` opacity):** Compact body-fitted touch box (cuts ~65% empty corner air) for full taps, drag, headpats, throws, and chat (`0.72` calm dim inside Quiet apps). Gentle slow drags merely reposition DosCom without lowering `trust`.
+- **Semi-Ghost (`65%` Smart Auto-Yield):** Automatically lets touches pass cleanly through inside active apps, games, and keyboards with **zero blocking center dead-zone**, while returning to `Interactive` on calm launchers — plus **Wake 25s** in the notification shade & a **DosCom Ghost** Quick Settings tile. Freezes SNN rewards/penalties while yielded and records non-punitive app preference.
+- **Full Ghost (`30%` Locked Pass-Through):** Pure zero-touch ambient overlay everywhere (even on Home), muting autonomous speech & chirps and freezing SNN weights/strikes until you tap **Disable Ghost** in the notification, Quick Tile, or Settings.
 
 ---
 

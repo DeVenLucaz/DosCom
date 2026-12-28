@@ -27,6 +27,8 @@ class TouchCoordinator(
     private val getScale: () -> Float,
     private val setScale: (Float) -> Unit,
     private val persistScale: (Float) -> Unit,
+    private val getOverlayWidthPx: () -> Int,
+    private val getOverlayHeightPx: () -> Int,
     private val getHorizontalEdgeOffsetPx: (viewW: Int) -> Int,
     private val getBottomVisualPadPx: (viewH: Int) -> Int,
     private val onUpdateLayout: () -> Unit,
@@ -179,11 +181,13 @@ class TouchCoordinator(
                     val curScreenHeight = ScreenMetrics.getScreenHeight(context)
                     val statusBarHeight = ScreenMetrics.getStatusBarHeight(context)
                     val bottomInset = ScreenMetrics.getBottomSystemInset(context)
-                    val edgeOffset = getHorizontalEdgeOffsetPx(view.width)
-                    val bottomPad = getBottomVisualPadPx(view.height)
+                    val overlayW = getOverlayWidthPx().coerceAtLeast(1)
+                    val overlayH = getOverlayHeightPx().coerceAtLeast(1)
+                    val edgeOffset = getHorizontalEdgeOffsetPx(overlayW)
+                    val bottomPad = getBottomVisualPadPx(overlayH)
 
-                    layoutParams.x = max(-edgeOffset, min(initialX + deltaX, curScreenWidth - view.width + edgeOffset))
-                    layoutParams.y = max(-bottomPad, min(initialY + deltaY, curScreenHeight - view.height - statusBarHeight - bottomInset + bottomPad))
+                    layoutParams.x = max(-edgeOffset, min(initialX + deltaX, curScreenWidth - overlayW + edgeOffset))
+                    layoutParams.y = max(-bottomPad, min(initialY + deltaY, curScreenHeight - overlayH - statusBarHeight - bottomInset + bottomPad))
                     onUpdateLayout()
                 }
                 return true
