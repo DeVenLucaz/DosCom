@@ -77,7 +77,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
 
     // Native AndroidX BiometricPrompt lock (0 KB camera code)
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.biometric:biometric:1.4.0")
 
     // Unit Tests (pure JVM — zero APK impact)
     testImplementation("junit:junit:4.13.2")
